@@ -3546,7 +3546,7 @@ header.site{position:sticky;top:0;z-index:20;background:var(--page);border-botto
 .nav{height:52px;display:flex;align-items:center;gap:16px}
 .logo{display:inline-flex;align-items:center;gap:7px;font-size:15px;font-weight:600;color:var(--text);white-space:nowrap}
 .logo:hover{text-decoration:none}
-.logo svg{width:18px;height:18px;fill:var(--accent);flex:0 0 18px}
+.logo img{width:24px;height:24px;flex:0 0 24px;border-radius:6px}
 .logo span{color:var(--accent)}
 .hsearch{flex:1 1 auto;min-width:0;max-width:420px;display:flex}
 .hsearch input{flex:1;min-width:0;height:34px;padding:0 10px;border:1px solid var(--border);border-radius:6px;
@@ -3687,6 +3687,12 @@ color:var(--muted);font-size:13px}
 .post-chan{font-weight:600;font-size:13px}
 .post p{margin:0;color:var(--text);overflow-wrap:anywhere}
 .post-open{font-size:13px;white-space:nowrap}
+/* HTML sitemap */
+.sitemap-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px;margin-top:16px}
+.sitemap-grid h2{margin:0 0 8px}
+.sitemap-grid ul{list-style:none;margin:0;padding:0}
+.sitemap-grid li{margin:0 0 6px}
+.sitemap-grid small{color:var(--muted);font-family:var(--mono)}
 /* Responsive */
 @media (max-width:900px){
 .rank-head,.rank-row{grid-template-columns:36px minmax(0,1fr) 96px 44px}
@@ -3722,12 +3728,36 @@ color:var(--muted);font-size:13px}
 *,*::before,*::after{transition:none!important;animation:none!important}
 }
 `;
-var PLANE_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.9 4.6 18.8 19.3c-.2 1-.8 1.3-1.7.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-1 .5l.4-5.6L19.8 4.5c.4-.4-.1-.6-.7-.2L6.6 12.2 1.2 10.5c-1.2-.4-1.2-1.2.2-1.7l21-8.1c1-.4 1.8.2 1.5 3.9Z"/></svg>`;
+var LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="TGIndex logo"><rect width="512" height="512" rx="112" fill="#229ED9"/><path fill="#ffffff" d="M430 92 356 402c-5 24-20 30-40 19l-108-80-52 50c-6 6-11 11-22 11l8-113 205-185c9-8 2-12-13-4L83 258 8 234c-29-9-30-29 6-43L411 41c25-9 46 6 19 51Z" transform="translate(28 18) scale(0.88)"/><rect x="118" y="428" width="276" height="26" rx="13" fill="#ffffff" opacity="0.92"/><rect x="158" y="466" width="196" height="18" rx="9" fill="#ffffff" opacity="0.55"/></svg>`;
+var FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#229ED9"/><path fill="#ffffff" d="M430 92 356 402c-5 24-20 30-40 19l-108-80-52 50c-6 6-11 11-22 11l8-113 205-185c9-8 2-12-13-4L83 258 8 234c-29-9-30-29 6-43L411 41c25-9 46 6 19 51Z" transform="translate(28 42) scale(0.88)"/></svg>`;
+function ogSvg(siteName) {
+  const name = esc(siteName);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="#0B0E11"/><rect x="90" y="150" width="330" height="330" rx="72" fill="#229ED9"/><path fill="#ffffff" d="M430 92 356 402c-5 24-20 30-40 19l-108-80-52 50c-6 6-11 11-22 11l8-113 205-185c9-8 2-12-13-4L83 258 8 234c-29-9-30-29 6-43L411 41c25-9 46 6 19 51Z" transform="translate(118 178) scale(0.58)"/><text x="490" y="300" font-family="system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif" font-size="92" font-weight="700" fill="#E6EDF3">${name}</text><text x="494" y="372" font-family="system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif" font-size="40" fill="#8B949E">Telegram Channels Directory</text><text x="494" y="432" font-family="system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif" font-size="32" fill="#229ED9">Find &amp; join channels by category</text></svg>`;
+}
+__name(ogSvg, "ogSvg");
+function manifestJson(env) {
+  const siteName = env.SITE_NAME ?? "TGIndex";
+  return JSON.stringify({
+    name: `${siteName} \u2014 Telegram Channels Directory`,
+    short_name: siteName,
+    description: "Discover and join Telegram channels by category and country, ranked by member count.",
+    start_url: "/",
+    scope: "/",
+    display: "standalone",
+    background_color: "#0B0E11",
+    theme_color: "#0B0E11",
+    icons: [
+      { src: "/logo.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
+      { src: "/favicon.svg", sizes: "any", type: "image/svg+xml", purpose: "maskable" }
+    ]
+  });
+}
+__name(manifestJson, "manifestJson");
 function layout(env, meta, body) {
   const origin = siteOrigin(env);
   const siteName = env.SITE_NAME ?? "TGIndex";
   const canonical = `${origin}${meta.path}`;
-  const image = meta.image ?? `${origin}/media/avatar/fallback-T.svg`;
+  const image = meta.image ?? `${origin}/og.svg`;
   const jsonLd = (meta.jsonLd ?? []).map((obj) => `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, "\\u003c")}<\/script>`).join("\n");
   const gsc = env.GOOGLE_SITE_VERIFICATION ? `<meta name="google-site-verification" content="${esc(env.GOOGLE_SITE_VERIFICATION)}">` : "";
   const wordmark = `<span class="wm">${esc(siteName.replace(/Index$/, ""))}<span>Index</span></span>`;
@@ -3737,7 +3767,12 @@ function layout(env, meta, body) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
-<meta name="theme-color" content="#0B0E11">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0B0E11">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F7F8FA">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
 <title>${esc(meta.title)}</title>
 <meta name="description" content="${esc(meta.description)}">
 ${meta.noindex ? '<meta name="robots" content="noindex, follow">' : '<meta name="robots" content="index, follow">'}
@@ -3745,14 +3780,20 @@ ${meta.adult ? '<meta name="rating" content="adult">\n<meta name="rating" conten
 <link rel="canonical" href="${esc(canonical)}">
 <link rel="alternate" hreflang="en" href="${esc(canonical)}">
 <link rel="alternate" hreflang="x-default" href="${esc(canonical)}">
+${meta.prevPath ? `<link rel="prev" href="${esc(origin + meta.prevPath)}">` : ""}
+${meta.nextPath ? `<link rel="next" href="${esc(origin + meta.nextPath)}">` : ""}
 ${gsc}
-<meta property="og:type" content="website">
+<meta property="og:type" content="${esc(meta.ogType ?? "website")}">
 <meta property="og:locale" content="en_US">
 <meta property="og:site_name" content="${esc(siteName)}">
 <meta property="og:title" content="${esc(meta.title)}">
 <meta property="og:description" content="${esc(meta.description)}">
 <meta property="og:url" content="${esc(canonical)}">
 <meta property="og:image" content="${esc(image)}">
+<meta property="og:image:alt" content="${esc(siteName)} \u2014 Telegram Channels Directory">
+${meta.image ? "" : `<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/svg+xml">`}
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${esc(meta.title)}">
 <meta name="twitter:description" content="${esc(meta.description)}">
@@ -3764,7 +3805,7 @@ ${jsonLd}
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="site"><div class="wrap nav">
-<a class="logo" href="/">${PLANE_SVG}${wordmark}</a>
+<a class="logo" href="/"><img src="/logo.svg" alt="${esc(siteName)} logo" width="24" height="24">${wordmark}</a>
 <form class="hsearch" action="/search" method="get" role="search">
 <input type="search" name="q" placeholder="Search channels" aria-label="Search Telegram channels">
 </form>
@@ -3779,7 +3820,7 @@ ${body}
 </main>
 <footer class="site"><div class="wrap">
 <div class="foot-bar"><span>\xA9 ${Math.max(2027, (/* @__PURE__ */ new Date()).getUTCFullYear())} ${esc(siteName)} \u2014 Telegram channels directory</span>
-<nav><a href="/about">About</a><a href="/reports/trending">Trending Report</a><a href="/privacy-policy">Privacy</a><a href="/terms">Terms</a><a href="/dmca">DMCA</a><a href="/contact">Contact</a><a href="/sitemap.xml">Sitemap</a><a href="/rss.xml">RSS</a></nav></div>
+<nav><a href="/about">About</a><a href="/reports/trending">Trending Report</a><a href="/privacy-policy">Privacy</a><a href="/terms">Terms</a><a href="/dmca">DMCA</a><a href="/contact">Contact</a><a href="/html-sitemap">HTML Sitemap</a><a href="/sitemap.xml">Sitemap</a><a href="/rss.xml">RSS</a></nav></div>
 <p class="foot-note">Channels are listed automatically when @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} is added as an administrator. Not affiliated with Telegram Messenger LLP.</p>
 </div></footer>
 <script>try{var t=localStorage.getItem('tg-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}<\/script>
@@ -3961,6 +4002,13 @@ function createApp(deps = {}) {
   const now = deps.now ?? (() => /* @__PURE__ */ new Date());
   const clientFor = /* @__PURE__ */ __name((env) => deps.telegramClient ?? createTelegramClient(env.BOT_TOKEN ?? "", fetchFn), "clientFor");
   app2.use("*", async (c, next) => {
+    await next();
+    c.header("x-content-type-options", "nosniff");
+    c.header("referrer-policy", "strict-origin-when-cross-origin");
+    c.header("x-frame-options", "SAMEORIGIN");
+    c.header("permissions-policy", "camera=(), microphone=(), geolocation=()");
+  });
+  app2.use("*", async (c, next) => {
     const apex = apexDomain(c.env);
     if (apex) {
       const url = new URL(c.req.url);
@@ -3971,6 +4019,20 @@ function createApp(deps = {}) {
     await next();
   });
   app2.get("/healthz", (c) => c.json({ ok: true, service: c.env.SITE_NAME ?? "TGIndex" }));
+  const brandCache = { "cache-control": "public, max-age=86400, s-maxage=604800" };
+  const svgResponse = /* @__PURE__ */ __name((svg) => new Response(svg, { headers: { "content-type": "image/svg+xml; charset=utf-8", ...brandCache } }), "svgResponse");
+  app2.get("/logo.svg", () => svgResponse(LOGO_SVG));
+  app2.get("/favicon.svg", () => svgResponse(FAVICON_SVG));
+  app2.get("/favicon.ico", () => svgResponse(FAVICON_SVG));
+  app2.get("/apple-touch-icon.png", () => svgResponse(LOGO_SVG));
+  app2.get("/apple-touch-icon-precomposed.png", () => svgResponse(LOGO_SVG));
+  app2.get("/og.svg", (c) => svgResponse(ogSvg(c.env.SITE_NAME ?? "TGIndex")));
+  app2.get(
+    "/manifest.webmanifest",
+    (c) => new Response(manifestJson(c.env), {
+      headers: { "content-type": "application/manifest+json; charset=utf-8", "cache-control": "public, max-age=86400" }
+    })
+  );
   app2.get("/", async (c) => {
     const env = c.env;
     const siteName = env.SITE_NAME ?? "TGIndex";
@@ -4031,7 +4093,7 @@ ${postList(latestPosts, void 0, { showChannel: true })}
               name: siteName,
               url: `${origin}/`,
               description: `${siteName} is an automatic directory of Telegram channels with official join links, subscriber counts, categories and growth stats.`,
-              // No /favicon.svg exists yet, so no logo is claimed.
+              logo: `${origin}/logo.svg`,
               sameAs: [
                 `https://t.me/${env.BOT_USERNAME ?? "Alisaxsbot"}`,
                 "https://github.com/twsif8901/tgindex"
@@ -4156,6 +4218,7 @@ ${channel.verified ? `<section class="block prose">
           description: seo.description,
           path: `/channel/${channel.slug}`,
           narrow: true,
+          ogType: "profile",
           image: avatarUrl(channel).startsWith("http") ? avatarUrl(channel) : `${origin}${avatarUrl(channel)}`,
           adult: channel.is_nsfw === 1 || channel.category === "adult",
           jsonLd: [
@@ -4238,6 +4301,8 @@ ${pager(`/category/${cat.slug}`, page, totalPages)}`;
           title: `Best ${cat.name} Telegram Channels | ${siteName}`,
           description: `Join the best ${cat.name.toLowerCase()} Telegram channels \u2014 ${total.toLocaleString("en-US")} verified channels with official join links and live subscriber counts on ${siteName}.`,
           path: `/category/${cat.slug}${page > 1 ? `?page=${page}` : ""}`,
+          prevPath: page > 1 ? `/category/${cat.slug}${page > 2 ? `?page=${page - 1}` : ""}` : void 0,
+          nextPath: page < totalPages ? `/category/${cat.slug}?page=${page + 1}` : void 0,
           noindex: total < SITEMAP_MIN_CHANNELS,
           adult: cat.slug === "adult",
           jsonLd: [
@@ -4289,6 +4354,8 @@ ${pager(`/tag/${tag}`, page, totalPages)}`;
           title: `${label} | Telegram Channels \u2014 ${siteName}`,
           description: `Find Telegram channels for ${label.toLowerCase()} \u2014 ${total.toLocaleString("en-US")} verified channels with official join links on ${siteName}.`,
           path: `/tag/${tag}${page > 1 ? `?page=${page}` : ""}`,
+          prevPath: page > 1 ? `/tag/${tag}${page > 2 ? `?page=${page - 1}` : ""}` : void 0,
+          nextPath: page < totalPages ? `/tag/${tag}?page=${page + 1}` : void 0,
           noindex: total < SITEMAP_MIN_CHANNELS,
           adult: ADULT_TAGS.has(tag) || channels.length > 0 && channels.every((ch) => ch.is_nsfw === 1 || ch.category === "adult"),
           jsonLd: [
@@ -4314,6 +4381,7 @@ ${pager(`/tag/${tag}`, page, totalPages)}`;
     const siteName = env.SITE_NAME ?? "TGIndex";
     const posts = await listLatestPosts(env.DB, 30);
     const body = `
+<nav class="crumbs"><a href="/">Home</a> / Latest Posts</nav>
 <h1>Latest Telegram Channel Posts</h1>
 <p class="page-sub">Recent posts from indexed non-adult Telegram channels, newest first. Select a channel name for its full listing, or open the original post on Telegram.</p>
 ${posts.length ? postList(posts, void 0, { showChannel: true }) : `<div class="rank-list"><p class="empty">No posts yet. Posts appear here automatically as indexed channels publish.</p></div>`}`;
@@ -4357,6 +4425,8 @@ ${pager(`/country/${code}`, page, totalPages)}`;
           title: `Best ${country.name} Telegram Channels | ${siteName}`,
           description: `Join the best ${country.name} Telegram channels \u2014 ${total.toLocaleString("en-US")} verified channels with official join links and live subscriber counts on ${siteName}.`,
           path: `/country/${code}${page > 1 ? `?page=${page}` : ""}`,
+          prevPath: page > 1 ? `/country/${code}${page > 2 ? `?page=${page - 1}` : ""}` : void 0,
+          nextPath: page < totalPages ? `/country/${code}?page=${page + 1}` : void 0,
           noindex: total < SITEMAP_MIN_CHANNELS,
           jsonLd: [
             {
@@ -4382,7 +4452,7 @@ ${pager(`/country/${code}`, page, totalPages)}`;
     const channels = kind === "trending" ? await listTrending(env.DB, 48) : await listNewest(env.DB, 48);
     const heading = kind === "trending" ? "Trending Telegram Channels" : "New Telegram Channels";
     const intro = kind === "trending" ? "The most-subscribed Telegram channels in the directory right now, ranked by live subscriber count." : `The newest Telegram channels auto-indexed by @${env.BOT_USERNAME ?? "Alisaxsbot"}, most recent first.`;
-    const body = `<h1>${heading}</h1><p class="page-sub">${esc(intro)}</p><div class="tabs"><a href="/trending"${kind === "trending" ? ' aria-current="page"' : ""}>Top</a><a href="/new"${kind === "new" ? ' aria-current="page"' : ""}>New</a></div>${categoryPills()}${channelGrid(channels)}`;
+    const body = `<nav class="crumbs"><a href="/">Home</a> / ${heading}</nav><h1>${heading}</h1><p class="page-sub">${esc(intro)}</p><div class="tabs"><a href="/trending"${kind === "trending" ? ' aria-current="page"' : ""}>Top</a><a href="/new"${kind === "new" ? ' aria-current="page"' : ""}>New</a></div>${categoryPills()}${channelGrid(channels)}`;
     return c.html(
       layout(
         env,
@@ -4457,6 +4527,7 @@ ${rows}
     const q = (c.req.query("q") ?? "").trim();
     const channels = q ? await searchChannels(env.DB, q.replace(/^@/, ""), 48) : [];
     const body = `
+<nav class="crumbs"><a href="/">Home</a> / Search</nav>
 <h1>Search Telegram Channels</h1>
 <form class="search" action="/search" method="get" role="search" >
 <input type="search" name="q" value="${esc(q)}" placeholder="Search channels, @username, keywords\u2026" aria-label="Search Telegram channels">
@@ -4476,11 +4547,69 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
       )
     );
   });
+  app2.get("/html-sitemap", async (c) => {
+    const env = c.env;
+    const siteName = env.SITE_NAME ?? "TGIndex";
+    const [counts, countryCounts2, top] = await Promise.all([
+      categoryCounts(env.DB),
+      countryCounts(env.DB),
+      listTrending(env.DB, 50)
+    ]);
+    const mainPages = [
+      ["/", "Home \u2014 Top Telegram Channels"],
+      ["/trending", "Trending Telegram Channels"],
+      ["/new", "New Telegram Channels"],
+      ["/reports/trending", "Fastest Growing Telegram Channels"],
+      ["/feed", "Latest Telegram Channel Posts"],
+      ["/submit", "Submit Your Telegram Channel"],
+      ["/about", `About ${siteName}`],
+      ["/contact", "Contact"],
+      ["/privacy-policy", "Privacy Policy"],
+      ["/terms", "Terms of Service"],
+      ["/dmca", "DMCA & Content Removal"],
+      ["/sitemap.xml", "XML Sitemap"],
+      ["/rss.xml", "RSS Feed"]
+    ];
+    const body = `
+<nav class="crumbs"><a href="/">Home</a> / HTML Sitemap</nav>
+<h1>${esc(siteName)} HTML Sitemap</h1>
+<p class="page-sub">Every main page, category, country hub and top channel on ${esc(siteName)}, in one place.</p>
+<div class="sitemap-grid">
+<section><h2>Main Pages</h2><ul>${mainPages.map(([href, label]) => `<li><a href="${href}">${esc(label)}</a></li>`).join("")}</ul></section>
+<section><h2>Categories</h2><ul>${CATEGORIES.map((cat) => `<li><a href="/category/${cat.slug}">Best ${esc(cat.name)} Telegram Channels</a> <small>${(counts.get(cat.slug) ?? 0).toLocaleString("en-US")}</small></li>`).join("")}</ul></section>
+<section><h2>Countries</h2><ul>${Object.entries(COUNTRIES).map(([code, co]) => `<li><a href="/country/${code}">Best ${esc(co.name)} Telegram Channels</a> <small>${(countryCounts2.get(code) ?? 0).toLocaleString("en-US")}</small></li>`).join("")}</ul></section>
+<section><h2>Top Channels</h2><ul>${top.map((ch) => `<li><a href="/channel/${esc(ch.slug)}">${esc(ch.title)}</a>${ch.username ? ` <small>@${esc(ch.username)}</small>` : ""}</li>`).join("")}</ul></section>
+</div>`;
+    return c.html(
+      layout(
+        env,
+        {
+          title: `HTML Sitemap | ${siteName}`,
+          description: `HTML sitemap for ${siteName} \u2014 all categories, country hubs, main pages and top Telegram channels.`,
+          path: "/html-sitemap",
+          jsonLd: [
+            {
+              "@context": "https://schema.org",
+              "@type": "CollectionPage",
+              inLanguage: "en",
+              name: `${siteName} HTML Sitemap`
+            },
+            breadcrumbJsonLd(env, [
+              { name: "Home", path: "/" },
+              { name: "HTML Sitemap", path: "/html-sitemap" }
+            ])
+          ]
+        },
+        body
+      )
+    );
+  });
   app2.get("/submit", (c) => {
     const env = c.env;
     const siteName = env.SITE_NAME ?? "TGIndex";
     const bot = env.BOT_USERNAME ?? "Alisaxsbot";
     const body = `
+<nav class="crumbs"><a href="/">Home</a> / Submit</nav>
 <h1>Submit Your Telegram Channel \u2014 Free, Automatic, 5 Seconds</h1>
 <section class="prose">
 <p>Listing on ${esc(siteName)} is 100% automatic. There is no form and no manual review queue:</p>
@@ -4649,7 +4778,7 @@ ${entries.map((e) => `<sitemap><loc>${esc(e.loc)}</loc>${lastmod(e.lastmod)}</si
   app2.get("/sitemap-static.xml", async (c) => {
     const origin = siteOrigin(c.env);
     const dynamicPaths = ["/", "/trending", "/new", "/reports/trending"];
-    const staticPaths = ["/submit", "/about", "/privacy-policy", "/terms", "/dmca", "/contact"];
+    const staticPaths = ["/submit", "/about", "/privacy-policy", "/terms", "/dmca", "/contact", "/html-sitemap"];
     const maxUpdated = await maxChannelUpdatedAt(c.env.DB);
     const urls = [
       ...dynamicPaths.map(
@@ -4730,6 +4859,7 @@ ${rows.map((r) => `<url><loc>${origin}/channel/${esc(r.slug)}</loc><lastmod>${es
         "Allow: /country/",
         "Allow: /feed",
         "Allow: /reports/",
+        "Allow: /html-sitemap",
         "Disallow: /api/",
         "Disallow: /search?",
         "Disallow: /go/",
@@ -4791,6 +4921,7 @@ ${items}
       `- [Latest posts](${origin}/feed): Recent posts from indexed non-adult channels`,
       `- [Submit a channel](${origin}/submit): Add @${bot} as a channel admin to list a channel free`,
       `- [About](${origin}/about): How ${siteName} indexes and ranks channels`,
+      `- [HTML sitemap](${origin}/html-sitemap): All categories, countries and top channels`,
       "",
       "## Categories",
       "",
@@ -5011,7 +5142,15 @@ ${items}
           path: new URL(c.req.url).pathname,
           noindex: true
         },
-        `<h1>404 \u2014 Not Found</h1><p class="prose">This channel or page does not exist (or was deactivated). Browse <a href="/trending">trending channels</a> or <a href="/submit">submit your channel</a>.</p>`
+        `<nav class="crumbs"><a href="/">Home</a> / Not Found</nav>
+<h1>404 \u2014 Page Not Found</h1>
+<section class="prose"><p>This channel or page does not exist, or the channel was deactivated after its admin removed the bot.</p>
+<form class="search" action="/search" method="get" role="search">
+<input type="search" name="q" placeholder="Search channels, @username, keywords\u2026" aria-label="Search Telegram channels">
+<button class="btn" type="submit">Search</button>
+</form>
+<p>Or browse <a href="/trending">trending channels</a>, <a href="/new">new channels</a>, the <a href="/html-sitemap">HTML sitemap</a>, or <a href="/submit">submit your channel</a> for free.</p></section>
+${categoryPills()}`
       ),
       404
     )
