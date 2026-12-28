@@ -3603,6 +3603,18 @@ ${body}
 </html>`;
 }
 __name(layout, "layout");
+function channelInitial(channel) {
+  for (const source of [channel?.title, channel?.username]) {
+    if (typeof source !== "string")
+      continue;
+    for (const ch of source) {
+      if (/[\p{L}\p{N}]/u.test(ch))
+        return ch.toUpperCase();
+    }
+  }
+  return "T";
+}
+__name(channelInitial, "channelInitial");
 function avatarUrl(channel) {
   if (channel.is_nsfw === 1 || channel.category === "adult")
     return avatarFallback(channel);
@@ -3610,13 +3622,11 @@ function avatarUrl(channel) {
     return `/media/avatar/${encodeURIComponent(channel.photo_file_id)}`;
   if (channel.username)
     return `https://t.me/i/userpic/320/${encodeURIComponent(channel.username)}.jpg`;
-  const initial = (channel.title.trim()[0] ?? "T").toUpperCase();
-  return `/media/avatar/fallback-${encodeURIComponent(initial)}.svg`;
+  return avatarFallback(channel);
 }
 __name(avatarUrl, "avatarUrl");
 function avatarFallback(channel) {
-  const initial = (channel.title.trim()[0] ?? "T").toUpperCase();
-  return `/media/avatar/fallback-${encodeURIComponent(initial)}.svg`;
+  return `/media/avatar/fallback-${encodeURIComponent(channelInitial(channel))}.svg`;
 }
 __name(avatarFallback, "avatarFallback");
 function channelCard(channel, rank) {
@@ -3629,7 +3639,7 @@ function channelCard(channel, rank) {
 <span class="handle">${channel.username ? `@${esc(channel.username)}` : "Private channel"}</span>
 ${channel.description ? `<span class="desc">${esc(channel.description)}</span>` : ""}</span></span>
 <span class="rank-cat"><span class="catchip${channel.category === "adult" ? " adult" : ""}">${esc(cat.name)}</span></span>
-<span class="members">${channel.member_count.toLocaleString("en-US")}<span>members</span></span>
+<span class="members">${(channel.member_count ?? 0).toLocaleString("en-US")}<span>members</span></span>
 <span class="open-link">Open</span></a>`;
 }
 __name(channelCard, "channelCard");
@@ -3749,11 +3759,31 @@ function joinUrl(channel) {
   return channel.invite_link ?? "https://telegram.org";
 }
 __name(joinUrl, "joinUrl");
+function apexDomain(env) {
+  const raw2 = (env.SITE_DOMAIN ?? "").trim().toLowerCase();
+  if (!raw2)
+    return null;
+  const host = raw2.replace(/^https?:\/\//, "").split("/")[0].split(":")[0].replace(/\.$/, "").replace(/^www\./, "");
+  if (!host.includes(".") || host === "localhost" || host.endsWith(".localhost"))
+    return null;
+  return host;
+}
+__name(apexDomain, "apexDomain");
 function createApp(deps = {}) {
   const app2 = new Hono3();
   const fetchFn = deps.fetchFn ?? fetch;
   const now = deps.now ?? (() => /* @__PURE__ */ new Date());
   const clientFor = /* @__PURE__ */ __name((env) => deps.telegramClient ?? createTelegramClient(env.BOT_TOKEN ?? "", fetchFn), "clientFor");
+  app2.use("*", async (c, next) => {
+    const apex = apexDomain(c.env);
+    if (apex) {
+      const url = new URL(c.req.url);
+      if (url.hostname.toLowerCase().startsWith("www.")) {
+        return c.redirect(`https://${apex}${url.pathname}${url.search}`, 301);
+      }
+    }
+    await next();
+  });
   app2.get("/healthz", (c) => c.json({ ok: true, service: c.env.SITE_NAME ?? "TGIndex" }));
   app2.get("/", async (c) => {
     const env = c.env;
