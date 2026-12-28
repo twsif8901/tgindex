@@ -2361,10 +2361,6 @@ async function sitemapChannels(db, limit, offset) {
   ).bind(limit, offset).all();
   return results;
 }
-async function countActive(db) {
-  const row = await db.prepare(`SELECT COUNT(*) AS n FROM channels WHERE status = 'active'`).first();
-  return row?.n ?? 0;
-}
 async function maxChannelUpdatedAt(db) {
   const row = await db.prepare(`SELECT MAX(updated_at) AS lastmod FROM channels WHERE status = 'active'`).first();
   return row?.lastmod ?? null;
@@ -2405,16 +2401,6 @@ async function tagSitemapStats(db) {
     }
   }
   return stats;
-}
-async function sitemapChannelPageLastmod(db, limit, offset) {
-  const row = await db.prepare(
-    `SELECT MAX(lastmod) AS lastmod FROM (
-         SELECT MAX(c.updated_at, COALESCE((SELECT MAX(p.published_at) FROM channel_posts p WHERE p.channel_id = c.id), c.updated_at)) AS lastmod
-         FROM channels c WHERE c.status = 'active'
-         ORDER BY c.created_at ASC LIMIT ? OFFSET ?
-       )`
-  ).bind(limit, offset).first();
-  return row?.lastmod ?? null;
 }
 async function categoryRank(db, channel) {
   const row = await db.prepare(
@@ -4388,62 +4374,17 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
   });
   const xml = (body, contentType = "application/xml; charset=utf-8") => new Response(body, { headers: { "content-type": contentType, "cache-control": "public, max-age=300" } });
   const lastmod = (iso) => iso ? `<lastmod>${esc(iso)}</lastmod>` : "";
-  app2.get("/sitemap.xml", async (c) => {
+  const flatSitemap = async (c) => {
     const origin = siteOrigin(c.env);
-    const [total, maxUpdated, catCounts, catLastmods, tagStats, countryCounts2, countryLastmods2] = await Promise.all([
-      countActive(c.env.DB),
-      maxChannelUpdatedAt(c.env.DB),
-      categoryCounts(c.env.DB),
-      categoryLastmods(c.env.DB),
-      tagSitemapStats(c.env.DB),
-      countryCounts(c.env.DB),
-      countryLastmods(c.env.DB)
-    ]);
-    const channelFiles = Math.max(1, Math.ceil(total / SITEMAP_PAGE_SIZE));
-    const maxOf = (values) => values.reduce(
-      (acc, v) => v && (!acc || v > acc) ? v : acc,
-      null
-    );
-    const channelPageLastmods = await Promise.all(
-      Array.from(
-        { length: channelFiles },
-        (_, i) => sitemapChannelPageLastmod(c.env.DB, SITEMAP_PAGE_SIZE, i * SITEMAP_PAGE_SIZE)
-      )
-    );
-    const entries = [
-      { loc: `${origin}/sitemap-static.xml`, lastmod: maxUpdated },
-      {
-        loc: `${origin}/sitemap-categories.xml`,
-        lastmod: maxOf(
-          CATEGORIES.filter(
-            (cat) => (catCounts.get(cat.slug) ?? 0) >= SITEMAP_MIN_CHANNELS
-          ).map((cat) => catLastmods.get(cat.slug))
-        )
-      },
-      {
-        loc: `${origin}/sitemap-tags.xml`,
-        lastmod: maxOf(
-          [...tagStats.values()].filter((s) => s.count >= SITEMAP_MIN_CHANNELS).map((s) => s.lastmod)
-        )
-      },
-      {
-        loc: `${origin}/sitemap-countries.xml`,
-        lastmod: maxOf(
-          Object.keys(COUNTRIES).filter((code) => (countryCounts2.get(code) ?? 0) >= SITEMAP_MIN_CHANNELS).map((code) => countryLastmods2.get(code))
-        )
-      },
-      ...channelPageLastmods.map((lm, i) => ({
-        loc: `${origin}/sitemap-channels-${i + 1}.xml`,
-        lastmod: lm
-      }))
-    ];
-    return xml(
-      `<?xml version="1.0" encoding="UTF-8"?>
-<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${entries.map((e) => `<sitemap><loc>${esc(e.loc)}</loc>${lastmod(e.lastmod)}</sitemap>`).join("\n")}
-</sitemapindex>`
-    );
-  });
+    const rows = await sitemapChannels(c.env.DB, 5e3, 0);
+    const urls = [`${origin}/`, `${origin}/trending`, `${origin}/new`, `${origin}/html-sitemap`, `${origin}/reports/trending`, ...CATEGORIES.map((cat) => `${origin}/category/${cat.slug}`), ...rows.map((r) => `${origin}/channel/${r.slug}`)];
+    return xml(`<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls.map((u) => `<url><loc>${esc(u)}</loc></url>`).join("\n")}
+</urlset>`);
+  };
+  app2.get("/sitemap.xml", flatSitemap);
+  app2.get("/sitemap-main.xml", flatSitemap);
   app2.get("/sitemap-static.xml", async (c) => {
     const origin = siteOrigin(c.env);
     const dynamicPaths = ["/", "/trending", "/new", "/reports/trending"];
@@ -4533,7 +4474,7 @@ ${rows.map((r) => `<url><loc>${origin}/channel/${esc(r.slug)}</loc><lastmod>${es
         "Disallow: /search?",
         "Disallow: /go/",
         "",
-        `Sitemap: ${origin}/sitemap.xml`,
+        `Sitemap: ${origin}/sitemap-main.xml`,
         ""
       ].join("\n"),
       { headers: { "content-type": "text/plain; charset=utf-8" } }
