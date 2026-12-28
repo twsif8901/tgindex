@@ -2677,325 +2677,192 @@ function esc(value) {
 }
 __name(esc, "esc");
 var CSS = `
-/* TGIndex theme \u2014 direction: an editorial index/ledger for Telegram channels.
-   Anti-slop rules applied: no gradients, no glows, no emoji icons, no cards-in-cards,
-   one accent (Telegram blue), hairline rules, tabular numbers, left-aligned hero. */
 :root{
---bg:#0B1120;--surface:#0f1830;--surface2:#16223c;--text:#e9eff8;--muted:#9fb0c6;--faint:#6d7f99;
---border:#1e2b47;--border-strong:#2b3d63;--accent:#229ED9;--accent-hover:#1b87bd;--accent-ink:#7cc7ee;
---accent-soft:rgba(34,158,217,.13);--shadow:0 1px 2px rgba(2,6,17,.5),0 8px 24px -12px rgba(2,6,17,.55);
---r-sm:8px;--r-md:12px;--r-lg:16px;--ease:cubic-bezier(.22,1,.36,1);color-scheme:dark}
+--page:#0B0E11;--surface:#12161C;--hover:#181E27;--border:rgba(255,255,255,.08);
+--text:#E6EDF3;--muted:#8B949E;--accent:#229ED9;--accent-hover:#1b87bd;
+--up:#16A34A;--down:#DC2626;--adult-bg:rgba(217,119,6,.12);--adult:#D97706;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+color-scheme:dark}
 html[data-theme="light"]{
---bg:#fbfcfe;--surface:#ffffff;--surface2:#eef2f7;--text:#0d1626;--muted:#4d5f78;--faint:#7c8da6;
---border:#dde5ef;--border-strong:#c3d0e2;--accent:#229ED9;--accent-hover:#177cae;--accent-ink:#0f6ea3;
---accent-soft:rgba(34,158,217,.1);--shadow:0 1px 2px rgba(13,22,38,.05),0 10px 28px -14px rgba(13,22,38,.16);color-scheme:light}
+--page:#F7F8FA;--surface:#FFFFFF;--hover:#F1F5F9;--border:rgba(15,23,42,.08);
+--text:#0F172A;--muted:#64748B;color-scheme:light}
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+html{-webkit-text-size-adjust:100%}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
-background:var(--bg);color:var(--text);line-height:1.55;font-size:16px;-webkit-font-smoothing:antialiased;
-text-rendering:optimizeLegibility;-webkit-tap-highlight-color:transparent}
+font-size:14px;line-height:1.5;background:var(--page);color:var(--text);
+-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 ::selection{background:var(--accent);color:#fff}
-a{color:var(--accent-ink);text-decoration:none}
+a{color:var(--accent);text-decoration:none}
 a:hover{text-decoration:underline;text-underline-offset:3px}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
-.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
-.skip{position:absolute;left:-999px;top:0;background:var(--accent);color:#fff;padding:10px 16px;border-radius:0 0 var(--r-md) 0;z-index:50;font-weight:700}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+h1{font-size:22px;font-weight:600;line-height:1.3;margin:0}
+h2{font-size:15px;font-weight:600;line-height:1.4}
+h3{font-size:14px;font-weight:600;line-height:1.4}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.wrap{max-width:1200px;margin:0 auto;padding:0 16px}
+.wrap.narrow{max-width:960px}
+.skip{position:absolute;left:-999px;top:0;background:var(--accent);color:#fff;padding:8px 14px;z-index:50}
 .skip:focus{left:0}
-/* Header */
-header.site{border-bottom:1px solid var(--border);position:sticky;top:0;background:color-mix(in srgb,var(--bg) 88%,transparent);
-backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);z-index:20}
-.nav{display:flex;align-items:center;gap:20px;padding:12px 0;flex-wrap:wrap}
-.logo{display:inline-flex;align-items:center;gap:9px;font-size:20px;font-weight:800;letter-spacing:-.02em;color:var(--text)}
+/* Header \u2014 52px sticky bar */
+header.site{position:sticky;top:0;z-index:20;background:var(--page);border-bottom:1px solid var(--border)}
+.nav{height:52px;display:flex;align-items:center;gap:16px}
+.logo{display:inline-flex;align-items:center;gap:7px;font-size:15px;font-weight:600;color:var(--text);white-space:nowrap}
 .logo:hover{text-decoration:none}
-.logo .mark{width:30px;height:30px;border-radius:50%;background:var(--accent);display:grid;place-items:center;flex:0 0 30px}
-.logo .mark svg{width:16px;height:16px;fill:#fff;margin-left:-2px}
+.logo svg{width:18px;height:18px;fill:var(--accent);flex:0 0 18px}
 .logo span{color:var(--accent)}
-.nav nav{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto;align-items:center}
-.nav nav a{color:var(--muted);font-weight:600;font-size:14.5px;padding:8px 11px;border-radius:var(--r-sm);
-transition:color .16s var(--ease),background .16s var(--ease)}
-.nav nav a:hover{color:var(--text);background:var(--surface2);text-decoration:none}
-.theme-btn{background:transparent;color:var(--muted);border:1px solid var(--border);border-radius:999px;
-padding:7px 13px;cursor:pointer;font-weight:600;font-size:13.5px;font-family:inherit;min-height:36px;
-transition:color .16s var(--ease),border-color .16s var(--ease)}
-.theme-btn:hover{color:var(--text);border-color:var(--border-strong)}
-.theme-btn:active{transform:scale(.97)}
-/* Hero \u2014 left aligned, first sentence before decoration */
-.hero{padding:56px 0 8px;max-width:760px}
-.hero h1{font-size:clamp(32px,5.4vw,52px);margin:0 0 14px;line-height:1.06;letter-spacing:-.028em;font-weight:800;text-wrap:balance}
-.hero p{color:var(--muted);max-width:600px;margin:0 0 26px;font-size:17px;line-height:1.6}
-.search{display:flex;gap:8px;max-width:600px}
-.search input{flex:1;min-width:0;padding:14px 16px;border-radius:var(--r-md);border:1px solid var(--border-strong);
-background:var(--surface);color:var(--text);font-size:16px;font-family:inherit;box-shadow:var(--shadow);
-transition:border-color .16s var(--ease),box-shadow .16s var(--ease)}
-.search input::placeholder{color:var(--faint)}
-.search input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--accent);color:#fff;border:0;
-border-radius:var(--r-md);padding:14px 24px;font-weight:700;font-size:15.5px;cursor:pointer;font-family:inherit;
-min-height:48px;transition:background .16s var(--ease),transform .12s var(--ease)}
-.btn:hover{background:var(--accent-hover);text-decoration:none}
-.btn:active{transform:scale(.98)}
-/* Stats \u2014 one divided ledger row, not floating cards */
-.stats{display:flex;flex-wrap:wrap;margin:34px 0 6px;border-block:1px solid var(--border)}
-.stat{padding:16px 28px 16px 0;margin-right:28px}
-.stat+.stat{border-left:1px solid var(--border);padding-left:28px}
-.stat b{font-size:28px;display:block;line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-.stat span{color:var(--faint);font-size:11.5px;text-transform:uppercase;letter-spacing:.09em;font-weight:700}
-/* Category pills */
-.pills{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 4px}
-.pill{display:inline-flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--border);
-color:var(--text);border-radius:999px;padding:8px 15px;font-size:14px;font-weight:600;min-height:38px;
-transition:border-color .16s var(--ease),color .16s var(--ease),background .16s var(--ease)}
-.pill:hover{border-color:var(--accent);color:var(--accent-ink);text-decoration:none}
-.pill small{color:var(--faint);font-variant-numeric:tabular-nums;font-weight:600}
-/* Sections + channel grid */
-h2.section{font-size:22px;margin:44px 0 16px;letter-spacing:-.018em;font-weight:800;
-padding-top:26px;border-top:1px solid var(--border)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:16px;
-display:flex;gap:13px;align-items:flex-start;color:var(--text);min-width:0;
-transition:border-color .18s var(--ease),transform .18s var(--ease),box-shadow .18s var(--ease)}
-.card:hover{border-color:var(--border-strong);text-decoration:none;transform:translateY(-2px);box-shadow:var(--shadow)}
-.card:active{transform:translateY(0) scale(.995)}
-.avatar{width:52px;height:52px;border-radius:50%;object-fit:cover;flex:0 0 52px;background:var(--surface2);
-box-shadow:inset 0 0 0 1px var(--border)}
-.card>span{min-width:0}
-.card h3{margin:1px 0 1px;font-size:15.5px;line-height:1.32;font-weight:700;letter-spacing:-.008em;
-overflow-wrap:anywhere}
-.card .handle{color:var(--accent-ink);font-size:13px;font-weight:600;overflow-wrap:anywhere}
-.card .meta{color:var(--muted);font-size:13px;margin-top:5px;display:flex;align-items:center;gap:5px;
-font-variant-numeric:tabular-nums;flex-wrap:wrap}
-.card .meta svg{width:14px;height:14px;fill:var(--faint);flex:0 0 14px}
-.rank-main .desc{display:block;color:var(--muted);font-size:13px;line-height:1.45;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.rank-main .meta{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
-.card .desc{color:var(--muted);font-size:13.5px;line-height:1.5;margin-top:6px;display:-webkit-box;
--webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-/* Channel page */
-.crumbs{color:var(--faint);font-size:13.5px;margin:22px 0 0}
-.crumbs a{color:var(--muted)}
-.channel-head{display:flex;gap:20px;align-items:center;flex-wrap:wrap;margin:20px 0 6px}
-.channel-head .avatar{width:92px;height:92px;flex-basis:92px}
-.channel-head h1{margin:0 0 6px;font-size:clamp(26px,4.2vw,38px);line-height:1.14;letter-spacing:-.024em;
-font-weight:800;text-wrap:balance;overflow-wrap:anywhere}
-.badge{display:inline-block;background:var(--accent-soft);color:var(--accent-ink);border-radius:999px;
-padding:3px 11px;font-size:12px;font-weight:700}
-.statsbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:24px 0;
-border-block:1px solid var(--border)}
-.statsbar .stat{padding:14px 18px 14px 0;margin:0}
-.statsbar .stat+.stat{border-left:1px solid var(--border);padding-left:18px}
-.statsbar .stat b{font-size:19px;overflow-wrap:anywhere}
-.join-cta{margin:22px 0 6px}
-.join-cta .btn{font-size:16.5px;padding:15px 32px;border-radius:999px}
-.tags{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
-.prose{max-width:740px}
-.prose p{margin:0 0 14px;color:var(--text)}
-.prose h2{letter-spacing:-.015em}
-ol.steps{padding-left:22px}
-ol.steps li{margin-bottom:9px}
-ol.steps li::marker{color:var(--accent);font-weight:800}
-.faq details{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);
-padding:0 18px;margin:0 0 10px;transition:border-color .16s var(--ease)}
-.faq details:hover{border-color:var(--border-strong)}
-.faq summary{font-weight:700;cursor:pointer;padding:15px 0;list-style:none;display:flex;
-justify-content:space-between;gap:14px;align-items:center}
-.faq summary::-webkit-details-marker{display:none}
-.faq summary::after{content:"+";color:var(--accent);font-size:20px;font-weight:600;line-height:1;flex:0 0 auto}
-.faq details[open ] summary::after{content:"\u2013"}
-.faq details p{margin:0 0 16px;color:var(--muted)}
-.pager{display:flex;gap:10px;justify-content:center;align-items:center;margin:32px 0;flex-wrap:wrap}
-/* Footer */
-footer.site{border-top:1px solid var(--border);margin-top:64px;padding:30px 0 calc(40px + env(safe-area-inset-bottom));
-color:var(--muted);font-size:14px}
-footer.site nav{display:flex;gap:6px 18px;flex-wrap:wrap;margin-bottom:14px}
-footer.site nav a{color:var(--muted);font-weight:600}
-footer.site nav a:hover{color:var(--text)}
-footer.site p{max-width:680px;margin:0;color:var(--faint);line-height:1.6}
-/* Responsive */
-@media (max-width:640px){
-.wrap{padding:0 16px}
-.hero{padding:38px 0 4px}
-.search{flex-direction:column}
-.search .btn{width:100%}
-.stats{display:grid;grid-template-columns:1fr 1fr}
-.stat{padding:14px 16px 14px 0;margin:0}
-.stat+.stat{border-left:0;padding-left:0}
-.grid{grid-template-columns:1fr}
-.nav{gap:10px}
-.nav nav{margin-left:0;width:100%;overflow-x:auto;flex-wrap:nowrap;padding-bottom:2px;scrollbar-width:none}
-.nav nav::-webkit-scrollbar{display:none}
-.nav nav a{white-space:nowrap}
-.channel-head{gap:14px}
-.channel-head .avatar{width:72px;height:72px;flex-basis:72px}
-.join-cta .btn{width:100%}
-.statsbar{grid-template-columns:1fr 1fr}
-.statsbar .stat+.stat{border-left:0;padding-left:0}
-}
-
-/* Directory/ranking layout (TGStat/TGramSearch-style density, own branding) */
-.wrap{max-width:1240px}
-.hero{padding:34px 0 4px;max-width:none}
-.hero h1{font-size:clamp(28px,4vw,40px)}
-.layout{display:grid;grid-template-columns:230px 1fr;gap:26px;align-items:start;margin-top:18px}
-.side{position:sticky;top:76px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:10px}
-.side h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);margin:6px 8px 10px}
-.side a{display:flex;justify-content:space-between;gap:8px;padding:8px 9px;border-radius:8px;color:var(--text);font-size:14px;font-weight:600}
-.side a:hover{background:var(--surface2);text-decoration:none;color:var(--accent-ink)}
-.side a small{color:var(--faint);font-variant-numeric:tabular-nums}
-.rank-head,.rank-row{display:grid;grid-template-columns:44px 1fr 130px 92px;gap:14px;align-items:center}
-.rank-head{padding:10px 16px;color:var(--faint);font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;font-weight:700;border:1px solid var(--border);border-bottom:0;border-radius:var(--r-md) var(--r-md) 0 0;background:var(--surface2)}
-.rank-list{border:1px solid var(--border);border-radius:0 0 var(--r-md) var(--r-md);overflow:hidden;background:var(--surface)}
-.rank-row{padding:13px 16px;border-top:1px solid var(--border);color:var(--text)}
+.hsearch{flex:1 1 auto;min-width:0;max-width:420px;display:flex}
+.hsearch input{flex:1;min-width:0;height:34px;padding:0 10px;border:1px solid var(--border);border-radius:6px;
+background:var(--surface);color:var(--text);font-size:16px;font-family:inherit}
+.hsearch input::placeholder{color:var(--muted);font-size:14px}
+.hsearch input:focus{outline:none;border-color:var(--accent)}
+.nav nav{flex:0 0 auto;margin-left:auto;display:flex;align-items:center;gap:4px}
+.nav nav a{color:var(--muted);font-size:14px;padding:6px 9px;border-radius:6px;white-space:nowrap;
+transition:color 150ms ease-out,background 150ms ease-out}
+.nav nav a:hover{color:var(--text);background:var(--hover);text-decoration:none}
+.theme-btn{background:transparent;color:var(--muted);border:1px solid var(--border);border-radius:6px;
+height:34px;padding:0 10px;cursor:pointer;font-size:13px;font-family:inherit;display:inline-flex;align-items:center;gap:6px;
+transition:color 150ms ease-out,background 150ms ease-out}
+.theme-btn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.theme-btn:hover{color:var(--text);background:var(--hover)}
+main{padding:20px 0 8px}
+main.wrap{padding-left:16px;padding-right:16px}
+/* Page head / sort tabs */
+.page-sub{color:var(--muted);margin:4px 0 0}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--border);margin:16px 0 0}
+.tabs a{color:var(--muted);font-size:14px;padding:7px 12px;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs a:hover{color:var(--text);text-decoration:none}
+.tabs a[aria-current="page"]{color:var(--text);border-bottom-color:var(--accent);font-weight:600}
+/* Layout: sidebar + main */
+.layout{display:grid;grid-template-columns:232px minmax(0,1fr);gap:24px;align-items:start;margin-top:16px}
+.side{position:sticky;top:68px}
+.side h2{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:0 0 8px}
+.side nav{display:flex;flex-direction:column}
+.side a{display:flex;justify-content:space-between;align-items:baseline;gap:8px;color:var(--text);
+padding:6px 8px;border-radius:6px;font-size:14px;transition:background 150ms ease-out}
+.side a:hover{background:var(--hover);text-decoration:none}
+.side a small{font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--muted);font-size:12px}
+.side .side-submit{margin-top:14px;color:var(--accent);font-size:13px;padding:6px 8px;display:inline-block}
+/* Ranking table */
+.rank-head,.rank-row{display:grid;grid-template-columns:44px minmax(0,1fr) 128px 104px 52px;gap:12px;align-items:center}
+.rank-head{padding:8px 12px;color:var(--muted);font-size:12px;border-bottom:1px solid var(--border)}
+.rank-head .r{text-align:right}
+.rank-list{background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.rank-head + .rank-list{border-top:0;border-radius:0 0 8px 8px}
+.rank-row{padding:9px 12px;color:var(--text);border-top:1px solid var(--border);
+box-shadow:inset 2px 0 0 transparent;transition:background 150ms ease-out}
 .rank-row:first-child{border-top:0}
-.rank-row:hover{background:var(--surface2);text-decoration:none}
-.rank-num{font-size:19px;font-weight:800;color:var(--faint);text-align:center;font-variant-numeric:tabular-nums}
-.rank-row:nth-child(1) .rank-num,.rank-row:nth-child(2) .rank-num,.rank-row:nth-child(3) .rank-num{color:var(--accent)}
-.rank-main{display:flex;gap:12px;min-width:0;align-items:flex-start}
-.rank-main .avatar{width:48px;height:48px;flex-basis:48px;border-radius:50%}
-.rank-main h3{margin:0;font-size:15.5px;overflow-wrap:anywhere}
-.subs{text-align:right}
-.subs b{display:block;font-size:17px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
-.subs span{color:var(--faint);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
-.join-mini{display:inline-flex;justify-content:center;background:var(--accent);color:#fff;font-weight:700;font-size:13.5px;padding:9px 14px;border-radius:999px}
-.channel-head{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:22px}
-.statsbar{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:4px 18px}
-h2.section{border-top:0;padding-top:0;margin:36px 0 14px}
-@media (max-width:860px){.layout{grid-template-columns:1fr}.side{position:static}.side nav{display:flex;flex-wrap:wrap}.side a{flex:1 1 42%}}
-@media (max-width:640px){.rank-head{display:none}.rank-list{border-radius:var(--r-md)}.rank-row{grid-template-columns:30px 1fr 78px;gap:10px;padding:12px}.join-mini{display:none}.subs b{font-size:15px}.rank-main .desc{display:none}}
-
-/* ===== TGIndex v3 \u2014 research spec =====
-   Direction: "live ranking ledger" \u2014 TGStat catalog framing + TGramSearch dense
-   rows/category counts + Product Hunt ranked rows + TAAFT count-forward stats.
-   Anti-slop (unslop/impeccable/hallmark): no purple gradients/glows/emoji icons,
-   no eyebrow above every heading, no cards-in-cards, one accent + medal tints.
-   Floor (hallmark/ui-ux-pro-max): 4.5:1 text, visible focus, reduced motion,
-   44px targets, reflow at 375/390/768/1024/1440, no invented facts.
-   Motion (emilkowalski): ease-out 120-180ms, press scale, animate only hover/press.
-   System (open-design): every component reads the same token set below. */
-:root{--gold:#f5b301;--silver:#b8c4d4;--bronze:#d08a4e;--green:#2fbf71;--red:#ff5a5a;
---surface3:#1b2a49;--ring:0 0 0 3px var(--accent-soft)}
-html[data-theme="light"]{--surface3:#e3ebf5;--silver:#8fa3ba}
-body{background:var(--bg)}
-/* header */
-header.site{box-shadow:0 1px 0 var(--border)}
-.nav{padding:10px 0}
-.logo{font-size:21px}
-.nav nav a{font-size:14px}
-.nav nav a.nav-cta{background:var(--accent);color:#fff;border-radius:999px;padding:9px 16px}
-.nav nav a.nav-cta:hover{background:var(--accent-hover);color:#fff}
-/* hero */
-.hero{padding:44px 0 6px}
-.hero h1{font-size:clamp(34px,4.6vw,54px);max-width:820px}
-.hero h1 em{font-style:normal;color:var(--accent)}
-.hero p{font-size:17.5px;max-width:660px}
-.search{max-width:680px;background:var(--surface);border:1px solid var(--border-strong);border-radius:16px;padding:6px;box-shadow:var(--shadow);gap:6px}
-.search input{border:0;box-shadow:none;background:transparent;padding:12px 14px}
-.search input:focus{box-shadow:none}
-.search:focus-within{border-color:var(--accent);box-shadow:var(--ring)}
-.search .btn{border-radius:11px;padding:12px 26px}
-.popular{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0 2px;font-size:13.5px;color:var(--faint)}
-.popular a{color:var(--muted);font-weight:600;background:var(--surface);border:1px solid var(--border);padding:5px 12px;border-radius:999px}
-.popular a:hover{color:var(--accent-ink);border-color:var(--accent);text-decoration:none}
-/* stats ledger with accent tick */
-.stats{margin-top:30px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:6px 22px}
-.stat{position:relative}
-.stat b{font-size:30px}
-.stat::before{content:"";position:absolute;left:0;top:18px;width:3px;height:34px;border-radius:3px;background:var(--accent);opacity:0}
-.stats .stat{padding-left:16px}
-.stats .stat::before{opacity:1}
-.stats .stat+.stat{border-left:1px solid var(--border);padding-left:44px}
-.stats .stat+.stat::before{left:28px}
-/* section heads */
-.sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin:38px 0 14px}
-.sec-head h2{margin:0;font-size:23px;letter-spacing:-.02em;font-weight:800}
-.sec-head a{font-size:14px;font-weight:700;white-space:nowrap}
-.sec-sub{color:var(--muted);margin:-8px 0 16px;font-size:14.5px}
-/* sidebar */
-.side{padding:12px;border-radius:var(--r-lg)}
-.side a{padding:9px 10px;border-radius:9px}
-.side a small{background:var(--surface2);border-radius:999px;padding:1px 8px;font-size:12px}
-.side a[href="/category/adult"]{color:var(--red)}
-.side-cta{display:block!important;margin-top:12px;background:var(--accent-soft);border:1px dashed var(--accent);border-radius:var(--r-md);padding:14px!important}
-.side-cta b{display:block;color:var(--accent-ink);font-size:14.5px;margin-bottom:3px}
-.side-cta span{color:var(--muted);font-size:13px;line-height:1.45;font-weight:500}
-.side-cta:hover{text-decoration:none;background:var(--accent-soft)}
-/* ranking rows */
-.rank-head{border-radius:var(--r-lg) var(--r-lg) 0 0;padding:11px 18px}
-.rank-list{border-radius:0 0 var(--r-lg) var(--r-lg)}
-.rank-row{padding:14px 18px;position:relative;transition:background .16s var(--ease)}
-.rank-row::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent);opacity:0;transition:opacity .16s var(--ease)}
-.rank-row:hover::before{opacity:1}
-.rank-num{width:34px;height:34px;margin:0 auto;display:grid;place-items:center;border-radius:50%;font-size:15px;background:var(--surface2);color:var(--muted)}
-.rank-row.top-1 .rank-num{background:var(--gold);color:#231a00}
-.rank-row.top-2 .rank-num{background:var(--silver);color:#16202e}
-.rank-row.top-3 .rank-num{background:var(--bronze);color:#2a1705}
-.rank-main .avatar{width:52px;height:52px;flex-basis:52px}
-.rank-main h3{font-size:16px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.vcheck{width:16px;height:16px;fill:var(--accent);flex:0 0 16px}
-.vcheck .tick{fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-.handle{font-size:13px}
-.catchip{display:inline-block;background:var(--surface2);color:var(--muted);border-radius:999px;padding:2px 10px;font-size:11.5px;font-weight:700}
-.catchip.adult{background:rgba(255,90,90,.14);color:var(--red)}
-.subs b{font-size:18px}
-.join-mini{padding:10px 18px;min-height:40px;align-items:center;transition:background .16s var(--ease),transform .12s var(--ease)}
-.rank-row:hover .join-mini{background:var(--accent-hover)}
-.join-mini:active{transform:scale(.96)}
-/* page head (hub pages) */
-.page-head{padding:34px 0 4px}
-.page-head h1{font-size:clamp(28px,4vw,42px);letter-spacing:-.026em;line-height:1.1;margin:10px 0 10px;text-wrap:balance}
-.page-head .prose{color:var(--muted);font-size:16.5px}
-/* channel page */
-.channel-cover{height:118px;border-radius:var(--r-lg) var(--r-lg) 0 0;margin-top:18px;border:1px solid var(--border);border-bottom:0;
-background:radial-gradient(circle at 1px 1px,var(--border-strong) 1.2px,transparent 0) 0 0/22px 22px,var(--surface2)}
-.channel-head{border-radius:0 0 var(--r-lg) var(--r-lg);margin-top:0;padding:0 24px 22px;align-items:flex-end}
-.channel-head .avatar{width:104px;height:104px;flex-basis:104px;margin-top:-52px;border:4px solid var(--surface);background:var(--surface)}
-.channel-head h1{margin-top:14px}
-.badge.live{background:rgba(47,191,113,.15);color:var(--green)}
-.badge.adult{background:rgba(255,90,90,.14);color:var(--red)}
-.join-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:20px 0 4px}
-.join-row .btn{border-radius:999px;padding:15px 34px;font-size:16.5px;box-shadow:0 10px 24px -10px rgba(34,158,217,.65)}
-.join-note{color:var(--faint);font-size:13.5px}
-.statsbar{border-radius:var(--r-lg);padding:6px 20px}
-.statsbar .stat b{font-size:20px}
-.prose h2.section,.faq h2.section{font-size:21px}
-ol.steps{counter-reset:step;list-style:none;padding:0}
-ol.steps li{counter-increment:step;position:relative;padding:2px 0 2px 46px;margin-bottom:14px;min-height:34px}
-ol.steps li::before{content:counter(step);position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;
-background:var(--accent);color:#fff;font-weight:800;display:grid;place-items:center;font-size:15px}
-.faq details{border-radius:var(--r-lg)}
-.pill{transition:border-color .16s var(--ease),color .16s var(--ease),transform .12s var(--ease)}
-.pill:active{transform:scale(.97)}
-/* footer */
-.foot-grid{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:28px;margin-bottom:28px}
-.foot-grid h3{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);margin:4px 0 12px}
-.foot-nav{display:flex;flex-direction:column;gap:9px}
-.foot-nav a{color:var(--muted);font-weight:600;font-size:14.5px}
-.foot-brand p{margin-top:12px}
-@media (max-width:860px){.foot-grid{grid-template-columns:1fr 1fr}}
-@media (max-width:640px){
-.hero{padding:30px 0 4px}
-.search{flex-direction:row;padding:5px}
-.search .btn{width:auto;padding:12px 18px}
-.stats{padding:4px 16px}
-.stats .stat{padding:12px 10px 12px 14px}
-.stats .stat+.stat{border-left:0;padding-left:14px}
-.stats .stat+.stat::before{left:0}
-.stat b{font-size:24px}
-.sec-head h2{font-size:20px}
-.rank-row{grid-template-columns:36px 1fr 74px;padding:12px 12px}
-.rank-num{width:30px;height:30px;font-size:13.5px}
-.rank-main .avatar{width:46px;height:46px;flex-basis:46px}
-.channel-cover{height:84px}
-.channel-head{padding:0 16px 18px}
-.channel-head .avatar{width:84px;height:84px;flex-basis:84px;margin-top:-42px}
-.join-row .btn{width:100%}
-.foot-grid{grid-template-columns:1fr 1fr;gap:20px}
+.rank-row:hover{background:var(--hover);text-decoration:none}
+.rank-row.top{box-shadow:inset 2px 0 0 var(--accent)}
+.rank-num{font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px;text-align:right;padding-right:4px}
+.rank-main{display:flex;gap:10px;align-items:center;min-width:0}
+.avatar{border-radius:50%;object-fit:cover;background:var(--hover);flex:0 0 auto}
+.rank-main .avatar{width:40px;height:40px}
+.rank-text{min-width:0}
+.rank-text h3{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rank-text .handle{font-family:var(--mono);font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.rank-text .desc{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.catchip{display:inline-block;border:1px solid var(--border);color:var(--muted);border-radius:999px;
+padding:2px 9px;font-size:12px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.catchip.adult{background:var(--adult-bg);color:var(--adult);border-color:transparent;font-weight:600}
+.members{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right;font-size:13.5px}
+.members span{display:block;font-family:inherit;color:var(--muted);font-size:11px}
+.open-link{color:var(--accent);font-size:13px;text-align:right;white-space:nowrap}
+.empty{color:var(--muted);padding:16px 12px}
+/* Pills / tags / pager */
+.pills,.tags{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}
+.pill{display:inline-flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--border);
+color:var(--text);border-radius:999px;padding:5px 12px;font-size:13px;transition:background 150ms ease-out}
+.pill:hover{background:var(--hover);text-decoration:none}
+.pill small{font-family:var(--mono);color:var(--muted);font-size:12px}
+.pager{display:flex;gap:8px;justify-content:center;align-items:center;margin:20px 0;flex-wrap:wrap;color:var(--muted)}
+/* Buttons \u2014 single filled accent CTA type */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:var(--accent);color:#fff;
+border:0;border-radius:6px;padding:10px 20px;font-weight:600;font-size:14px;cursor:pointer;font-family:inherit;
+min-height:40px;transition:background 150ms ease-out}
+.btn:hover{background:var(--accent-hover);text-decoration:none}
+.btn svg{width:15px;height:15px;fill:#fff}
+/* Search page form */
+.search{display:flex;gap:8px;max-width:520px;margin:16px 0}
+.search input{flex:1;min-width:0;height:40px;padding:0 12px;border:1px solid var(--border);border-radius:6px;
+background:var(--surface);color:var(--text);font-size:16px;font-family:inherit}
+.search input:focus{outline:none;border-color:var(--accent)}
+/* Breadcrumb */
+.crumbs{color:var(--muted);font-size:13px;margin:0 0 16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crumbs a{color:var(--muted)}
+/* Channel page */
+.profile-head{display:flex;gap:16px;align-items:flex-start}
+.profile-head .avatar{width:64px;height:64px}
+.profile-head .handle{font-family:var(--mono);font-size:13px;color:var(--muted)}
+.profile-pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.badge{display:inline-block;border:1px solid var(--border);color:var(--muted);border-radius:999px;padding:2px 9px;font-size:12px}
+.badge.live{color:var(--up);border-color:transparent;background:rgba(22,163,74,.12);font-weight:600}
+.badge.adult{background:var(--adult-bg);color:var(--adult);border-color:transparent;font-weight:600}
+.cta-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:18px 0}
+.cta-note{color:var(--muted);font-size:13px}
+.statbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));background:var(--surface);
+border:1px solid var(--border);border-radius:8px;overflow:hidden;margin:0 0 8px}
+.stat{padding:12px 14px;border-left:1px solid var(--border)}
+.stat:first-child{border-left:0}
+.stat b{display:block;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.stat span{color:var(--muted);font-size:12px}
+section.block{margin-top:28px}
+section.block>h2{margin:0 0 10px}
+.prose{max-width:760px}
+.prose p{margin:0 0 12px}
+.prose .muted,.muted{color:var(--muted)}
+ol.steps{margin:0;padding-left:20px}
+ol.steps li{margin-bottom:8px}
+ol.steps li::marker{font-family:var(--mono);color:var(--muted)}
+.faq details{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:0 14px;margin:0 0 8px}
+.faq summary{font-weight:600;cursor:pointer;padding:12px 0;list-style:none;display:flex;justify-content:space-between;gap:14px;align-items:center}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";color:var(--muted);font-size:16px;line-height:1;flex:0 0 auto}
+.faq details[open ] summary::after{content:"\u2013"}
+.faq details p{margin:0 0 14px;color:var(--muted)}
+/* Footer \u2014 single hairline bar */
+footer.site{border-top:1px solid var(--border);margin-top:40px;padding:16px 0 calc(20px + env(safe-area-inset-bottom));
+color:var(--muted);font-size:13px}
+.foot-bar{display:flex;gap:8px 18px;flex-wrap:wrap;align-items:center}
+.foot-bar nav{display:flex;gap:8px 16px;flex-wrap:wrap}
+.foot-bar a{color:var(--muted)}
+.foot-bar a:hover{color:var(--text)}
+.foot-note{margin:10px 0 0;color:var(--muted);max-width:760px}
+/* Responsive */
+@media (max-width:900px){
+.rank-head,.rank-row{grid-template-columns:36px minmax(0,1fr) 96px 44px}
+.rank-cat{display:none}
 }
-
+@media (max-width:767px){
+.layout{grid-template-columns:minmax(0,1fr);gap:16px}
+.side{position:static}
+.side nav{flex-direction:row;flex-wrap:wrap;gap:2px}
+.side a{flex:1 1 44%}
+}
+@media (max-width:640px){
+.nav{gap:8px}
+.logo{font-size:14px;gap:5px}
+.theme-btn{padding:0 7px}
+.theme-btn span{display:none}
+.nav nav a{padding:6px 5px}
+.nav nav a.nav-trending{display:none}
+.hsearch{max-width:none}
+.rank-head{display:none}
+.rank-list{border-radius:8px}
+.rank-row{grid-template-columns:30px minmax(0,1fr) 82px;padding:9px 10px;gap:9px}
+.open-link{display:none}
+.rank-text .desc{display:none}
+.members{font-size:12.5px}
+.statbar{grid-template-columns:1fr 1fr}
+.stat{border-left:0;border-top:1px solid var(--border)}
+.stat:nth-child(-n+2){border-top:0}
+.profile-head{gap:12px}
+.cta-row .btn{width:100%}
+}
 @media (prefers-reduced-motion:reduce){
-html{scroll-behavior:auto}
 *,*::before,*::after{transition:none!important;animation:none!important}
-.card:hover{transform:none}
 }
 `;
+var PLANE_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.9 4.6 18.8 19.3c-.2 1-.8 1.3-1.7.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-1 .5l.4-5.6L19.8 4.5c.4-.4-.1-.6-.7-.2L6.6 12.2 1.2 10.5c-1.2-.4-1.2-1.2.2-1.7l21-8.1c1-.4 1.8.2 1.5 3.9Z"/></svg>`;
 function layout(env, meta, body) {
   const origin = siteOrigin(env);
   const siteName = env.SITE_NAME ?? "TGIndex";
@@ -3003,13 +2870,14 @@ function layout(env, meta, body) {
   const image = meta.image ?? `${origin}/media/avatar/fallback-T.svg`;
   const jsonLd = (meta.jsonLd ?? []).map((obj) => `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, "\\u003c")}<\/script>`).join("\n");
   const gsc = env.GOOGLE_SITE_VERIFICATION ? `<meta name="google-site-verification" content="${esc(env.GOOGLE_SITE_VERIFICATION)}">` : "";
+  const wordmark = `<span class="wm">${esc(siteName.replace(/Index$/, ""))}<span>Index</span></span>`;
   return `<!doctype html>
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
-<meta name="theme-color" content="#0B1120">
+<meta name="theme-color" content="#0B0E11">
 <title>${esc(meta.title)}</title>
 <meta name="description" content="${esc(meta.description)}">
 ${meta.noindex ? '<meta name="robots" content="noindex, follow">' : '<meta name="robots" content="index, follow">'}
@@ -3032,28 +2900,23 @@ ${jsonLd}
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="site"><div class="wrap nav">
-<a class="logo" href="/"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21.9 4.6 18.8 19.3c-.2 1-.8 1.3-1.7.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-1 .5l.4-5.6L19.8 4.5c.4-.4-.1-.6-.7-.2L6.6 12.2 1.2 10.5c-1.2-.4-1.2-1.2.2-1.7l21-8.1c1-.4 1.8.2 1.5 3.9Z"/></svg></span>${esc(siteName.replace(/Index$/, ""))}<span>Index</span></a>
+<a class="logo" href="/">${PLANE_SVG}${wordmark}</a>
+<form class="hsearch" action="/search" method="get" role="search">
+<input type="search" name="q" placeholder="Search channels" aria-label="Search Telegram channels">
+</form>
 <nav>
-<a href="/trending">Trending</a>
-<a href="/new">New</a>
-<a class="nav-cta" href="/submit">+ Submit Channel</a>
-<a href="/about">About</a>
-<button class="theme-btn" type="button" onclick="var h=document.documentElement;h.dataset.theme=h.dataset.theme==='light'?'dark':'light';try{localStorage.setItem('tg-theme',h.dataset.theme)}catch(e){}" aria-label="Toggle dark or light theme">Theme</button>
+<a class="nav-trending" href="/trending">Trending</a>
+<a href="/submit">Submit</a>
+<button class="theme-btn" type="button" onclick="var h=document.documentElement;h.dataset.theme=h.dataset.theme==='light'?'dark':'light';try{localStorage.setItem('tg-theme',h.dataset.theme)}catch(e){}" aria-label="Toggle dark or light theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span>Theme</span></button>
 </nav>
 </div></header>
-<main class="wrap" id="main">
+<main class="wrap${meta.narrow ? " narrow" : ""}" id="main">
 ${body}
 </main>
 <footer class="site"><div class="wrap">
-<div class="foot-grid"><div class="foot-brand"><a class="logo" href="/"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21.9 4.6 18.8 19.3c-.2 1-.8 1.3-1.7.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-1 .5l.4-5.6L19.8 4.5c.4-.4-.1-.6-.7-.2L6.6 12.2 1.2 10.5c-1.2-.4-1.2-1.2.2-1.7l21-8.1c1-.4 1.8.2 1.5 3.9Z"/></svg></span>${esc(siteName.replace(/Index$/, ""))}<span>Index</span></a><p>The automatic Telegram channels directory \u2014 verified listings, live subscriber counts, official join links.</p></div>
-<div><h3>Discover</h3><nav class="foot-nav"><a href="/trending">Trending</a><a href="/new">New Channels</a><a href="/category/adult">Adult 18+</a><a href="/category/crypto-trading">Crypto</a></nav></div>
-<div><h3>Directory</h3><nav class="foot-nav"><a href="/submit">Submit Channel</a><a href="/search">Search</a><a href="/about">About</a><a href="/contact">Contact</a></nav></div>
-<div><h3>Legal</h3><nav class="foot-nav"><a href="/privacy-policy">Privacy Policy</a><a href="/terms">Terms</a><a href="/dmca">DMCA</a></nav></div></div>
-<nav>
-<a href="/">Home</a><a href="/trending">Trending</a><a href="/new">New Channels</a><a href="/submit">Submit</a>
-<a href="/about">About</a><a href="/privacy-policy">Privacy Policy</a><a href="/terms">Terms</a><a href="/dmca">DMCA</a><a href="/contact">Contact</a>
-</nav>
-<p>${esc(siteName)} is an independent Telegram channels directory. Channels are listed automatically when the @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} bot is added as an administrator. Not affiliated with Telegram Messenger LLP.</p>
+<div class="foot-bar"><span>${esc(siteName)} \u2014 Telegram channels directory</span>
+<nav><a href="/about">About</a><a href="/privacy-policy">Privacy</a><a href="/terms">Terms</a><a href="/dmca">DMCA</a><a href="/contact">Contact</a><a href="/sitemap.xml">Sitemap</a><a href="/rss.xml">RSS</a></nav></div>
+<p class="foot-note">Channels are listed automatically when @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} is added as an administrator. Not affiliated with Telegram Messenger LLP.</p>
 </div></footer>
 <script>try{var t=localStorage.getItem('tg-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}<\/script>
 </body>
@@ -3069,27 +2932,28 @@ function avatarUrl(channel) {
 __name(avatarUrl, "avatarUrl");
 function channelCard(channel, rank) {
   const cat = categoryBySlug(channel.category);
-  return `<a class="rank-row${rank && rank <= 3 ? ` top top-${rank}` : ""}" href="/channel/${esc(channel.slug)}">
-<span class="rank-num">${rank ?? "\xB7"}</span>
-<span class="rank-main"><img class="avatar" src="${esc(avatarUrl(channel))}" alt="${esc(channel.title)} Telegram channel avatar" width="48" height="48" loading="lazy">
-<span><h3>${esc(channel.title)} <svg class="vcheck" viewBox="0 0 24 24" aria-label="Verified active"><path d="M12 1.8 14.5 4l3.3-.3 1 3.2 3 1.4-1.3 3 1.3 3-3 1.4-1 3.2-3.3-.3L12 22.2 9.5 20l-3.3.3-1-3.2-3-1.4 1.3-3-1.3-3 3-1.4 1-3.2 3.3.3Z"/><path class="tick" d="m8.8 12.2 2.2 2.2 4.2-4.4"/></svg></h3>
-${channel.username ? `<span class="handle">@${esc(channel.username)}</span>` : `<span class="handle">Private channel</span>`}
-<span class="meta"><span class="catchip${channel.category === "adult" ? " adult" : ""}">${esc(cat.name)}</span></span>
+  const rankLabel = rank ? String(rank).padStart(2, "0") : "\xB7\xB7";
+  return `<a class="rank-row${rank && rank <= 3 ? " top" : ""}" href="/channel/${esc(channel.slug)}">
+<span class="rank-num">${rankLabel}</span>
+<span class="rank-main"><img class="avatar" src="${esc(avatarUrl(channel))}" alt="" width="40" height="40" loading="lazy">
+<span class="rank-text"><h3>${esc(channel.title)}</h3>
+<span class="handle">${channel.username ? `@${esc(channel.username)}` : "Private channel"}</span>
 ${channel.description ? `<span class="desc">${esc(channel.description)}</span>` : ""}</span></span>
-<span class="subs"><b>${channel.member_count.toLocaleString("en-US")}</b><span>subscribers</span></span>
-<span class="join-mini">Join <span aria-hidden="true">\u2192</span></span></a>`;
+<span class="rank-cat"><span class="catchip${channel.category === "adult" ? " adult" : ""}">${esc(cat.name)}</span></span>
+<span class="members">${channel.member_count.toLocaleString("en-US")}<span>members</span></span>
+<span class="open-link">Open</span></a>`;
 }
 __name(channelCard, "channelCard");
 function channelGrid(channels) {
   if (channels.length === 0)
-    return `<p>No channels listed yet. <a href="/submit">Add the first one</a> \u2014 it takes 5 seconds.</p>`;
-  return `<div class="rank-head"><span>#</span><span>Channel</span><span style="text-align:right">Subscribers</span><span></span></div><div class="rank-list">${channels.map((ch, i) => channelCard(ch, i + 1)).join("\n")}</div>`;
+    return `<div class="rank-list"><p class="empty">No channels listed yet. <a href="/submit">Add the first one</a>.</p></div>`;
+  return `<div class="rank-head"><span class="r">#</span><span>Channel</span><span class="rank-cat">Category</span><span class="r">Members</span><span></span></div><div class="rank-list">${channels.map((ch, i) => channelCard(ch, i + 1)).join("\n")}</div>`;
 }
 __name(channelGrid, "channelGrid");
 function categorySidebar(counts) {
   return `<aside class="side"><h2>Categories</h2><nav>${CATEGORIES.map(
     (c) => `<a href="/category/${c.slug}">${esc(c.name)}${counts ? `<small>${(counts.get(c.slug) ?? 0).toLocaleString("en-US")}</small>` : ""}</a>`
-  ).join("")}</nav><a class="side-cta" href="/submit"><b>Own a channel?</b><span>Get listed free in 5 seconds \u2014 add the bot as admin.</span></a></aside>`;
+  ).join("")}</nav><a class="side-submit" href="/submit">Submit a channel</a></aside>`;
 }
 __name(categorySidebar, "categorySidebar");
 function categoryPills(counts) {
@@ -3135,7 +2999,7 @@ function pager(basePath, page, totalPages) {
     return "";
   const prev = page > 1 ? `<a class="pill" href="${basePath}?page=${page - 1}">\u2190 Previous</a>` : "";
   const next = page < totalPages ? `<a class="pill" href="${basePath}?page=${page + 1}">Next \u2192</a>` : "";
-  return `<div class="pager">${prev}<span class="pill">Page ${page} of ${totalPages}</span>${next}</div>`;
+  return `<div class="pager">${prev}<span>Page ${page} of ${totalPages}</span>${next}</div>`;
 }
 __name(pager, "pager");
 
@@ -3166,37 +3030,22 @@ function createApp(deps = {}) {
     const env = c.env;
     const siteName = env.SITE_NAME ?? "TGIndex";
     const origin = siteOrigin(env);
-    const [stats, trending, newest, counts] = await Promise.all([
+    const [stats, trending, counts] = await Promise.all([
       siteStats(env.DB),
-      listTrending(env.DB, 12),
-      listNewest(env.DB, 12),
+      listTrending(env.DB, 24),
       categoryCounts(env.DB)
     ]);
     const body = `
-<section class="hero">
-<h1>Discover the best <em>Telegram channels</em>, ranked live</h1>
-<p>${esc(siteName)} is the automatic Telegram channels directory. Channels are indexed in seconds when @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} is added as an admin \u2014 search ${stats.channels.toLocaleString("en-US")} verified channels below.</p>
-<form class="search" action="/search" method="get" role="search">
-<input type="search" name="q" placeholder="Search channels, @username, keywords\u2026" aria-label="Search Telegram channels">
-<button class="btn" type="submit">Search</button>
-</form>
-<div class="popular"><span>Popular:</span><a href="/category/adult">Adult Telegram Channel</a><a href="/category/adult">Hot Telegram Channel</a><a href="/category/crypto-trading">Crypto</a><a href="/category/videos-media">Videos</a><a href="/trending">Trending</a></div>
-<div class="stats">
-<div class="stat"><b>${stats.channels.toLocaleString("en-US")}</b><span>Total Channels</span></div>
-<div class="stat"><b>${formatCount(stats.subscribers)}</b><span>Total Subscribers</span></div>
-<div class="stat"><b>${stats.clicks.toLocaleString("en-US")}</b><span>Join Clicks</span></div>
-</div>
-</section>
+<h1>Telegram channels</h1>
+<p class="page-sub">${stats.channels.toLocaleString("en-US")} channels indexed \xB7 ${formatCount(stats.subscribers)} total members. Ranked by member count.</p>
+<div class="tabs"><a href="/" aria-current="page">Top</a><a href="/new">New</a></div>
 <div class="layout">${categorySidebar(counts)}<div>
-<div class="sec-head" style="margin-top:0"><h2>Top Telegram Channels</h2><a href="/trending">View ranking \u2192</a></div><p class="sec-sub">Ranked by live subscriber count, verified automatically.</p>
 ${channelGrid(trending)}
-<div class="sec-head"><h2>Recently Added</h2><a href="/new">View new \u2192</a></div><p class="sec-sub">Auto-indexed via @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} the second the bot became admin.</p>
-${channelGrid(newest)}
 </div></div>
-<section class="prose">
-<h2 class="section">About ${esc(siteName)} \u2014 Telegram Channels Directory</h2>
-<p>${esc(siteName)} helps you find active Telegram channels by category, keyword and subscriber count. Every listing shows the official join link, live subscriber stats, category and related channels, so you can decide in seconds. Channel owners can get listed for free: add @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} as an administrator and your channel page is generated automatically with full SEO metadata, structured data and a sitemap entry that search engines can index immediately.</p>
-<p>Browse <a href="/trending">trending channels</a>, explore the <a href="/new">newest additions</a>, or pick a category above to discover communities in entertainment, crypto, tech, gaming, education and more.</p>
+<section class="block prose">
+<h2>About ${esc(siteName)}</h2>
+<p>${esc(siteName)} is a directory of Telegram channels. Channels are indexed automatically when @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} is added as a channel administrator. Each listing shows the channel description, member count, category and the official join link.</p>
+<p>Browse by <a href="/trending">member count</a>, by <a href="/new">date added</a>, or by category. Channel owners can <a href="/submit">submit a channel</a> for free.</p>
 </section>`;
     return c.html(
       layout(
@@ -3237,47 +3086,46 @@ ${channelGrid(newest)}
     const related = await listRelated(env.DB, channel.category, channel.chat_id, 6);
     const verified = (channel.last_refreshed_at ?? channel.updated_at).slice(0, 10);
     const body = `
-<nav class="crumbs"><a href="/">Home</a> \u203A <a href="/category/${cat.slug}">${esc(cat.name)}</a> \u203A ${esc(channel.title)}</nav>
-<div class="channel-cover" aria-hidden="true"></div>
-<div class="channel-head">
-<img class="avatar" src="${esc(avatarUrl(channel))}" alt="${esc(channel.title)} Telegram channel avatar" width="88" height="88">
+<nav class="crumbs"><a href="/">Home</a> / <a href="/category/${cat.slug}">${esc(cat.name)}</a> / ${esc(channel.title)}</nav>
+<div class="profile-head">
+<img class="avatar" src="${esc(avatarUrl(channel))}" alt="" width="64" height="64">
 <div>
 <h1>${esc(seo.h1)}</h1>
-<p><span class="badge live">\u25CF Verified Active</span> <span class="badge${channel.category === "adult" ? " adult" : ""}">${esc(cat.name)}${channel.category === "adult" ? " \xB7 18+" : ""}</span>
-${channel.username ? `<a href="https://t.me/${esc(channel.username)}">@${esc(channel.username)}</a>` : "Private channel"}</p>
+<div class="handle">${channel.username ? `@${esc(channel.username)}` : "Private channel"}</div>
+<div class="profile-pills"><span class="badge live">Active</span><span class="badge${channel.category === "adult" ? " adult" : ""}">${esc(cat.name)}${channel.category === "adult" ? " \xB7 18+" : ""}</span></div>
 </div>
 </div>
-<div class="join-row"><a class="btn" href="/go/${esc(channel.slug)}" rel="nofollow noopener">Join Telegram Channel \u2192</a><span class="join-note">${formatCount(channel.member_count)} subscribers \xB7 official link \xB7 free to join</span></div>
-<div class="statsbar">
-<div class="stat"><b>${formatCount(channel.member_count)}</b><span>Subscribers</span></div>
+<div class="cta-row"><a class="btn" href="/go/${esc(channel.slug)}" rel="nofollow noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.9 4.6 18.8 19.3c-.2 1-.8 1.3-1.7.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-1 .5l.4-5.6L19.8 4.5c.4-.4-.1-.6-.7-.2L6.6 12.2 1.2 10.5c-1.2-.4-1.2-1.2.2-1.7l21-8.1c1-.4 1.8.2 1.5 3.9Z"/></svg>Open in Telegram</a><span class="cta-note">${channel.member_count.toLocaleString("en-US")} members</span></div>
+<div class="statbar">
+<div class="stat"><b class="mono">${channel.member_count.toLocaleString("en-US")}</b><span>Members</span></div>
 <div class="stat"><b>${esc(cat.name)}</b><span>Category</span></div>
-<div class="stat"><b>${channel.username ? "@" + esc(channel.username) : "Private"}</b><span>Username</span></div>
 <div class="stat"><b>Active</b><span>Status</span></div>
-<div class="stat"><b>${esc(verified)}</b><span>Last Verified</span></div>
+<div class="stat"><b class="mono">${esc(verified)}</b><span>Last verified</span></div>
+<div class="stat"><b class="mono">${esc(channel.created_at.slice(0, 10))}</b><span>Added</span></div>
 </div>
-${channel.description ? `<section class="prose"><h2 class="section">Channel Description</h2><p>${esc(channel.description)}</p></section>` : ""}
-<section class="prose">
-<h2 class="section">About ${esc(channel.title)}</h2>
+${channel.description ? `<section class="block prose"><h2>Description</h2><p>${esc(channel.description)}</p></section>` : ""}
+<section class="block prose">
+<h2>About ${esc(channel.title)}</h2>
 ${seo.about.map((p) => `<p>${esc(p)}</p>`).join("\n")}
 </section>
-<section class="prose">
-<h2 class="section">How to Join ${esc(channel.title)} on Telegram</h2>
+<section class="block prose">
+<h2>How to Join ${esc(channel.title)} on Telegram</h2>
 <ol class="steps">
-<li>Tap the <strong>Join Telegram Channel</strong> button above \u2014 it opens the official link${channel.username ? ` (t.me/${esc(channel.username)})` : ""}.</li>
+<li>Select <strong>Open in Telegram</strong> above. It opens the official link${channel.username ? ` (t.me/${esc(channel.username)})` : ""}.</li>
 <li>If Telegram is not installed, install it free from your app store and create an account with your phone number.</li>
-<li>Press <strong>Join</strong> inside Telegram. You will start receiving ${esc(channel.title)} posts instantly; mute or leave anytime.</li>
+<li>Select <strong>Join</strong> in Telegram. You will receive ${esc(channel.title)} posts until you leave or mute the channel.</li>
 </ol>
 </section>
-<section>
-<h2 class="section">Keywords & Tags</h2>
+<section class="block">
+<h2>Tags</h2>
 ${tagPills(tags)}
 </section>
-<section class="faq prose">
-<h2 class="section">${esc(channel.title)} \u2014 Frequently Asked Questions</h2>
+<section class="block faq prose">
+<h2>${esc(channel.title)} \u2014 FAQ</h2>
 ${seo.faqs.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("\n")}
 </section>
-<section>
-<h2 class="section">Related Telegram Channels</h2>
+<section class="block">
+<h2>Similar channels</h2>
 ${channelGrid(related)}
 </section>`;
     return c.html(
@@ -3287,6 +3135,7 @@ ${channelGrid(related)}
           title: seo.title,
           description: seo.description,
           path: `/channel/${channel.slug}`,
+          narrow: true,
           image: `${origin}${avatarUrl(channel)}`,
           jsonLd: [
             {
@@ -3341,9 +3190,9 @@ ${channelGrid(related)}
     ]);
     const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
     const body = `
-<nav class="crumbs"><a href="/">Home</a> \u203A ${esc(cat.name)}</nav>
-<div class="page-head"><h1>Best ${esc(cat.name)} Telegram Channels${page > 1 ? ` \u2014 Page ${page}` : ""}</h1>
-<p class="prose">${esc(cat.intro)} ${total.toLocaleString("en-US")} channels are currently listed in this category, sorted by subscribers.</p></div>
+<nav class="crumbs"><a href="/">Home</a> / ${esc(cat.name)}</nav>
+<h1>Best ${esc(cat.name)} Telegram Channels${page > 1 ? ` \u2014 Page ${page}` : ""}</h1>
+<p class="page-sub">${esc(cat.intro)} ${total.toLocaleString("en-US")} channels are currently listed in this category, sorted by members.</p>
 ${categoryPills()}
 ${channelGrid(channels)}
 ${pager(`/category/${cat.slug}`, page, totalPages)}`;
@@ -3381,9 +3230,9 @@ ${pager(`/category/${cat.slug}`, page, totalPages)}`;
       return c.notFound();
     const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
     const body = `
-<nav class="crumbs"><a href="/">Home</a> \u203A Tags \u203A ${esc(label)}</nav>
-<div class="page-head"><h1>${esc(label)} \u2014 Telegram Channels</h1>
-<p class="prose">Telegram channels matching \u201C${esc(label.toLowerCase())}\u201D, verified automatically by @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} and sorted by subscribers. Tap a channel to see its official join link, live stats and related channels.</p></div>
+<nav class="crumbs"><a href="/">Home</a> / Tags / ${esc(label)}</nav>
+<h1>${esc(label)} \u2014 Telegram Channels</h1>
+<p class="page-sub">Telegram channels matching \u201C${esc(label.toLowerCase())}\u201D, verified automatically by @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} and sorted by members.</p>
 ${channelGrid(channels)}
 ${pager(`/tag/${tag}`, page, totalPages)}`;
     return c.html(
@@ -3412,7 +3261,7 @@ ${pager(`/tag/${tag}`, page, totalPages)}`;
     const channels = kind === "trending" ? await listTrending(env.DB, 48) : await listNewest(env.DB, 48);
     const heading = kind === "trending" ? "Trending Telegram Channels" : "New Telegram Channels";
     const intro = kind === "trending" ? "The most-subscribed Telegram channels in the directory right now, ranked by live subscriber count." : `The newest Telegram channels auto-indexed by @${env.BOT_USERNAME ?? "Alisaxsbot"}, most recent first.`;
-    const body = `<div class="page-head"><h1>${heading}</h1><p class="prose">${esc(intro)}</p></div>${categoryPills()}${channelGrid(channels)}`;
+    const body = `<h1>${heading}</h1><p class="page-sub">${esc(intro)}</p><div class="tabs"><a href="/trending"${kind === "trending" ? ' aria-current="page"' : ""}>Top</a><a href="/new"${kind === "new" ? ' aria-current="page"' : ""}>New</a></div>${categoryPills()}${channelGrid(channels)}`;
     return c.html(
       layout(
         env,
@@ -3437,8 +3286,8 @@ ${pager(`/tag/${tag}`, page, totalPages)}`;
     const q = (c.req.query("q") ?? "").trim();
     const channels = q ? await searchChannels(env.DB, q.replace(/^@/, ""), 48) : [];
     const body = `
-<div class="page-head"><h1>Search Telegram Channels</h1></div>
-<form class="search" action="/search" method="get" role="search" style="margin:18px 0">
+<h1>Search Telegram Channels</h1>
+<form class="search" action="/search" method="get" role="search" >
 <input type="search" name="q" value="${esc(q)}" placeholder="Search channels, @username, keywords\u2026" aria-label="Search Telegram channels">
 <button class="btn" type="submit">Search</button>
 </form>
