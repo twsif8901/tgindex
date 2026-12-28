@@ -4221,7 +4221,10 @@ ${items}
       const title = typeof item?.title === "string" ? item.title.trim() : "";
       const description = typeof item?.description === "string" ? item.description : "";
       const memberCount = item?.member_count;
-      if (!/^[A-Za-z0-9_]{5,32}$/.test(username) || !title || typeof memberCount !== "number" || !Number.isFinite(memberCount) || memberCount < 0) {
+      if (
+        // 3-32: real legacy channels have short usernames (dogs, gram, tech).
+        !/^[A-Za-z0-9_]{3,32}$/.test(username) || !title || typeof memberCount !== "number" || !Number.isFinite(memberCount) || memberCount < 0
+      ) {
         skipped++;
         continue;
       }
