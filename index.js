@@ -2040,11 +2040,12 @@ var Hono3 = /* @__PURE__ */ __name(class extends Hono {
 }, "Hono");
 
 // src/db.ts
-var COLS = "id, chat_id, username, slug, title, description, invite_link, member_count, photo_file_id, category, tags, status, clicks, last_active_at, last_refreshed_at, created_at, updated_at";
+var COLS = "id, chat_id, username, slug, title, description, invite_link, member_count, photo_file_id, category, tags, status, clicks, last_active_at, last_refreshed_at, is_nsfw, verified, lang, last_verified_at, created_at, updated_at";
 async function upsertChannel(db, input, nowIso) {
+  const isNsfw = input.is_nsfw ?? (input.category === "adult" ? 1 : 0);
   await db.prepare(
-    `INSERT INTO channels (chat_id, username, slug, title, description, invite_link, member_count, photo_file_id, category, tags, status, clicks, last_active_at, last_refreshed_at, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)
+    `INSERT INTO channels (chat_id, username, slug, title, description, invite_link, member_count, photo_file_id, category, tags, status, clicks, last_active_at, last_refreshed_at, is_nsfw, verified, lang, last_verified_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(chat_id) DO UPDATE SET
          username = excluded.username,
          slug = excluded.slug,
@@ -2058,6 +2059,10 @@ async function upsertChannel(db, input, nowIso) {
          status = excluded.status,
          last_active_at = excluded.last_active_at,
          last_refreshed_at = excluded.last_refreshed_at,
+         is_nsfw = excluded.is_nsfw,
+         verified = excluded.verified,
+         lang = excluded.lang,
+         last_verified_at = excluded.last_verified_at,
          updated_at = excluded.updated_at`
   ).bind(
     input.chat_id,
@@ -2073,6 +2078,10 @@ async function upsertChannel(db, input, nowIso) {
     input.status,
     nowIso,
     nowIso,
+    isNsfw,
+    input.verified ?? 1,
+    input.lang ?? "en",
+    input.last_verified_at ?? nowIso,
     nowIso,
     nowIso
   ).run();
@@ -2082,6 +2091,63 @@ async function upsertChannel(db, input, nowIso) {
   return row;
 }
 __name(upsertChannel, "upsertChannel");
+async function seedChannel(db, input, rowIndex, nowIso) {
+  const slug = input.username.toLowerCase();
+  const isNsfw = input.category === "adult" ? 1 : 0;
+  const existing = await getChannelBySlug(db, slug);
+  let result;
+  if (existing) {
+    await db.prepare(
+      `UPDATE channels SET username = ?, title = ?, description = ?, member_count = ?,
+           category = ?, tags = ?, status = 'active', is_nsfw = ?, verified = 1,
+           lang = ?, last_verified_at = ?, last_refreshed_at = ?, updated_at = ?
+         WHERE slug = ?`
+    ).bind(
+      input.username,
+      input.title,
+      input.description,
+      input.member_count,
+      input.category,
+      JSON.stringify(input.tags),
+      isNsfw,
+      input.lang ?? existing.lang ?? "en",
+      nowIso,
+      nowIso,
+      nowIso,
+      slug
+    ).run();
+    result = "updated";
+  } else {
+    let placeholder = -9e11 - rowIndex;
+    while (await getChannelByChatId(db, placeholder))
+      placeholder -= 1;
+    await db.prepare(
+      `INSERT INTO channels (chat_id, username, slug, title, description, invite_link, member_count, photo_file_id, category, tags, status, clicks, last_active_at, last_refreshed_at, is_nsfw, verified, lang, last_verified_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, NULL, ?, NULL, ?, ?, 'active', 0, ?, ?, ?, 1, ?, ?, ?, ?)`
+    ).bind(
+      placeholder,
+      input.username,
+      slug,
+      input.title,
+      input.description,
+      input.member_count,
+      input.category,
+      JSON.stringify(input.tags),
+      nowIso,
+      nowIso,
+      isNsfw,
+      input.lang ?? "en",
+      nowIso,
+      nowIso,
+      nowIso
+    ).run();
+    result = "inserted";
+  }
+  const row = await getChannelBySlug(db, slug);
+  await db.prepare(`INSERT INTO channel_snapshots (channel_id, slug, member_count, captured_at) VALUES (?, ?, ?, ?)`).bind(row?.id ?? null, slug, input.member_count, nowIso).run();
+  return result;
+}
+__name(seedChannel, "seedChannel");
 async function getChannelByChatId(db, chatId) {
   return db.prepare(`SELECT ${COLS} FROM channels WHERE chat_id = ?`).bind(chatId).first();
 }
@@ -2170,19 +2236,19 @@ async function categoryCounts(db) {
   return new Map(results.map((r) => [r.category, r.n]));
 }
 __name(categoryCounts, "categoryCounts");
-async function allTags(db) {
+async function tagCounts(db) {
   const { results } = await db.prepare(`SELECT tags FROM channels WHERE status = 'active'`).all();
-  const set = /* @__PURE__ */ new Set();
+  const counts = /* @__PURE__ */ new Map();
   for (const r of results) {
     try {
       for (const t of JSON.parse(r.tags))
-        set.add(t);
+        counts.set(t, (counts.get(t) ?? 0) + 1);
     } catch {
     }
   }
-  return [...set].sort();
+  return counts;
 }
-__name(allTags, "allTags");
+__name(tagCounts, "tagCounts");
 async function sitemapChannels(db, limit, offset) {
   const { results } = await db.prepare(
     `SELECT slug, updated_at FROM channels WHERE status = 'active' ORDER BY created_at ASC LIMIT ? OFFSET ?`
@@ -2881,6 +2947,7 @@ function layout(env, meta, body) {
 <title>${esc(meta.title)}</title>
 <meta name="description" content="${esc(meta.description)}">
 ${meta.noindex ? '<meta name="robots" content="noindex, follow">' : '<meta name="robots" content="index, follow">'}
+${meta.adult ? '<meta name="rating" content="adult">' : ""}
 <link rel="canonical" href="${esc(canonical)}">
 ${gsc}
 <meta property="og:type" content="website">
@@ -2926,16 +2993,23 @@ __name(layout, "layout");
 function avatarUrl(channel) {
   if (channel.photo_file_id)
     return `/media/avatar/${encodeURIComponent(channel.photo_file_id)}`;
+  if (channel.username)
+    return `https://t.me/i/userpic/320/${encodeURIComponent(channel.username)}.jpg`;
   const initial = (channel.title.trim()[0] ?? "T").toUpperCase();
   return `/media/avatar/fallback-${encodeURIComponent(initial)}.svg`;
 }
 __name(avatarUrl, "avatarUrl");
+function avatarFallback(channel) {
+  const initial = (channel.title.trim()[0] ?? "T").toUpperCase();
+  return `/media/avatar/fallback-${encodeURIComponent(initial)}.svg`;
+}
+__name(avatarFallback, "avatarFallback");
 function channelCard(channel, rank) {
   const cat = categoryBySlug(channel.category);
   const rankLabel = rank ? String(rank).padStart(2, "0") : "\xB7\xB7";
   return `<a class="rank-row${rank && rank <= 3 ? " top" : ""}" href="/channel/${esc(channel.slug)}">
 <span class="rank-num">${rankLabel}</span>
-<span class="rank-main"><img class="avatar" src="${esc(avatarUrl(channel))}" alt="" width="40" height="40" loading="lazy">
+<span class="rank-main"><img class="avatar" src="${esc(avatarUrl(channel))}" onerror="this.onerror=null;this.src='${esc(avatarFallback(channel))}'" alt="" width="40" height="40" loading="lazy">
 <span class="rank-text"><h3>${esc(channel.title)}</h3>
 <span class="handle">${channel.username ? `@${esc(channel.username)}` : "Private channel"}</span>
 ${channel.description ? `<span class="desc">${esc(channel.description)}</span>` : ""}</span></span>
@@ -3006,6 +3080,19 @@ __name(pager, "pager");
 // src/app.ts
 var PAGE_SIZE = 24;
 var SITEMAP_PAGE_SIZE = 5e4;
+var SITEMAP_MIN_CHANNELS = 5;
+var ADULT_TAGS = /* @__PURE__ */ new Set([
+  "adult-telegram-channel",
+  "hot-telegram-channel",
+  "best-adult-telegram-channels",
+  "18-telegram-channel-link",
+  "hot-telegram-group-link",
+  "adult-telegram-group",
+  "telegram-adult-channels-list",
+  "join-adult-telegram-channel",
+  "best-hot-telegram-channels-2026",
+  "adult-telegram-channel-link"
+]);
 function parseTags(channel) {
   try {
     return JSON.parse(channel.tags);
@@ -3088,7 +3175,7 @@ ${channelGrid(trending)}
     const body = `
 <nav class="crumbs"><a href="/">Home</a> / <a href="/category/${cat.slug}">${esc(cat.name)}</a> / ${esc(channel.title)}</nav>
 <div class="profile-head">
-<img class="avatar" src="${esc(avatarUrl(channel))}" alt="" width="64" height="64">
+<img class="avatar" src="${esc(avatarUrl(channel))}" onerror="this.onerror=null;this.src='${esc(avatarFallback(channel))}'" alt="" width="64" height="64" loading="lazy">
 <div>
 <h1>${esc(seo.h1)}</h1>
 <div class="handle">${channel.username ? `@${esc(channel.username)}` : "Private channel"}</div>
@@ -3136,7 +3223,8 @@ ${channelGrid(related)}
           description: seo.description,
           path: `/channel/${channel.slug}`,
           narrow: true,
-          image: `${origin}${avatarUrl(channel)}`,
+          image: avatarUrl(channel).startsWith("http") ? avatarUrl(channel) : `${origin}${avatarUrl(channel)}`,
+          adult: channel.is_nsfw === 1 || channel.category === "adult",
           jsonLd: [
             {
               "@context": "https://schema.org",
@@ -3203,6 +3291,8 @@ ${pager(`/category/${cat.slug}`, page, totalPages)}`;
           title: `Best ${cat.name} Telegram Channels 2026 | ${siteName}`,
           description: `Join the best ${cat.name.toLowerCase()} Telegram channels \u2014 ${total.toLocaleString("en-US")} verified channels with official join links and live subscriber counts on ${siteName}.`,
           path: `/category/${cat.slug}${page > 1 ? `?page=${page}` : ""}`,
+          noindex: total < SITEMAP_MIN_CHANNELS,
+          adult: cat.slug === "adult",
           jsonLd: [
             { "@context": "https://schema.org", "@type": "CollectionPage", name: `${cat.name} Telegram Channels` },
             itemListJsonLd(env, channels),
@@ -3242,6 +3332,8 @@ ${pager(`/tag/${tag}`, page, totalPages)}`;
           title: `${label} | Telegram Channels \u2014 ${siteName}`,
           description: `Find Telegram channels for ${label.toLowerCase()} \u2014 ${total.toLocaleString("en-US")} verified channels with official join links on ${siteName}.`,
           path: `/tag/${tag}${page > 1 ? `?page=${page}` : ""}`,
+          noindex: total < SITEMAP_MIN_CHANNELS,
+          adult: ADULT_TAGS.has(tag) || channels.length > 0 && channels.every((ch) => ch.is_nsfw === 1 || ch.category === "adult"),
           jsonLd: [
             { "@context": "https://schema.org", "@type": "CollectionPage", name: `${label} Telegram Channels` },
             itemListJsonLd(env, channels),
@@ -3442,13 +3534,15 @@ ${paths.map((p) => `<url><loc>${origin}${p}</loc><lastmod>${nowIso}</lastmod></u
 </urlset>`
     );
   });
-  app2.get("/sitemap-categories.xml", (c) => {
+  app2.get("/sitemap-categories.xml", async (c) => {
     const origin = siteOrigin(c.env);
     const nowIso = now().toISOString();
+    const counts = await categoryCounts(c.env.DB);
+    const cats = CATEGORIES.filter((cat) => (counts.get(cat.slug) ?? 0) >= SITEMAP_MIN_CHANNELS);
     return xml(
       `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${CATEGORIES.map(
+${cats.map(
         (cat) => `<url><loc>${origin}/category/${cat.slug}</loc><lastmod>${nowIso}</lastmod></url>`
       ).join("\n")}
 </urlset>`
@@ -3456,7 +3550,8 @@ ${CATEGORIES.map(
   });
   app2.get("/sitemap-tags.xml", async (c) => {
     const origin = siteOrigin(c.env);
-    const tags = await allTags(c.env.DB);
+    const counts = await tagCounts(c.env.DB);
+    const tags = [...counts.entries()].filter(([, n]) => n >= SITEMAP_MIN_CHANNELS).map(([t]) => t).sort();
     const nowIso = now().toISOString();
     return xml(
       `<?xml version="1.0" encoding="UTF-8"?>
@@ -3531,6 +3626,61 @@ ${items}
       return new Response(key, { headers: { "content-type": "text/plain; charset=utf-8" } });
     }
     return c.notFound();
+  });
+  app2.post("/api/admin/seed", async (c) => {
+    const env = c.env;
+    const secret = env.TELEGRAM_WEBHOOK_SECRET;
+    if (!secret)
+      return c.json({ ok: false, error: "admin secret not configured" }, 503);
+    if (c.req.header("x-admin-secret") !== secret) {
+      return c.json({ ok: false, error: "unauthorized" }, 401);
+    }
+    let body;
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ ok: false, error: "invalid json" }, 400);
+    }
+    if (!Array.isArray(body))
+      return c.json({ ok: false, error: "body must be a JSON array" }, 400);
+    if (body.length > 500)
+      return c.json({ ok: false, error: "max 500 channels per request" }, 400);
+    const nowIso = now().toISOString();
+    let inserted = 0;
+    let updated = 0;
+    let skipped = 0;
+    for (let i = 0; i < body.length; i++) {
+      const item = body[i];
+      const username = typeof item?.username === "string" ? item.username.replace(/^@/, "").trim() : "";
+      const title = typeof item?.title === "string" ? item.title.trim() : "";
+      const description = typeof item?.description === "string" ? item.description : "";
+      const memberCount = item?.member_count;
+      if (!/^[A-Za-z0-9_]{5,32}$/.test(username) || !title || typeof memberCount !== "number" || !Number.isFinite(memberCount) || memberCount < 0) {
+        skipped++;
+        continue;
+      }
+      const rawCategory = typeof item?.category === "string" ? item.category : "";
+      const category = CATEGORIES.some((x) => x.slug === rawCategory) ? rawCategory : categorize(title, username, description);
+      const result = await seedChannel(
+        env.DB,
+        {
+          username,
+          title,
+          description,
+          member_count: Math.floor(memberCount),
+          category,
+          tags: extractKeywords(title, username, description, category),
+          lang: typeof item?.lang === "string" && item.lang ? item.lang : "en"
+        },
+        i,
+        nowIso
+      );
+      if (result === "inserted")
+        inserted++;
+      else
+        updated++;
+    }
+    return c.json({ ok: true, inserted, updated, skipped, total: inserted + updated });
   });
   app2.post("/api/telegram/webhook", async (c) => {
     const env = c.env;
