@@ -2233,6 +2233,33 @@ async function setChannelCategory(db, channelId, category, tags, nowIso) {
   }
 }
 __name(setChannelCategory, "setChannelCategory");
+async function listAdminChannels(db) {
+  const { results } = await db.prepare(
+    `SELECT username, title, category, member_count AS members, status
+       FROM channels ORDER BY status ASC, member_count DESC`
+  ).all();
+  return results;
+}
+__name(listAdminChannels, "listAdminChannels");
+async function removeChannelsByUsernames(db, usernames, nowIso) {
+  const removed = [];
+  const notFound = [];
+  let postsDeleted = 0;
+  for (const raw2 of usernames) {
+    const username = raw2.replace(/^@/, "").trim();
+    const channel = await db.prepare(`SELECT id, username FROM channels WHERE lower(username) = lower(?) OR lower(slug) = lower(?)`).bind(username, username).first();
+    if (!channel) {
+      notFound.push(username);
+      continue;
+    }
+    const del = await db.prepare(`DELETE FROM channel_posts WHERE channel_id = ?`).bind(channel.id).run();
+    postsDeleted += Number(del.meta?.changes ?? 0);
+    await db.prepare(`UPDATE channels SET status = 'inactive', updated_at = ? WHERE id = ?`).bind(nowIso, channel.id).run();
+    removed.push(channel.username ?? username);
+  }
+  return { removed, not_found: notFound, posts_deleted: postsDeleted };
+}
+__name(removeChannelsByUsernames, "removeChannelsByUsernames");
 async function touchChannelActivity(db, chatId, nowIso) {
   await db.prepare(`UPDATE channels SET last_active_at = ?, updated_at = ? WHERE chat_id = ?`).bind(nowIso, nowIso, chatId).run();
 }
@@ -4756,6 +4783,46 @@ ${items}
     }
     const { inserted, updated } = await seedChannelsBatch(env.DB, inputs, nowIso);
     return c.json({ ok: true, inserted, updated, skipped, total: inserted + updated });
+  });
+  const adminSecretAuth = /* @__PURE__ */ __name((c) => {
+    const secret = c.env.TELEGRAM_WEBHOOK_SECRET;
+    if (!secret)
+      return c.json({ ok: false, error: "admin secret not configured" }, 503);
+    if (c.req.header("x-admin-secret") !== secret) {
+      return c.json({ ok: false, error: "unauthorized" }, 401);
+    }
+    return null;
+  }, "adminSecretAuth");
+  app2.get("/api/admin/channels", async (c) => {
+    const denied = adminSecretAuth(c);
+    if (denied)
+      return denied;
+    const channels = await listAdminChannels(c.env.DB);
+    return c.json({ ok: true, count: channels.length, channels });
+  });
+  app2.post("/api/admin/remove", async (c) => {
+    const denied = adminSecretAuth(c);
+    if (denied)
+      return denied;
+    let body;
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ ok: false, error: "invalid json" }, 400);
+    }
+    const usernames = body?.usernames;
+    if (!Array.isArray(usernames) || usernames.some((u) => typeof u !== "string")) {
+      return c.json({ ok: false, error: "body must be {usernames: string[]}" }, 400);
+    }
+    if (usernames.length > 500)
+      return c.json({ ok: false, error: "max 500 usernames per request" }, 400);
+    const cleaned = [...new Set(usernames.map((u) => u.replace(/^@/, "").trim()).filter(Boolean))];
+    const { removed, not_found, posts_deleted } = await removeChannelsByUsernames(
+      c.env.DB,
+      cleaned,
+      now().toISOString()
+    );
+    return c.json({ ok: true, removed_count: removed.length, removed, not_found, posts_deleted });
   });
   app2.post("/api/telegram/webhook", async (c) => {
     const env = c.env;
