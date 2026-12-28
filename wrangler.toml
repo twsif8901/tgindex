@@ -3,6 +3,13 @@ main = "index.js"
 compatibility_date = "2026-12-01"
 workers_dev = true
 
+# Every 30 min: non-adult channel post sync (t.me/s, 20 channels/run).
+# 03:00 UTC run also refreshes member counts (50/run, needs BOT_TOKEN).
+# Secrets (dashboard / wrangler secret put): BOT_TOKEN,
+# TELEGRAM_WEBHOOK_SECRET, INDEXNOW_KEY, PARCERIA_WEBHOOK_URL.
+[triggers]
+crons = ["*/30 * * * *"]
+
 [vars]
 BOT_USERNAME = "Alisaxsbot"
 SITE_NAME = "TGIndex"

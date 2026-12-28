@@ -2040,51 +2040,67 @@ var Hono3 = /* @__PURE__ */ __name(class extends Hono {
 }, "Hono");
 
 // src/db.ts
-var COLS = "id, chat_id, username, slug, title, description, invite_link, member_count, photo_file_id, category, tags, status, clicks, last_active_at, last_refreshed_at, is_nsfw, verified, lang, last_verified_at, created_at, updated_at";
+var COLS = "id, chat_id, username, slug, title, description, invite_link, member_count, photo_file_id, category, tags, status, clicks, last_active_at, last_refreshed_at, is_nsfw, verified, lang, last_verified_at, country_code, posts_synced_at, created_at, updated_at";
 async function upsertChannel(db, input, nowIso) {
   const isNsfw = input.is_nsfw ?? (input.category === "adult" ? 1 : 0);
-  await db.prepare(
-    `INSERT INTO channels (chat_id, username, slug, title, description, invite_link, member_count, photo_file_id, category, tags, status, clicks, last_active_at, last_refreshed_at, is_nsfw, verified, lang, last_verified_at, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(chat_id) DO UPDATE SET
-         username = excluded.username,
-         slug = excluded.slug,
-         title = excluded.title,
-         description = excluded.description,
-         invite_link = COALESCE(excluded.invite_link, channels.invite_link),
-         member_count = excluded.member_count,
-         photo_file_id = COALESCE(excluded.photo_file_id, channels.photo_file_id),
-         category = excluded.category,
-         tags = excluded.tags,
-         status = excluded.status,
-         last_active_at = excluded.last_active_at,
-         last_refreshed_at = excluded.last_refreshed_at,
-         is_nsfw = excluded.is_nsfw,
-         verified = excluded.verified,
-         lang = excluded.lang,
-         last_verified_at = excluded.last_verified_at,
-         updated_at = excluded.updated_at`
-  ).bind(
-    input.chat_id,
-    input.username,
-    input.slug,
-    input.title,
-    input.description,
-    input.invite_link,
-    input.member_count,
-    input.photo_file_id,
-    input.category,
-    JSON.stringify(input.tags),
-    input.status,
-    nowIso,
-    nowIso,
-    isNsfw,
-    input.verified ?? 1,
-    input.lang ?? "en",
-    input.last_verified_at ?? nowIso,
-    nowIso,
-    nowIso
-  ).run();
+  const existing = await getChannelByChatId(db, input.chat_id) ?? await getChannelBySlug(db, input.slug);
+  if (existing) {
+    await db.prepare(
+      `UPDATE channels SET chat_id = ?, username = ?, slug = ?, title = ?, description = ?,
+           invite_link = COALESCE(?, invite_link), member_count = ?,
+           photo_file_id = COALESCE(?, photo_file_id), category = ?, tags = ?, status = ?,
+           last_active_at = ?, last_refreshed_at = ?, is_nsfw = ?, verified = ?, lang = ?,
+           last_verified_at = ?, country_code = COALESCE(?, country_code), updated_at = ?
+         WHERE id = ?`
+    ).bind(
+      input.chat_id,
+      input.username,
+      input.slug,
+      input.title,
+      input.description,
+      input.invite_link,
+      input.member_count,
+      input.photo_file_id,
+      input.category,
+      JSON.stringify(input.tags),
+      input.status,
+      nowIso,
+      nowIso,
+      isNsfw,
+      input.verified ?? 1,
+      input.lang ?? "en",
+      input.last_verified_at ?? nowIso,
+      input.country_code ?? null,
+      nowIso,
+      existing.id
+    ).run();
+  } else {
+    await db.prepare(
+      `INSERT INTO channels (chat_id, username, slug, title, description, invite_link, member_count, photo_file_id, category, tags, status, clicks, last_active_at, last_refreshed_at, is_nsfw, verified, lang, last_verified_at, country_code, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      input.chat_id,
+      input.username,
+      input.slug,
+      input.title,
+      input.description,
+      input.invite_link,
+      input.member_count,
+      input.photo_file_id,
+      input.category,
+      JSON.stringify(input.tags),
+      input.status,
+      nowIso,
+      nowIso,
+      isNsfw,
+      input.verified ?? 1,
+      input.lang ?? "en",
+      input.last_verified_at ?? nowIso,
+      input.country_code ?? null,
+      nowIso,
+      nowIso
+    ).run();
+  }
   const row = await getChannelByChatId(db, input.chat_id);
   if (!row)
     throw new Error("upsert failed");
@@ -2100,7 +2116,7 @@ async function seedChannel(db, input, rowIndex, nowIso) {
     await db.prepare(
       `UPDATE channels SET username = ?, title = ?, description = ?, member_count = ?,
            category = ?, tags = ?, status = 'active', is_nsfw = ?, verified = 1,
-           lang = ?, last_verified_at = ?, last_refreshed_at = ?, updated_at = ?
+           lang = ?, country_code = COALESCE(?, country_code), last_verified_at = ?, last_refreshed_at = ?, updated_at = ?
          WHERE slug = ?`
     ).bind(
       input.username,
@@ -2111,6 +2127,7 @@ async function seedChannel(db, input, rowIndex, nowIso) {
       JSON.stringify(input.tags),
       isNsfw,
       input.lang ?? existing.lang ?? "en",
+      input.country_code ?? null,
       nowIso,
       nowIso,
       nowIso,
@@ -2122,8 +2139,8 @@ async function seedChannel(db, input, rowIndex, nowIso) {
     while (await getChannelByChatId(db, placeholder))
       placeholder -= 1;
     await db.prepare(
-      `INSERT INTO channels (chat_id, username, slug, title, description, invite_link, member_count, photo_file_id, category, tags, status, clicks, last_active_at, last_refreshed_at, is_nsfw, verified, lang, last_verified_at, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, NULL, ?, NULL, ?, ?, 'active', 0, ?, ?, ?, 1, ?, ?, ?, ?)`
+      `INSERT INTO channels (chat_id, username, slug, title, description, invite_link, member_count, photo_file_id, category, tags, status, clicks, last_active_at, last_refreshed_at, is_nsfw, verified, lang, last_verified_at, country_code, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, NULL, ?, NULL, ?, ?, 'active', 0, ?, ?, ?, 1, ?, ?, ?, ?, ?)`
     ).bind(
       placeholder,
       input.username,
@@ -2138,6 +2155,7 @@ async function seedChannel(db, input, rowIndex, nowIso) {
       isNsfw,
       input.lang ?? "en",
       nowIso,
+      input.country_code ?? null,
       nowIso,
       nowIso
     ).run();
@@ -2261,6 +2279,109 @@ async function countActive(db) {
   return row?.n ?? 0;
 }
 __name(countActive, "countActive");
+async function listChannelsForRefresh(db, limit) {
+  const { results } = await db.prepare(
+    `SELECT ${COLS} FROM channels
+       WHERE status = 'active' AND username IS NOT NULL AND username != ''
+       ORDER BY (last_verified_at IS NOT NULL), last_verified_at ASC, updated_at ASC
+       LIMIT ?`
+  ).bind(limit).all();
+  return results;
+}
+__name(listChannelsForRefresh, "listChannelsForRefresh");
+async function recordMemberCount(db, channel, memberCount, nowIso) {
+  await db.prepare(
+    `UPDATE channels SET member_count = ?, last_verified_at = ?, last_refreshed_at = ?, updated_at = ?
+       WHERE id = ?`
+  ).bind(memberCount, nowIso, nowIso, nowIso, channel.id).run();
+  await db.prepare(`INSERT INTO channel_snapshots (channel_id, slug, member_count, captured_at) VALUES (?, ?, ?, ?)`).bind(channel.id, channel.slug, memberCount, nowIso).run();
+}
+__name(recordMemberCount, "recordMemberCount");
+async function touchRefreshAttempt(db, channelId, nowIso) {
+  await db.prepare(`UPDATE channels SET last_verified_at = ?, last_refreshed_at = ? WHERE id = ?`).bind(nowIso, nowIso, channelId).run();
+}
+__name(touchRefreshAttempt, "touchRefreshAttempt");
+var POST_COLS = "p.id, p.channel_id, p.slug, p.tg_msg_id, p.excerpt, p.views, p.published_at";
+var NON_ADULT_JOIN = "JOIN channels c ON c.id = p.channel_id AND c.status = 'active' AND c.is_nsfw = 0 AND c.category != 'adult'";
+async function upsertPost(db, input) {
+  await db.prepare(
+    `INSERT INTO channel_posts (channel_id, slug, tg_msg_id, excerpt, views, published_at)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(channel_id, tg_msg_id) DO UPDATE SET
+         slug = excluded.slug,
+         excerpt = excluded.excerpt,
+         views = MAX(channel_posts.views, excluded.views),
+         published_at = excluded.published_at`
+  ).bind(input.channel_id, input.slug, input.tg_msg_id, input.excerpt, input.views, input.published_at).run();
+}
+__name(upsertPost, "upsertPost");
+async function prunePosts(db, channelId, keep) {
+  await db.prepare(
+    `DELETE FROM channel_posts WHERE channel_id = ? AND id NOT IN (
+         SELECT id FROM channel_posts WHERE channel_id = ?
+         ORDER BY published_at DESC, tg_msg_id DESC LIMIT ?
+       )`
+  ).bind(channelId, channelId, keep).run();
+}
+__name(prunePosts, "prunePosts");
+async function listPostsForChannel(db, channelId, limit) {
+  const { results } = await db.prepare(
+    `SELECT ${POST_COLS} FROM channel_posts p ${NON_ADULT_JOIN}
+       WHERE p.channel_id = ? ORDER BY p.published_at DESC, p.tg_msg_id DESC LIMIT ?`
+  ).bind(channelId, limit).all();
+  return results;
+}
+__name(listPostsForChannel, "listPostsForChannel");
+async function listLatestPosts(db, limit) {
+  const { results } = await db.prepare(
+    `SELECT ${POST_COLS}, c.title AS channel_title, c.username AS channel_username,
+              c.lang AS channel_lang, c.country_code AS channel_country_code
+       FROM channel_posts p ${NON_ADULT_JOIN}
+       ORDER BY p.published_at DESC, p.tg_msg_id DESC LIMIT ?`
+  ).bind(limit).all();
+  return results;
+}
+__name(listLatestPosts, "listLatestPosts");
+async function listChannelsForPostSync(db, limit) {
+  const { results } = await db.prepare(
+    `SELECT ${COLS} FROM channels
+       WHERE status = 'active' AND is_nsfw = 0 AND category != 'adult'
+         AND username IS NOT NULL AND username != ''
+       ORDER BY (posts_synced_at IS NOT NULL), posts_synced_at ASC, updated_at ASC
+       LIMIT ?`
+  ).bind(limit).all();
+  return results;
+}
+__name(listChannelsForPostSync, "listChannelsForPostSync");
+async function touchPostsSynced(db, channelId, nowIso) {
+  await db.prepare(`UPDATE channels SET posts_synced_at = ? WHERE id = ?`).bind(nowIso, channelId).run();
+}
+__name(touchPostsSynced, "touchPostsSynced");
+async function listByCountry(db, countryCode, limit, offset) {
+  const { results } = await db.prepare(
+    `SELECT ${COLS} FROM channels
+       WHERE status = 'active' AND lower(country_code) = lower(?)
+       ORDER BY member_count DESC LIMIT ? OFFSET ?`
+  ).bind(countryCode, limit, offset).all();
+  return results;
+}
+__name(listByCountry, "listByCountry");
+async function countByCountry(db, countryCode) {
+  const row = await db.prepare(
+    `SELECT COUNT(*) AS n FROM channels WHERE status = 'active' AND lower(country_code) = lower(?)`
+  ).bind(countryCode).first();
+  return row?.n ?? 0;
+}
+__name(countByCountry, "countByCountry");
+async function countryCounts(db) {
+  const { results } = await db.prepare(
+    `SELECT lower(country_code) AS code, COUNT(*) AS n FROM channels
+       WHERE status = 'active' AND country_code IS NOT NULL AND country_code != ''
+       GROUP BY lower(country_code)`
+  ).all();
+  return new Map(results.map((r) => [r.code, r.n]));
+}
+__name(countryCounts, "countryCounts");
 
 // src/seo/engine.ts
 var CATEGORIES = [
@@ -2449,6 +2570,181 @@ function channelSeo(input) {
 }
 __name(channelSeo, "channelSeo");
 
+// src/posts.ts
+var POST_EXCERPT_MAX = 350;
+var POST_DISPLAY_MAX = 240;
+var POSTS_PER_CHANNEL_KEEP = 15;
+var BLOCKED_WORDS = [
+  "porn",
+  "pornography",
+  "pornhub",
+  "xvideos",
+  "xnxx",
+  "redtube",
+  "onlyfans",
+  "nsfw",
+  "xxx",
+  "nude",
+  "nudes",
+  "erotic",
+  "hentai",
+  "leaks",
+  "leaked",
+  "sex video",
+  "sex videos",
+  "adult video",
+  "adult videos",
+  "hot video",
+  "hot videos",
+  "18+ video",
+  "camgirl",
+  "escort service"
+];
+var BLOCKED_DOMAINS = [
+  "onlyfans.com",
+  "pornhub.com",
+  "xvideos.com",
+  "xnxx.com",
+  "redtube.com",
+  "xhamster.com",
+  "youporn.com",
+  "fansly.com",
+  "manyvids.com",
+  // URL shorteners (spam / hidden-destination risk)
+  "bit.ly",
+  "tinyurl.com",
+  "t.co",
+  "goo.gl",
+  "rb.gy",
+  "cutt.ly",
+  "shorturl.at",
+  "is.gd",
+  "ow.ly",
+  "buff.ly",
+  "rebrand.ly",
+  "bl.ink",
+  "s.id",
+  "v.gd",
+  "qr.ae",
+  "adf.ly",
+  "shorte.st"
+];
+function escapeRegExp(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+__name(escapeRegExp, "escapeRegExp");
+var BLOCKED_WORD_RE = new RegExp(
+  `\\b(${BLOCKED_WORDS.map(escapeRegExp).join("|")})\\b`,
+  "i"
+);
+var BLOCKED_DOMAIN_RE = new RegExp(
+  `(?:^|[\\s/(@.])(${BLOCKED_DOMAINS.map(escapeRegExp).join("|")})(?:[\\s/:?#)]|$)`,
+  "i"
+);
+function isPostTextAllowed(text) {
+  if (!text.trim())
+    return false;
+  if (BLOCKED_WORD_RE.test(text))
+    return false;
+  if (BLOCKED_DOMAIN_RE.test(text))
+    return false;
+  return true;
+}
+__name(isPostTextAllowed, "isPostTextAllowed");
+function sanitizePostExcerpt(raw2, max = POST_EXCERPT_MAX) {
+  const text = raw2.replace(/https?:\/\/\S+/gi, " ").replace(/\bwww\.\S+/gi, " ").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim();
+  if (text.length <= max)
+    return text;
+  const cut = text.slice(0, max - 1);
+  const lastSpace = cut.lastIndexOf(" ");
+  return `${(lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd()}\u2026`;
+}
+__name(sanitizePostExcerpt, "sanitizePostExcerpt");
+function truncateForDisplay(excerpt, max = POST_DISPLAY_MAX) {
+  if (excerpt.length <= max)
+    return excerpt;
+  const cut = excerpt.slice(0, max - 1);
+  const lastSpace = cut.lastIndexOf(" ");
+  return `${(lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd()}\u2026`;
+}
+__name(truncateForDisplay, "truncateForDisplay");
+var NAMED_ENTITIES = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+  hellip: "\u2026",
+  mdash: "\u2014",
+  ndash: "\u2013",
+  rsquo: "\u2019",
+  lsquo: "\u2018",
+  rdquo: "\u201D",
+  ldquo: "\u201C"
+};
+function decodeHtmlEntities(s) {
+  return s.replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => {
+    const n = parseInt(hex, 16);
+    return Number.isFinite(n) && n > 0 && n <= 1114111 ? String.fromCodePoint(n) : " ";
+  }).replace(/&#(\d+);/g, (_, dec) => {
+    const n = parseInt(dec, 10);
+    return Number.isFinite(n) && n > 0 && n <= 1114111 ? String.fromCodePoint(n) : " ";
+  }).replace(/&([a-zA-Z]+);/g, (whole, name) => NAMED_ENTITIES[name.toLowerCase()] ?? whole);
+}
+__name(decodeHtmlEntities, "decodeHtmlEntities");
+function parseViews(raw2) {
+  const m = raw2.trim().replace(/,/g, "").match(/^([\d.]+)\s*([KMB])?$/i);
+  if (!m)
+    return 0;
+  const base = parseFloat(m[1]);
+  if (!Number.isFinite(base))
+    return 0;
+  const mult = { K: 1e3, M: 1e6, B: 1e9 }[(m[2] ?? "").toUpperCase()] ?? 1;
+  return Math.round(base * mult);
+}
+__name(parseViews, "parseViews");
+function parseTmePreview(html, username) {
+  const posts = [];
+  const blockRe = /data-post="([^"/]+)\/(\d+)"/g;
+  const starts = [];
+  let m;
+  while ((m = blockRe.exec(html)) !== null) {
+    starts.push({ index: m.index, user: m[1], msgId: Number(m[2]) });
+  }
+  const wanted = username.replace(/^@/, "").toLowerCase();
+  for (let i = 0; i < starts.length; i++) {
+    const start = starts[i];
+    if (start.user.toLowerCase() !== wanted)
+      continue;
+    const segment = html.slice(start.index, starts[i + 1]?.index ?? html.length);
+    const textMatch = segment.match(
+      /<div class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]*?)<\/div>\s*(?:<div class="tgme_widget_message_(?:footer|reply|forwarded)|<div class="tgme_widget_message_info|<\/div>)/
+    ) ?? segment.match(/<div class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]*?)<\/div>/);
+    if (!textMatch)
+      continue;
+    const rawText = decodeHtmlEntities(
+      textMatch[1].replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, " ")
+    );
+    if (!isPostTextAllowed(rawText))
+      continue;
+    const excerpt = sanitizePostExcerpt(rawText);
+    if (!excerpt)
+      continue;
+    const viewsMatch = segment.match(/<span class="tgme_widget_message_views">([^<]+)<\/span>/);
+    const timeMatch = segment.match(/<time[^>]+datetime="([^"]+)"/);
+    const published = timeMatch ? new Date(timeMatch[1]) : null;
+    posts.push({
+      tg_msg_id: start.msgId,
+      excerpt,
+      views: viewsMatch ? parseViews(viewsMatch[1]) : 0,
+      published_at: published && !Number.isNaN(published.getTime()) ? published.toISOString() : (/* @__PURE__ */ new Date(0)).toISOString()
+    });
+  }
+  return posts;
+}
+__name(parseTmePreview, "parseTmePreview");
+
 // src/seo/googleIndexing.ts
 function base64Url(data) {
   const bytes = typeof data === "string" ? new TextEncoder().encode(data) : new Uint8Array(data);
@@ -2589,6 +2885,22 @@ async function pingIndexers(env, urls, fetchFn) {
   await Promise.allSettled(jobs);
 }
 __name(pingIndexers, "pingIndexers");
+async function forwardUpdateToParceria(url, rawBody, fetchFn) {
+  try {
+    const res = await fetchFn(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: rawBody,
+      redirect: "follow"
+    });
+    if (!res.ok) {
+      console.error(`PARCERIA fan-out failed: HTTP ${res.status}`);
+    }
+  } catch (err) {
+    console.error("PARCERIA fan-out error", err);
+  }
+}
+__name(forwardUpdateToParceria, "forwardUpdateToParceria");
 async function syncChannel(env, client, chatRef, fallbackChat, now, fetchFn, ping = true) {
   let chat;
   let memberCount = 0;
@@ -2598,6 +2910,13 @@ async function syncChannel(env, client, chatRef, fallbackChat, now, fetchFn, pin
     if (!fallbackChat)
       throw new Error(`getChat failed for ${chatRef}`);
     chat = fallbackChat;
+  }
+  if (!chat.username) {
+    const existing = await getChannelByChatId(env.DB, chat.id);
+    if (existing && existing.status === "active") {
+      await setChannelStatus(env.DB, chat.id, "inactive", now.toISOString());
+    }
+    return null;
   }
   try {
     memberCount = await client.getChatMemberCount(chat.id);
@@ -2640,6 +2959,29 @@ function adminIds(env) {
   );
 }
 __name(adminIds, "adminIds");
+async function storeChannelPost(env, channel, post, now) {
+  if (channel.is_nsfw === 1 || channel.category === "adult")
+    return false;
+  const raw2 = post.text ?? post.caption ?? "";
+  if (!isPostTextAllowed(raw2))
+    return false;
+  const excerpt = sanitizePostExcerpt(raw2);
+  if (!excerpt)
+    return false;
+  const published = post.date && Number.isFinite(post.date) ? new Date(post.date * 1e3) : now;
+  await upsertPost(env.DB, {
+    channel_id: channel.id,
+    slug: channel.slug,
+    tg_msg_id: post.message_id,
+    excerpt,
+    views: 0,
+    // Bot API does not expose channel post views
+    published_at: published.toISOString()
+  });
+  await prunePosts(env.DB, channel.id, POSTS_PER_CHANNEL_KEEP);
+  return true;
+}
+__name(storeChannelPost, "storeChannelPost");
 async function handleUpdate(env, client, update, now, fetchFn) {
   const botUsername = (env.BOT_USERNAME ?? "Alisaxsbot").toLowerCase();
   if (update.my_chat_member) {
@@ -2648,6 +2990,8 @@ async function handleUpdate(env, client, update, now, fetchFn) {
       return { action: "ignored-non-channel" };
     if (new_chat_member.status === "administrator" || new_chat_member.status === "member") {
       const row = await syncChannel(env, client, chat.id, chat, now, fetchFn);
+      if (!row)
+        return { action: "ignored-private" };
       return { action: `indexed:${row.slug}` };
     }
     if (new_chat_member.status === "left" || new_chat_member.status === "kicked") {
@@ -2661,14 +3005,21 @@ async function handleUpdate(env, client, update, now, fetchFn) {
     const existing = await getChannelByChatId(env.DB, chat.id);
     if (!existing) {
       const row = await syncChannel(env, client, chat.id, chat, now, fetchFn);
+      if (!row)
+        return { action: "ignored-private" };
+      await storeChannelPost(env, row, update.channel_post, now);
       return { action: `auto-registered:${row.slug}` };
     }
     await touchChannelActivity(env.DB, chat.id, now.toISOString());
     const lastRefresh = existing.last_refreshed_at ? Date.parse(existing.last_refreshed_at) : 0;
     if (now.getTime() - lastRefresh >= REFRESH_THROTTLE_MS) {
       const row = await syncChannel(env, client, chat.id, chat, now, fetchFn);
+      if (!row)
+        return { action: "ignored-private" };
+      await storeChannelPost(env, row, update.channel_post, now);
       return { action: `refreshed:${row.slug}` };
     }
+    await storeChannelPost(env, existing, update.channel_post, now);
     return { action: "activity-touched" };
   }
   if (update.message) {
@@ -2678,6 +3029,11 @@ async function handleUpdate(env, client, update, now, fetchFn) {
     const forwardedChat = msg.forward_origin?.type === "channel" ? msg.forward_origin.chat : msg.forward_from_chat;
     if (forwardedChat && (forwardedChat.type === "channel" || forwardedChat.type === "supergroup")) {
       const row = await syncChannel(env, client, forwardedChat.id, forwardedChat, now, fetchFn);
+      if (!row) {
+        if (isAdmin)
+          await client.sendMessage(msg.chat.id, "\u23ED Skipped: private channel (no public username).").catch(() => void 0);
+        return { action: "ignored-private" };
+      }
       if (isAdmin)
         await client.sendMessage(msg.chat.id, `\u2705 Indexed: ${row.title} \u2192 ${siteOrigin(env)}/channel/${row.slug}`).catch(() => void 0);
       return { action: `forward-indexed:${row.slug}` };
@@ -2688,6 +3044,8 @@ async function handleUpdate(env, client, update, now, fetchFn) {
     const [rawCmd, ...args] = text.split(/\s+/);
     const cmd = rawCmd.toLowerCase().replace(`@${botUsername}`, "");
     if (cmd === "/start" || cmd === "/help") {
+      if (env.PARCERIA_WEBHOOK_URL)
+        return { action: "help-suppressed" };
       await client.sendMessage(
         msg.chat.id,
         `\u{1F44B} ${env.SITE_NAME ?? "TGIndex"} directory bot.
@@ -2704,7 +3062,7 @@ Browse: ${siteOrigin(env)}`
       for (const u of usernames) {
         try {
           const row = await syncChannel(env, client, `@${u}`, void 0, now, fetchFn);
-          done.push(`\u2705 @${u} \u2192 /channel/${row.slug}`);
+          done.push(row ? `\u2705 @${u} \u2192 /channel/${row.slug}` : `\u23ED @${u} (private, no public username)`);
         } catch {
           done.push(`\u274C @${u} (not found or bot has no access)`);
         }
@@ -2905,6 +3263,15 @@ color:var(--muted);font-size:13px}
 .foot-bar a{color:var(--muted)}
 .foot-bar a:hover{color:var(--text)}
 .foot-note{margin:10px 0 0;color:var(--muted);max-width:760px}
+/* Recent posts feed (non-adult channels only) */
+.post-list{background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.post{padding:12px 14px;border-top:1px solid var(--border)}
+.post:first-child{border-top:0}
+.post-meta{display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;color:var(--muted);font-size:12px;margin-bottom:4px}
+.post-meta .mono{font-variant-numeric:tabular-nums}
+.post-chan{font-weight:600;font-size:13px}
+.post p{margin:0;color:var(--text);overflow-wrap:anywhere}
+.post-open{font-size:13px;white-space:nowrap}
 /* Responsive */
 @media (max-width:900px){
 .rank-head,.rank-row{grid-template-columns:36px minmax(0,1fr) 96px 44px}
@@ -3095,6 +3462,25 @@ function pager(basePath, page, totalPages) {
   return `<div class="pager">${prev}<span>Page ${page} of ${totalPages}</span>${next}</div>`;
 }
 __name(pager, "pager");
+function postList(posts, channel, opts = {}) {
+  if (posts.length === 0)
+    return "";
+  const rows = posts.map((post) => {
+    const withChan = post;
+    const username = channel?.username ?? withChan.channel_username ?? null;
+    const lang = channel?.lang ?? withChan.channel_lang ?? "en";
+    const langAttr = lang === "it" || lang === "de" ? ` lang="${esc(lang)}"` : "";
+    const chanHead = opts.showChannel && withChan.channel_title ? `<a class="post-chan" href="/channel/${esc(post.slug)}">${esc(withChan.channel_title)}</a>${username ? `<span class="mono">@${esc(username)}</span>` : ""}` : "";
+    const views = post.views > 0 ? `<span class="mono">${post.views.toLocaleString("en-US")} views</span>` : "";
+    const open = username ? `<a class="post-open" href="https://t.me/${esc(username)}/${post.tg_msg_id}" rel="nofollow ugc noopener" target="_blank">Open post</a>` : "";
+    return `<article class="post"${langAttr}>
+<div class="post-meta">${chanHead}<time class="mono" datetime="${esc(post.published_at)}">${esc(formatDateEn(post.published_at))}</time>${views}${open}</div>
+<p>${esc(truncateForDisplay(post.excerpt))}</p>
+</article>`;
+  });
+  return `<div class="post-list">${rows.join("\n")}</div>`;
+}
+__name(postList, "postList");
 
 // src/app.ts
 var PAGE_SIZE = 24;
@@ -3112,6 +3498,12 @@ var ADULT_TAGS = /* @__PURE__ */ new Set([
   "best-hot-telegram-channels-2026",
   "adult-telegram-channel-link"
 ]);
+var COUNTRIES = {
+  us: { name: "United States", lang: "en", intro: "Telegram channels for a United States audience \u2014 news, sports, AI, crypto and deals." },
+  gb: { name: "United Kingdom", lang: "en", intro: "Telegram channels for a United Kingdom audience \u2014 UK news, Premier League, deals and more." },
+  it: { name: "Italy", lang: "it", intro: "Canali Telegram italiani \u2014 notizie, sport, tecnologia e offerte, con link ufficiali." },
+  de: { name: "Germany", lang: "de", intro: "Deutsche Telegram-Kan\xE4le \u2014 Nachrichten, Sport, Technik und Angebote, mit offiziellen Links." }
+};
 function parseTags(channel) {
   try {
     return JSON.parse(channel.tags);
@@ -3136,10 +3528,11 @@ function createApp(deps = {}) {
     const env = c.env;
     const siteName = env.SITE_NAME ?? "TGIndex";
     const origin = siteOrigin(env);
-    const [stats, trending, counts] = await Promise.all([
+    const [stats, trending, counts, latestPosts] = await Promise.all([
       siteStats(env.DB),
       listTrending(env.DB, 24),
-      categoryCounts(env.DB)
+      categoryCounts(env.DB),
+      listLatestPosts(env.DB, 10)
     ]);
     const body = `
 <h1>Telegram channels</h1>
@@ -3148,6 +3541,11 @@ function createApp(deps = {}) {
 <div class="layout">${categorySidebar(counts)}<div>
 ${channelGrid(trending)}
 </div></div>
+${latestPosts.length ? `<section class="block">
+<h2>Latest Posts</h2>
+${postList(latestPosts, void 0, { showChannel: true })}
+<p class="page-sub"><a href="/feed">View the full post feed</a></p>
+</section>` : ""}
 <section class="block prose">
 <h2>About ${esc(siteName)}</h2>
 <p>${esc(siteName)} is a directory of Telegram channels. Channels are indexed automatically when @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} is added as a channel administrator. Each listing shows the channel description, member count, category and the official join link.</p>
@@ -3197,6 +3595,8 @@ ${channelGrid(trending)}
     const seo = channelSeo({ ...channel, siteName });
     const tags = parseTags(channel);
     const related = await listRelated(env.DB, channel.category, channel.chat_id, 6);
+    const isAdult = channel.is_nsfw === 1 || channel.category === "adult";
+    const recentPosts = isAdult ? [] : await listPostsForChannel(env.DB, channel.id, 8);
     const verified = formatDateEn(channel.last_verified_at ?? channel.last_refreshed_at ?? channel.updated_at);
     const body = `
 <nav class="crumbs"><a href="/">Home</a> / <a href="/category/${cat.slug}">${esc(cat.name)}</a> / ${esc(channel.title)}</nav>
@@ -3216,6 +3616,10 @@ ${channelGrid(trending)}
 <div class="stat"><b class="mono">${esc(verified)}</b><span>Last verified</span></div>
 <div class="stat"><b class="mono">${esc(formatDateEn(channel.created_at))}</b><span>Added</span></div>
 </div>
+${recentPosts.length ? `<section class="block">
+<h2>Recent Posts</h2>
+${postList(recentPosts, channel)}
+</section>` : ""}
 ${channel.description ? `<section class="block prose"><h2>Description</h2><p>${esc(channel.description)}</p></section>` : ""}
 <section class="block prose">
 <h2>About ${esc(channel.title)}</h2>
@@ -3378,6 +3782,73 @@ ${pager(`/tag/${tag}`, page, totalPages)}`;
             breadcrumbJsonLd(env, [
               { name: "Home", path: "/" },
               { name: label, path: `/tag/${tag}` }
+            ])
+          ]
+        },
+        body
+      )
+    );
+  });
+  app2.get("/feed", async (c) => {
+    const env = c.env;
+    const siteName = env.SITE_NAME ?? "TGIndex";
+    const posts = await listLatestPosts(env.DB, 30);
+    const body = `
+<h1>Latest Telegram Channel Posts</h1>
+<p class="page-sub">Recent posts from indexed non-adult Telegram channels, newest first. Select a channel name for its full listing, or open the original post on Telegram.</p>
+${posts.length ? postList(posts, void 0, { showChannel: true }) : `<div class="rank-list"><p class="empty">No posts yet. Posts appear here automatically as indexed channels publish.</p></div>`}`;
+    return c.html(
+      layout(
+        env,
+        {
+          title: `Latest Telegram Channel Posts | ${siteName}`,
+          description: `Recent posts from Telegram channels indexed on ${siteName} \u2014 news, sports, AI, crypto and more.`,
+          path: "/feed",
+          noindex: true
+        },
+        body
+      )
+    );
+  });
+  app2.get("/country/:code", async (c) => {
+    const env = c.env;
+    const siteName = env.SITE_NAME ?? "TGIndex";
+    const code = c.req.param("code").toLowerCase();
+    const country = COUNTRIES[code];
+    if (!country)
+      return c.notFound();
+    const page = Math.max(1, Number(c.req.query("page") ?? 1) || 1);
+    const [channels, total] = await Promise.all([
+      listByCountry(env.DB, code, PAGE_SIZE, (page - 1) * PAGE_SIZE),
+      countByCountry(env.DB, code)
+    ]);
+    const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    const body = `
+<nav class="crumbs"><a href="/">Home</a> / ${esc(country.name)}</nav>
+<h1>Best ${esc(country.name)} Telegram Channels${page > 1 ? ` \u2014 Page ${page}` : ""}</h1>
+<p class="page-sub">${esc(country.intro)} ${total.toLocaleString("en-US")} channels are currently listed for ${esc(country.name)}, sorted by members.</p>
+<div class="pills">${Object.entries(COUNTRIES).map(([cc, co]) => `<a class="pill" href="/country/${cc}"${cc === code ? ' aria-current="page"' : ""}>${esc(co.name)}</a>`).join("")}</div>
+${channelGrid(channels)}
+${pager(`/country/${code}`, page, totalPages)}`;
+    return c.html(
+      layout(
+        env,
+        {
+          title: `Best ${country.name} Telegram Channels 2026 | ${siteName}`,
+          description: `Join the best ${country.name} Telegram channels \u2014 ${total.toLocaleString("en-US")} verified channels with official join links and live subscriber counts on ${siteName}.`,
+          path: `/country/${code}${page > 1 ? `?page=${page}` : ""}`,
+          noindex: total < SITEMAP_MIN_CHANNELS,
+          jsonLd: [
+            {
+              "@context": "https://schema.org",
+              "@type": "CollectionPage",
+              inLanguage: "en",
+              name: `${country.name} Telegram Channels`
+            },
+            itemListJsonLd(env, channels),
+            breadcrumbJsonLd(env, [
+              { name: "Home", path: "/" },
+              { name: country.name, path: `/country/${code}` }
             ])
           ]
         },
@@ -3557,6 +4028,7 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
       `${origin}/sitemap-static.xml`,
       `${origin}/sitemap-categories.xml`,
       `${origin}/sitemap-tags.xml`,
+      `${origin}/sitemap-countries.xml`,
       ...Array.from({ length: channelFiles }, (_, i) => `${origin}/sitemap-channels-${i + 1}.xml`)
     ];
     return xml(
@@ -3603,6 +4075,18 @@ ${tags.map((t) => `<url><loc>${origin}/tag/${esc(t)}</loc><lastmod>${nowIso}</la
 </urlset>`
     );
   });
+  app2.get("/sitemap-countries.xml", async (c) => {
+    const origin = siteOrigin(c.env);
+    const nowIso = now().toISOString();
+    const counts = await countryCounts(c.env.DB);
+    const codes = Object.keys(COUNTRIES).filter((code) => (counts.get(code) ?? 0) >= SITEMAP_MIN_CHANNELS);
+    return xml(
+      `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${codes.map((code) => `<url><loc>${origin}/country/${code}</loc><lastmod>${nowIso}</lastmod></url>`).join("\n")}
+</urlset>`
+    );
+  });
   app2.get("/:file{sitemap-channels-[0-9]+\\.xml}", async (c) => {
     const origin = siteOrigin(c.env);
     const page = Math.max(1, Number(c.req.param("file").replace(/[^0-9]/g, "")) || 1);
@@ -3625,6 +4109,8 @@ ${rows.map((r) => `<url><loc>${origin}/channel/${esc(r.slug)}</loc><lastmod>${es
         "Allow: /tag/",
         "Allow: /trending",
         "Allow: /new",
+        "Allow: /country/",
+        "Allow: /feed",
         "Disallow: /api/",
         "Disallow: /search?",
         "Disallow: /go/",
@@ -3713,7 +4199,8 @@ ${items}
           member_count: Math.floor(memberCount),
           category,
           tags: extractKeywords(title, username, description, category),
-          lang: typeof item?.lang === "string" && item.lang ? item.lang : "en"
+          lang: typeof item?.lang === "string" && /^[a-z]{2}(-[A-Za-z]{2})?$/.test(item.lang) ? item.lang.toLowerCase() : "en",
+          country_code: typeof item?.country_code === "string" && /^[A-Za-z]{2}$/.test(item.country_code) ? item.country_code.toLowerCase() : null
         },
         i,
         nowIso
@@ -3733,19 +4220,40 @@ ${items}
     if (c.req.header("x-telegram-bot-api-secret-token") !== secret) {
       return c.json({ ok: false, error: "unauthorized" }, 401);
     }
+    const rawBody = await c.req.text();
     let update;
     try {
-      update = await c.req.json();
+      update = JSON.parse(rawBody);
     } catch {
       return c.json({ ok: false, error: "invalid json" }, 400);
     }
-    try {
-      const result = await handleUpdate(env, clientFor(env), update, now(), fetchFn);
-      return c.json({ ok: true, ...result });
-    } catch (err) {
-      console.error("webhook handler error", err);
-      return c.json({ ok: true, action: "error-logged" });
+    const jobs = [];
+    if (env.PARCERIA_WEBHOOK_URL) {
+      jobs.push(forwardUpdateToParceria(env.PARCERIA_WEBHOOK_URL, rawBody, fetchFn));
     }
+    let action = "queued";
+    const processUpdate = (async () => {
+      try {
+        const result = await handleUpdate(env, clientFor(env), update, now(), fetchFn);
+        action = result.action;
+      } catch (err) {
+        console.error("webhook handler error", err);
+        action = "error-logged";
+      }
+    })();
+    jobs.push(processUpdate);
+    let executionCtx;
+    try {
+      executionCtx = c.executionCtx;
+    } catch {
+      executionCtx = void 0;
+    }
+    if (executionCtx) {
+      executionCtx.waitUntil(Promise.allSettled(jobs));
+      return c.json({ ok: true, action: "queued", forwarded: Boolean(env.PARCERIA_WEBHOOK_URL) });
+    }
+    await Promise.allSettled(jobs);
+    return c.json({ ok: true, action, forwarded: Boolean(env.PARCERIA_WEBHOOK_URL) });
   });
   app2.notFound(
     (c) => c.html(
@@ -3766,11 +4274,104 @@ ${items}
 }
 __name(createApp, "createApp");
 
+// src/cron.ts
+var CRON_BATCH_LIMIT = 50;
+var POST_SYNC_BATCH_LIMIT = 20;
+async function refreshMemberCounts(env, client, now = /* @__PURE__ */ new Date(), limit = CRON_BATCH_LIMIT) {
+  const queue = await listChannelsForRefresh(env.DB, limit);
+  const nowIso = now.toISOString();
+  let updated = 0;
+  let failed = 0;
+  for (const channel of queue) {
+    try {
+      const count = await client.getChatMemberCount(`@${channel.username}`);
+      await recordMemberCount(env.DB, channel, count, nowIso);
+      updated++;
+    } catch (err) {
+      failed++;
+      console.error(`cron refresh failed for @${channel.username}`, err);
+      await touchRefreshAttempt(env.DB, channel.id, nowIso).catch(() => void 0);
+    }
+  }
+  return { checked: queue.length, updated, failed };
+}
+__name(refreshMemberCounts, "refreshMemberCounts");
+async function syncChannelPosts(env, fetchFn, now = /* @__PURE__ */ new Date(), limit = POST_SYNC_BATCH_LIMIT) {
+  const queue = await listChannelsForPostSync(env.DB, limit);
+  const nowIso = now.toISOString();
+  let synced = 0;
+  let posts = 0;
+  let failed = 0;
+  for (const channel of queue) {
+    try {
+      const res = await fetchFn(`https://t.me/s/${encodeURIComponent(channel.username ?? "")}`, {
+        headers: {
+          "user-agent": "Mozilla/5.0 (compatible; TGIndexBot/1.0; +https://tgindex.website)",
+          accept: "text/html"
+        }
+      });
+      if (!res.ok)
+        throw new Error(`t.me/s HTTP ${res.status}`);
+      const parsed = parseTmePreview(await res.text(), channel.username ?? "");
+      for (const post of parsed) {
+        await upsertPost(env.DB, {
+          channel_id: channel.id,
+          slug: channel.slug,
+          tg_msg_id: post.tg_msg_id,
+          excerpt: post.excerpt,
+          views: post.views,
+          published_at: post.published_at
+        });
+        posts++;
+      }
+      await prunePosts(env.DB, channel.id, POSTS_PER_CHANNEL_KEEP);
+      synced++;
+    } catch (err) {
+      failed++;
+      console.error(`cron post sync failed for @${channel.username}`, err);
+    } finally {
+      await touchPostsSynced(env.DB, channel.id, nowIso).catch(() => void 0);
+    }
+  }
+  return { checked: queue.length, synced, posts, failed };
+}
+__name(syncChannelPosts, "syncChannelPosts");
+function createScheduledHandler(deps = {}) {
+  return async (event, env, _ctx) => {
+    const now = deps.now?.() ?? /* @__PURE__ */ new Date();
+    const fetchFn = deps.fetchFn ?? fetch;
+    const posts = await syncChannelPosts(env, fetchFn, now);
+    console.log(
+      `cron post sync done: checked=${posts.checked} synced=${posts.synced} posts=${posts.posts} failed=${posts.failed}`
+    );
+    const cronExpr = event?.cron ?? "";
+    const isDailyRun = cronExpr === "0 3 * * *" || cronExpr === "*/30 * * * *" && now.getUTCHours() === 3 && now.getUTCMinutes() < 30 || cronExpr === "";
+    if (!isDailyRun) {
+      return { posts, members: { skipped: "not the 03:00 UTC run" } };
+    }
+    if (!env.BOT_TOKEN && !deps.telegramClient) {
+      console.log("cron member refresh skipped: BOT_TOKEN not set");
+      return { posts, members: { skipped: "BOT_TOKEN not set" } };
+    }
+    const client = deps.telegramClient ?? createTelegramClient(env.BOT_TOKEN ?? "", fetchFn);
+    const members = await refreshMemberCounts(env, client, now);
+    console.log(
+      `cron member refresh done: checked=${members.checked} updated=${members.updated} failed=${members.failed}`
+    );
+    return { posts, members };
+  };
+}
+__name(createScheduledHandler, "createScheduledHandler");
+
 // src/index.ts
 var app = createApp();
+var scheduled = createScheduledHandler();
 var src_default = {
   fetch(request, env, ctx) {
     return Promise.resolve(app.fetch(request, env, ctx));
+  },
+  scheduled(event, env, ctx) {
+    return scheduled(event, env, ctx);
   }
 };
 export {
