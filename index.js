@@ -2107,65 +2107,103 @@ async function upsertChannel(db, input, nowIso) {
   return row;
 }
 __name(upsertChannel, "upsertChannel");
-async function seedChannel(db, input, rowIndex, nowIso) {
-  const slug = input.username.toLowerCase();
-  const isNsfw = input.category === "adult" ? 1 : 0;
-  const existing = await getChannelBySlug(db, slug);
-  let result;
-  if (existing) {
-    await db.prepare(
-      `UPDATE channels SET username = ?, title = ?, description = ?, member_count = ?,
-           category = ?, tags = ?, status = 'active', is_nsfw = ?, verified = 1,
-           lang = ?, country_code = COALESCE(?, country_code), last_verified_at = ?, last_refreshed_at = ?, updated_at = ?
-         WHERE slug = ?`
-    ).bind(
-      input.username,
-      input.title,
-      input.description,
-      input.member_count,
-      input.category,
-      JSON.stringify(input.tags),
-      isNsfw,
-      input.lang ?? existing.lang ?? "en",
-      input.country_code ?? null,
-      nowIso,
-      nowIso,
-      nowIso,
-      slug
-    ).run();
-    result = "updated";
-  } else {
-    let placeholder = -9e11 - rowIndex;
-    while (await getChannelByChatId(db, placeholder))
-      placeholder -= 1;
-    await db.prepare(
-      `INSERT INTO channels (chat_id, username, slug, title, description, invite_link, member_count, photo_file_id, category, tags, status, clicks, last_active_at, last_refreshed_at, is_nsfw, verified, lang, last_verified_at, country_code, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, NULL, ?, NULL, ?, ?, 'active', 0, ?, ?, ?, 1, ?, ?, ?, ?, ?)`
-    ).bind(
-      placeholder,
-      input.username,
-      slug,
-      input.title,
-      input.description,
-      input.member_count,
-      input.category,
-      JSON.stringify(input.tags),
-      nowIso,
-      nowIso,
-      isNsfw,
-      input.lang ?? "en",
-      nowIso,
-      input.country_code ?? null,
-      nowIso,
-      nowIso
-    ).run();
-    result = "inserted";
+var SEED_PLACEHOLDER_BASE = -9e11;
+var SEED_BATCH_CHUNK = 50;
+var SEED_IN_CHUNK = 90;
+async function seedChannelsBatch(db, inputs, nowIso) {
+  if (inputs.length === 0)
+    return { inserted: 0, updated: 0 };
+  const slugs = [...new Set(inputs.map((i) => i.username.toLowerCase()))];
+  const existingBySlug = /* @__PURE__ */ new Map();
+  for (let i = 0; i < slugs.length; i += SEED_IN_CHUNK) {
+    const chunk = slugs.slice(i, i + SEED_IN_CHUNK);
+    const { results } = await db.prepare(`SELECT id, slug, lang FROM channels WHERE slug IN (${chunk.map(() => "?").join(",")})`).bind(...chunk).all();
+    for (const r of results)
+      existingBySlug.set(r.slug, { id: r.id, lang: r.lang });
   }
-  const row = await getChannelBySlug(db, slug);
-  await db.prepare(`INSERT INTO channel_snapshots (channel_id, slug, member_count, captured_at) VALUES (?, ?, ?, ?)`).bind(row?.id ?? null, slug, input.member_count, nowIso).run();
-  return result;
+  const { results: placeholderRows } = await db.prepare(`SELECT chat_id FROM channels WHERE chat_id <= ?`).bind(SEED_PLACEHOLDER_BASE).all();
+  const usedChatIds = new Set(placeholderRows.map((r) => r.chat_id));
+  let nextPlaceholder = SEED_PLACEHOLDER_BASE;
+  const allocPlaceholder = /* @__PURE__ */ __name(() => {
+    while (usedChatIds.has(nextPlaceholder))
+      nextPlaceholder -= 1;
+    const id = nextPlaceholder;
+    usedChatIds.add(id);
+    nextPlaceholder -= 1;
+    return id;
+  }, "allocPlaceholder");
+  const statements = [];
+  const seenInPayload = /* @__PURE__ */ new Set();
+  let inserted = 0;
+  let updated = 0;
+  for (const input of inputs) {
+    const slug = input.username.toLowerCase();
+    const isNsfw = input.category === "adult" ? 1 : 0;
+    const existing = existingBySlug.get(slug);
+    if (existing || seenInPayload.has(slug)) {
+      statements.push(
+        db.prepare(
+          `UPDATE channels SET username = ?, title = ?, description = ?, member_count = ?,
+               category = ?, tags = ?, status = 'active', is_nsfw = ?, verified = 1,
+               lang = ?, country_code = COALESCE(?, country_code), last_verified_at = ?, last_refreshed_at = ?, updated_at = ?
+             WHERE slug = ?`
+        ).bind(
+          input.username,
+          input.title,
+          input.description,
+          input.member_count,
+          input.category,
+          JSON.stringify(input.tags),
+          isNsfw,
+          input.lang ?? existing?.lang ?? "en",
+          input.country_code ?? null,
+          nowIso,
+          nowIso,
+          nowIso,
+          slug
+        )
+      );
+      updated++;
+    } else {
+      statements.push(
+        db.prepare(
+          `INSERT INTO channels (chat_id, username, slug, title, description, invite_link, member_count, photo_file_id, category, tags, status, clicks, last_active_at, last_refreshed_at, is_nsfw, verified, lang, last_verified_at, country_code, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, NULL, ?, NULL, ?, ?, 'active', 0, ?, ?, ?, 1, ?, ?, ?, ?, ?)`
+        ).bind(
+          allocPlaceholder(),
+          input.username,
+          slug,
+          input.title,
+          input.description,
+          input.member_count,
+          input.category,
+          JSON.stringify(input.tags),
+          nowIso,
+          nowIso,
+          isNsfw,
+          input.lang ?? "en",
+          nowIso,
+          input.country_code ?? null,
+          nowIso,
+          nowIso
+        )
+      );
+      inserted++;
+    }
+    seenInPayload.add(slug);
+    statements.push(
+      db.prepare(
+        `INSERT INTO channel_snapshots (channel_id, slug, member_count, captured_at)
+           VALUES ((SELECT id FROM channels WHERE slug = ?), ?, ?, ?)`
+      ).bind(slug, slug, input.member_count, nowIso)
+    );
+  }
+  for (let i = 0; i < statements.length; i += SEED_BATCH_CHUNK) {
+    await db.batch(statements.slice(i, i + SEED_BATCH_CHUNK));
+  }
+  return { inserted, updated };
 }
-__name(seedChannel, "seedChannel");
+__name(seedChannelsBatch, "seedChannelsBatch");
 async function getChannelByChatId(db, chatId) {
   return db.prepare(`SELECT ${COLS} FROM channels WHERE chat_id = ?`).bind(chatId).first();
 }
@@ -4175,9 +4213,8 @@ ${items}
     if (body.length > 500)
       return c.json({ ok: false, error: "max 500 channels per request" }, 400);
     const nowIso = now().toISOString();
-    let inserted = 0;
-    let updated = 0;
     let skipped = 0;
+    const inputs = [];
     for (let i = 0; i < body.length; i++) {
       const item = body[i];
       const username = typeof item?.username === "string" ? item.username.replace(/^@/, "").trim() : "";
@@ -4190,26 +4227,20 @@ ${items}
       }
       const rawCategory = typeof item?.category === "string" ? item.category : "";
       const category = CATEGORIES.some((x) => x.slug === rawCategory) ? rawCategory : categorize(title, username, description);
-      const result = await seedChannel(
-        env.DB,
-        {
-          username,
-          title,
-          description,
-          member_count: Math.floor(memberCount),
-          category,
-          tags: extractKeywords(title, username, description, category),
-          lang: typeof item?.lang === "string" && /^[a-z]{2}(-[A-Za-z]{2})?$/.test(item.lang) ? item.lang.toLowerCase() : "en",
-          country_code: typeof item?.country_code === "string" && /^[A-Za-z]{2}$/.test(item.country_code) ? item.country_code.toLowerCase() : null
-        },
-        i,
-        nowIso
-      );
-      if (result === "inserted")
-        inserted++;
-      else
-        updated++;
+      inputs.push({
+        username,
+        title,
+        description,
+        member_count: Math.floor(memberCount),
+        category,
+        tags: extractKeywords(title, username, description, category),
+        // Undefined when absent/invalid: insert defaults to "en", update
+        // keeps the row's existing lang instead of clobbering it.
+        lang: typeof item?.lang === "string" && /^[a-z]{2}(-[A-Za-z]{2})?$/.test(item.lang) ? item.lang.toLowerCase() : void 0,
+        country_code: typeof item?.country_code === "string" && /^[A-Za-z]{2}$/.test(item.country_code) ? item.country_code.toLowerCase() : null
+      });
     }
+    const { inserted, updated } = await seedChannelsBatch(env.DB, inputs, nowIso);
     return c.json({ ok: true, inserted, updated, skipped, total: inserted + updated });
   });
   app2.post("/api/telegram/webhook", async (c) => {
