@@ -2198,6 +2198,7 @@ __name(countActive, "countActive");
 
 // src/seo/engine.ts
 var CATEGORIES = [
+  { slug: "adult", name: "Adult 18+", keywords: ["adult", "18+", "hot", "nsfw", "sexy", "xxx", "porn", "erotic", "nude", "nudes", "onlyfans", "desi video", "hot video", "adult video", "18 plus", "\u{1F51E}"], intro: "Best adult Telegram channels and hot Telegram channel links for adults 18+ only. Browse the adult Telegram channels list, check subscriber counts and join with the official link." },
   { slug: "entertainment", name: "Entertainment", keywords: ["entertainment", "fun", "memes", "meme", "comedy", "viral", "funny", "jokes", "movies", "movie", "series", "music", "songs", "celebrity"], intro: "The best entertainment Telegram channels for memes, comedy, movies, music and viral content, updated automatically as new channels join the directory." },
   { slug: "videos-media", name: "Videos & Media", keywords: ["video", "videos", "media", "clips", "reels", "shorts", "watch", "stream", "photos", "wallpaper", "anime", "drama"], intro: "Telegram channels sharing videos, clips, reels and media every day. Browse the most-subscribed video and media channels and join with one tap." },
   { slug: "crypto-trading", name: "Crypto & Trading", keywords: ["crypto", "bitcoin", "btc", "ethereum", "trading", "signals", "forex", "binance", "airdrop", "token", "defi", "nft", "pump", "solana"], intro: "Crypto and trading Telegram channels covering Bitcoin, altcoins, signals, airdrops and market analysis from active communities." },
@@ -2230,8 +2231,9 @@ function categorize(title, username, description) {
   for (const cat of CATEGORIES) {
     let score = 0;
     for (const kw of cat.keywords) {
-      if (haystack.includes(kw))
-        score += kw.includes(" ") ? 2 : 1;
+      const re = new RegExp(`(?<![a-z0-9])${kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z0-9])`);
+      if (re.test(haystack))
+        score += kw.includes(" ") ? 3 : kw.length <= 3 ? 1 : 2;
     }
     if (score > bestScore) {
       bestScore = score;
@@ -2241,6 +2243,18 @@ function categorize(title, username, description) {
   return best;
 }
 __name(categorize, "categorize");
+var NICHE_TERMS = {
+  entertainment: "entertainment",
+  "videos-media": "video",
+  "crypto-trading": "crypto",
+  "tech-ai": "ai tools",
+  "news-updates": "news",
+  "deals-offers": "deals",
+  gaming: "gaming",
+  education: "education",
+  lifestyle: "lifestyle",
+  community: "community"
+};
 var STOPWORDS = /* @__PURE__ */ new Set(["the", "and", "for", "with", "official", "channel", "telegram", "join", "daily", "best", "free", "new", "all", "you", "your", "this", "that", "from", "https", "t.me"]);
 function extractKeywords(title, username, description, category) {
   const cat = categoryBySlug(category);
@@ -2259,8 +2273,30 @@ function extractKeywords(title, username, description, category) {
     phrases.push(`${username} telegram link`);
     phrases.push(`official ${cleanTitle || username} t.me`);
   }
-  phrases.push(`best ${cat.name.toLowerCase()} telegram channels 2026`);
-  phrases.push(`${cat.name.toLowerCase()} telegram channel`);
+  const niche = NICHE_TERMS[category] ?? cat.name.toLowerCase().replace(/ & /g, " ");
+  if (category === "adult") {
+    phrases.push(
+      "adult telegram channel",
+      "hot telegram channel",
+      "best adult telegram channels",
+      "18+ telegram channel link",
+      "hot telegram group link",
+      "adult telegram group",
+      "telegram adult channels list",
+      "join adult telegram channel",
+      "best hot telegram channels 2026",
+      "adult telegram channel link"
+    );
+  } else {
+    phrases.push(
+      `best ${niche} telegram channels 2026`,
+      `${niche} telegram channel`,
+      `${niche} telegram channel link`,
+      `join ${niche} telegram channel`,
+      `${niche} telegram group link`,
+      `best ${niche} telegram channels`
+    );
+  }
   for (const w of topWords)
     phrases.push(`${w} telegram channel`);
   const seen = /* @__PURE__ */ new Set();
@@ -2315,8 +2351,9 @@ function channelSeo(input) {
     158
   );
   const h1 = input.username ? `${input.title} (@${input.username}) \u2014 Telegram Channel` : `${input.title} \u2014 Telegram Channel`;
+  const adultNote = input.category === "adult" ? " This is an adult Telegram channel for users aged 18 and over; if you searched for a hot Telegram channel or an 18+ Telegram channel link, verify your age and local laws before joining." : "";
   const about = [
-    `${input.title} is a Telegram channel listed in the ${cat.name} category on ${input.siteName}, the automatic Telegram channels directory. ${bio ? `The channel describes itself as: \u201C${bio}\u201D ` : ""}With ${input.member_count.toLocaleString("en-US")} subscribers (${members}) at the last verification, it is one of the active ${cat.name.toLowerCase()} channels that Telegram users follow for regular updates delivered straight to their phone, without algorithms deciding what they see.`,
+    `${input.title} is a Telegram channel listed in the ${cat.name} category on ${input.siteName}, the automatic Telegram channels directory. ${bio ? `The channel describes itself as: \u201C${bio}\u201D ` : ""}With ${input.member_count.toLocaleString("en-US")} subscribers (${members}) at the last verification, it is one of the active ${cat.name.toLowerCase()} channels that Telegram users follow for regular updates delivered straight to their phone, without algorithms deciding what they see.${adultNote}`,
     `Unlike social media feeds, a Telegram channel like ${input.title} sends every post directly to its subscribers, so joining means you never miss an update. ${input.username ? `The channel is public and reachable at t.me/${input.username}, which also makes it easy to share with friends or embed in other communities. ` : "This is a private channel, so access works through its official invite link. "}Our directory verifies the channel automatically through the ${input.siteName} bot: when the bot is added as an administrator, the channel title, description, avatar and subscriber count are synced in seconds and refreshed as new posts appear.`,
     `If you are looking for the best ${cat.name.toLowerCase()} Telegram channels in 2026, ${input.title} is worth adding to your list. Subscribers typically join channels in this category for timely posts, a focused topic, and a community that shares the same interest. Before joining, check the live stats above \u2014 subscriber count, category, username and last verified date \u2014 then tap the Join Telegram Channel button to open the official link. Joining is always free, you can mute notifications at any time, and leaving takes two taps inside Telegram.`,
     `Channel owners: listing on ${input.siteName} is automatic and free. Add the directory bot as an administrator to your channel and your page \u2014 with SEO title, description, keywords, structured data and sitemap entry \u2014 is generated instantly, helping new subscribers discover you on Google, Bing and other search engines.`
@@ -2728,6 +2765,8 @@ overflow-wrap:anywhere}
 .card .meta{color:var(--muted);font-size:13px;margin-top:5px;display:flex;align-items:center;gap:5px;
 font-variant-numeric:tabular-nums;flex-wrap:wrap}
 .card .meta svg{width:14px;height:14px;fill:var(--faint);flex:0 0 14px}
+.rank-main .desc{display:block;color:var(--muted);font-size:13px;line-height:1.45;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rank-main .meta{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
 .card .desc{color:var(--muted);font-size:13.5px;line-height:1.5;margin-top:6px;display:-webkit-box;
 -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 /* Channel page */
@@ -2790,6 +2829,167 @@ footer.site p{max-width:680px;margin:0;color:var(--faint);line-height:1.6}
 .statsbar{grid-template-columns:1fr 1fr}
 .statsbar .stat+.stat{border-left:0;padding-left:0}
 }
+
+/* Directory/ranking layout (TGStat/TGramSearch-style density, own branding) */
+.wrap{max-width:1240px}
+.hero{padding:34px 0 4px;max-width:none}
+.hero h1{font-size:clamp(28px,4vw,40px)}
+.layout{display:grid;grid-template-columns:230px 1fr;gap:26px;align-items:start;margin-top:18px}
+.side{position:sticky;top:76px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:10px}
+.side h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);margin:6px 8px 10px}
+.side a{display:flex;justify-content:space-between;gap:8px;padding:8px 9px;border-radius:8px;color:var(--text);font-size:14px;font-weight:600}
+.side a:hover{background:var(--surface2);text-decoration:none;color:var(--accent-ink)}
+.side a small{color:var(--faint);font-variant-numeric:tabular-nums}
+.rank-head,.rank-row{display:grid;grid-template-columns:44px 1fr 130px 92px;gap:14px;align-items:center}
+.rank-head{padding:10px 16px;color:var(--faint);font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;font-weight:700;border:1px solid var(--border);border-bottom:0;border-radius:var(--r-md) var(--r-md) 0 0;background:var(--surface2)}
+.rank-list{border:1px solid var(--border);border-radius:0 0 var(--r-md) var(--r-md);overflow:hidden;background:var(--surface)}
+.rank-row{padding:13px 16px;border-top:1px solid var(--border);color:var(--text)}
+.rank-row:first-child{border-top:0}
+.rank-row:hover{background:var(--surface2);text-decoration:none}
+.rank-num{font-size:19px;font-weight:800;color:var(--faint);text-align:center;font-variant-numeric:tabular-nums}
+.rank-row:nth-child(1) .rank-num,.rank-row:nth-child(2) .rank-num,.rank-row:nth-child(3) .rank-num{color:var(--accent)}
+.rank-main{display:flex;gap:12px;min-width:0;align-items:flex-start}
+.rank-main .avatar{width:48px;height:48px;flex-basis:48px;border-radius:50%}
+.rank-main h3{margin:0;font-size:15.5px;overflow-wrap:anywhere}
+.subs{text-align:right}
+.subs b{display:block;font-size:17px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.subs span{color:var(--faint);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.join-mini{display:inline-flex;justify-content:center;background:var(--accent);color:#fff;font-weight:700;font-size:13.5px;padding:9px 14px;border-radius:999px}
+.channel-head{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:22px}
+.statsbar{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:4px 18px}
+h2.section{border-top:0;padding-top:0;margin:36px 0 14px}
+@media (max-width:860px){.layout{grid-template-columns:1fr}.side{position:static}.side nav{display:flex;flex-wrap:wrap}.side a{flex:1 1 42%}}
+@media (max-width:640px){.rank-head{display:none}.rank-list{border-radius:var(--r-md)}.rank-row{grid-template-columns:30px 1fr 78px;gap:10px;padding:12px}.join-mini{display:none}.subs b{font-size:15px}.rank-main .desc{display:none}}
+
+/* ===== TGIndex v3 \u2014 research spec =====
+   Direction: "live ranking ledger" \u2014 TGStat catalog framing + TGramSearch dense
+   rows/category counts + Product Hunt ranked rows + TAAFT count-forward stats.
+   Anti-slop (unslop/impeccable/hallmark): no purple gradients/glows/emoji icons,
+   no eyebrow above every heading, no cards-in-cards, one accent + medal tints.
+   Floor (hallmark/ui-ux-pro-max): 4.5:1 text, visible focus, reduced motion,
+   44px targets, reflow at 375/390/768/1024/1440, no invented facts.
+   Motion (emilkowalski): ease-out 120-180ms, press scale, animate only hover/press.
+   System (open-design): every component reads the same token set below. */
+:root{--gold:#f5b301;--silver:#b8c4d4;--bronze:#d08a4e;--green:#2fbf71;--red:#ff5a5a;
+--surface3:#1b2a49;--ring:0 0 0 3px var(--accent-soft)}
+html[data-theme="light"]{--surface3:#e3ebf5;--silver:#8fa3ba}
+body{background:var(--bg)}
+/* header */
+header.site{box-shadow:0 1px 0 var(--border)}
+.nav{padding:10px 0}
+.logo{font-size:21px}
+.nav nav a{font-size:14px}
+.nav nav a.nav-cta{background:var(--accent);color:#fff;border-radius:999px;padding:9px 16px}
+.nav nav a.nav-cta:hover{background:var(--accent-hover);color:#fff}
+/* hero */
+.hero{padding:44px 0 6px}
+.hero h1{font-size:clamp(34px,4.6vw,54px);max-width:820px}
+.hero h1 em{font-style:normal;color:var(--accent)}
+.hero p{font-size:17.5px;max-width:660px}
+.search{max-width:680px;background:var(--surface);border:1px solid var(--border-strong);border-radius:16px;padding:6px;box-shadow:var(--shadow);gap:6px}
+.search input{border:0;box-shadow:none;background:transparent;padding:12px 14px}
+.search input:focus{box-shadow:none}
+.search:focus-within{border-color:var(--accent);box-shadow:var(--ring)}
+.search .btn{border-radius:11px;padding:12px 26px}
+.popular{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0 2px;font-size:13.5px;color:var(--faint)}
+.popular a{color:var(--muted);font-weight:600;background:var(--surface);border:1px solid var(--border);padding:5px 12px;border-radius:999px}
+.popular a:hover{color:var(--accent-ink);border-color:var(--accent);text-decoration:none}
+/* stats ledger with accent tick */
+.stats{margin-top:30px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:6px 22px}
+.stat{position:relative}
+.stat b{font-size:30px}
+.stat::before{content:"";position:absolute;left:0;top:18px;width:3px;height:34px;border-radius:3px;background:var(--accent);opacity:0}
+.stats .stat{padding-left:16px}
+.stats .stat::before{opacity:1}
+.stats .stat+.stat{border-left:1px solid var(--border);padding-left:44px}
+.stats .stat+.stat::before{left:28px}
+/* section heads */
+.sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin:38px 0 14px}
+.sec-head h2{margin:0;font-size:23px;letter-spacing:-.02em;font-weight:800}
+.sec-head a{font-size:14px;font-weight:700;white-space:nowrap}
+.sec-sub{color:var(--muted);margin:-8px 0 16px;font-size:14.5px}
+/* sidebar */
+.side{padding:12px;border-radius:var(--r-lg)}
+.side a{padding:9px 10px;border-radius:9px}
+.side a small{background:var(--surface2);border-radius:999px;padding:1px 8px;font-size:12px}
+.side a[href="/category/adult"]{color:var(--red)}
+.side-cta{display:block!important;margin-top:12px;background:var(--accent-soft);border:1px dashed var(--accent);border-radius:var(--r-md);padding:14px!important}
+.side-cta b{display:block;color:var(--accent-ink);font-size:14.5px;margin-bottom:3px}
+.side-cta span{color:var(--muted);font-size:13px;line-height:1.45;font-weight:500}
+.side-cta:hover{text-decoration:none;background:var(--accent-soft)}
+/* ranking rows */
+.rank-head{border-radius:var(--r-lg) var(--r-lg) 0 0;padding:11px 18px}
+.rank-list{border-radius:0 0 var(--r-lg) var(--r-lg)}
+.rank-row{padding:14px 18px;position:relative;transition:background .16s var(--ease)}
+.rank-row::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent);opacity:0;transition:opacity .16s var(--ease)}
+.rank-row:hover::before{opacity:1}
+.rank-num{width:34px;height:34px;margin:0 auto;display:grid;place-items:center;border-radius:50%;font-size:15px;background:var(--surface2);color:var(--muted)}
+.rank-row.top-1 .rank-num{background:var(--gold);color:#231a00}
+.rank-row.top-2 .rank-num{background:var(--silver);color:#16202e}
+.rank-row.top-3 .rank-num{background:var(--bronze);color:#2a1705}
+.rank-main .avatar{width:52px;height:52px;flex-basis:52px}
+.rank-main h3{font-size:16px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.vcheck{width:16px;height:16px;fill:var(--accent);flex:0 0 16px}
+.vcheck .tick{fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.handle{font-size:13px}
+.catchip{display:inline-block;background:var(--surface2);color:var(--muted);border-radius:999px;padding:2px 10px;font-size:11.5px;font-weight:700}
+.catchip.adult{background:rgba(255,90,90,.14);color:var(--red)}
+.subs b{font-size:18px}
+.join-mini{padding:10px 18px;min-height:40px;align-items:center;transition:background .16s var(--ease),transform .12s var(--ease)}
+.rank-row:hover .join-mini{background:var(--accent-hover)}
+.join-mini:active{transform:scale(.96)}
+/* page head (hub pages) */
+.page-head{padding:34px 0 4px}
+.page-head h1{font-size:clamp(28px,4vw,42px);letter-spacing:-.026em;line-height:1.1;margin:10px 0 10px;text-wrap:balance}
+.page-head .prose{color:var(--muted);font-size:16.5px}
+/* channel page */
+.channel-cover{height:118px;border-radius:var(--r-lg) var(--r-lg) 0 0;margin-top:18px;border:1px solid var(--border);border-bottom:0;
+background:radial-gradient(circle at 1px 1px,var(--border-strong) 1.2px,transparent 0) 0 0/22px 22px,var(--surface2)}
+.channel-head{border-radius:0 0 var(--r-lg) var(--r-lg);margin-top:0;padding:0 24px 22px;align-items:flex-end}
+.channel-head .avatar{width:104px;height:104px;flex-basis:104px;margin-top:-52px;border:4px solid var(--surface);background:var(--surface)}
+.channel-head h1{margin-top:14px}
+.badge.live{background:rgba(47,191,113,.15);color:var(--green)}
+.badge.adult{background:rgba(255,90,90,.14);color:var(--red)}
+.join-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:20px 0 4px}
+.join-row .btn{border-radius:999px;padding:15px 34px;font-size:16.5px;box-shadow:0 10px 24px -10px rgba(34,158,217,.65)}
+.join-note{color:var(--faint);font-size:13.5px}
+.statsbar{border-radius:var(--r-lg);padding:6px 20px}
+.statsbar .stat b{font-size:20px}
+.prose h2.section,.faq h2.section{font-size:21px}
+ol.steps{counter-reset:step;list-style:none;padding:0}
+ol.steps li{counter-increment:step;position:relative;padding:2px 0 2px 46px;margin-bottom:14px;min-height:34px}
+ol.steps li::before{content:counter(step);position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;
+background:var(--accent);color:#fff;font-weight:800;display:grid;place-items:center;font-size:15px}
+.faq details{border-radius:var(--r-lg)}
+.pill{transition:border-color .16s var(--ease),color .16s var(--ease),transform .12s var(--ease)}
+.pill:active{transform:scale(.97)}
+/* footer */
+.foot-grid{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:28px;margin-bottom:28px}
+.foot-grid h3{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);margin:4px 0 12px}
+.foot-nav{display:flex;flex-direction:column;gap:9px}
+.foot-nav a{color:var(--muted);font-weight:600;font-size:14.5px}
+.foot-brand p{margin-top:12px}
+@media (max-width:860px){.foot-grid{grid-template-columns:1fr 1fr}}
+@media (max-width:640px){
+.hero{padding:30px 0 4px}
+.search{flex-direction:row;padding:5px}
+.search .btn{width:auto;padding:12px 18px}
+.stats{padding:4px 16px}
+.stats .stat{padding:12px 10px 12px 14px}
+.stats .stat+.stat{border-left:0;padding-left:14px}
+.stats .stat+.stat::before{left:0}
+.stat b{font-size:24px}
+.sec-head h2{font-size:20px}
+.rank-row{grid-template-columns:36px 1fr 74px;padding:12px 12px}
+.rank-num{width:30px;height:30px;font-size:13.5px}
+.rank-main .avatar{width:46px;height:46px;flex-basis:46px}
+.channel-cover{height:84px}
+.channel-head{padding:0 16px 18px}
+.channel-head .avatar{width:84px;height:84px;flex-basis:84px;margin-top:-42px}
+.join-row .btn{width:100%}
+.foot-grid{grid-template-columns:1fr 1fr;gap:20px}
+}
+
 @media (prefers-reduced-motion:reduce){
 html{scroll-behavior:auto}
 *,*::before,*::after{transition:none!important;animation:none!important}
@@ -2836,7 +3036,7 @@ ${jsonLd}
 <nav>
 <a href="/trending">Trending</a>
 <a href="/new">New</a>
-<a href="/submit">Submit Channel</a>
+<a class="nav-cta" href="/submit">+ Submit Channel</a>
 <a href="/about">About</a>
 <button class="theme-btn" type="button" onclick="var h=document.documentElement;h.dataset.theme=h.dataset.theme==='light'?'dark':'light';try{localStorage.setItem('tg-theme',h.dataset.theme)}catch(e){}" aria-label="Toggle dark or light theme">Theme</button>
 </nav>
@@ -2845,6 +3045,10 @@ ${jsonLd}
 ${body}
 </main>
 <footer class="site"><div class="wrap">
+<div class="foot-grid"><div class="foot-brand"><a class="logo" href="/"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21.9 4.6 18.8 19.3c-.2 1-.8 1.3-1.7.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-1 .5l.4-5.6L19.8 4.5c.4-.4-.1-.6-.7-.2L6.6 12.2 1.2 10.5c-1.2-.4-1.2-1.2.2-1.7l21-8.1c1-.4 1.8.2 1.5 3.9Z"/></svg></span>${esc(siteName.replace(/Index$/, ""))}<span>Index</span></a><p>The automatic Telegram channels directory \u2014 verified listings, live subscriber counts, official join links.</p></div>
+<div><h3>Discover</h3><nav class="foot-nav"><a href="/trending">Trending</a><a href="/new">New Channels</a><a href="/category/adult">Adult 18+</a><a href="/category/crypto-trading">Crypto</a></nav></div>
+<div><h3>Directory</h3><nav class="foot-nav"><a href="/submit">Submit Channel</a><a href="/search">Search</a><a href="/about">About</a><a href="/contact">Contact</a></nav></div>
+<div><h3>Legal</h3><nav class="foot-nav"><a href="/privacy-policy">Privacy Policy</a><a href="/terms">Terms</a><a href="/dmca">DMCA</a></nav></div></div>
 <nav>
 <a href="/">Home</a><a href="/trending">Trending</a><a href="/new">New Channels</a><a href="/submit">Submit</a>
 <a href="/about">About</a><a href="/privacy-policy">Privacy Policy</a><a href="/terms">Terms</a><a href="/dmca">DMCA</a><a href="/contact">Contact</a>
@@ -2863,24 +3067,31 @@ function avatarUrl(channel) {
   return `/media/avatar/fallback-${encodeURIComponent(initial)}.svg`;
 }
 __name(avatarUrl, "avatarUrl");
-function channelCard(channel) {
+function channelCard(channel, rank) {
   const cat = categoryBySlug(channel.category);
-  return `<a class="card" href="/channel/${esc(channel.slug)}">
-<img class="avatar" src="${esc(avatarUrl(channel))}" alt="${esc(channel.title)} Telegram channel avatar" width="52" height="52" loading="lazy">
-<span>
-<h3>${esc(channel.title)}</h3>
+  return `<a class="rank-row${rank && rank <= 3 ? ` top top-${rank}` : ""}" href="/channel/${esc(channel.slug)}">
+<span class="rank-num">${rank ?? "\xB7"}</span>
+<span class="rank-main"><img class="avatar" src="${esc(avatarUrl(channel))}" alt="${esc(channel.title)} Telegram channel avatar" width="48" height="48" loading="lazy">
+<span><h3>${esc(channel.title)} <svg class="vcheck" viewBox="0 0 24 24" aria-label="Verified active"><path d="M12 1.8 14.5 4l3.3-.3 1 3.2 3 1.4-1.3 3 1.3 3-3 1.4-1 3.2-3.3-.3L12 22.2 9.5 20l-3.3.3-1-3.2-3-1.4 1.3-3-1.3-3 3-1.4 1-3.2 3.3.3Z"/><path class="tick" d="m8.8 12.2 2.2 2.2 4.2-4.4"/></svg></h3>
 ${channel.username ? `<span class="handle">@${esc(channel.username)}</span>` : `<span class="handle">Private channel</span>`}
-<div class="meta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 11c1.7 0 3-1.3 3-3s-1.3-3-3-3-3 1.3-3 3 1.3 3 3 3Zm-8 0c1.7 0 3-1.3 3-3S9.7 5 8 5 5 6.3 5 8s1.3 3 3 3Zm0 2c-2.3 0-7 1.2-7 3.5V19h14v-2.5C15 14.2 10.3 13 8 13Zm8 0c-.3 0-.6 0-1 .1 1.2.8 2 1.9 2 3.4V19h6v-2.5c0-2.3-4.7-3.5-7-3.5Z"/></svg> ${formatCount(channel.member_count)} subscribers \xB7 ${esc(cat.name)}</div>
-${channel.description ? `<div class="desc">${esc(channel.description)}</div>` : ""}
-</span></a>`;
+<span class="meta"><span class="catchip${channel.category === "adult" ? " adult" : ""}">${esc(cat.name)}</span></span>
+${channel.description ? `<span class="desc">${esc(channel.description)}</span>` : ""}</span></span>
+<span class="subs"><b>${channel.member_count.toLocaleString("en-US")}</b><span>subscribers</span></span>
+<span class="join-mini">Join <span aria-hidden="true">\u2192</span></span></a>`;
 }
 __name(channelCard, "channelCard");
 function channelGrid(channels) {
   if (channels.length === 0)
     return `<p>No channels listed yet. <a href="/submit">Add the first one</a> \u2014 it takes 5 seconds.</p>`;
-  return `<div class="grid">${channels.map(channelCard).join("\n")}</div>`;
+  return `<div class="rank-head"><span>#</span><span>Channel</span><span style="text-align:right">Subscribers</span><span></span></div><div class="rank-list">${channels.map((ch, i) => channelCard(ch, i + 1)).join("\n")}</div>`;
 }
 __name(channelGrid, "channelGrid");
+function categorySidebar(counts) {
+  return `<aside class="side"><h2>Categories</h2><nav>${CATEGORIES.map(
+    (c) => `<a href="/category/${c.slug}">${esc(c.name)}${counts ? `<small>${(counts.get(c.slug) ?? 0).toLocaleString("en-US")}</small>` : ""}</a>`
+  ).join("")}</nav><a class="side-cta" href="/submit"><b>Own a channel?</b><span>Get listed free in 5 seconds \u2014 add the bot as admin.</span></a></aside>`;
+}
+__name(categorySidebar, "categorySidebar");
 function categoryPills(counts) {
   return `<div class="pills">${CATEGORIES.map(
     (c) => `<a class="pill" href="/category/${c.slug}">${esc(c.name)}${counts ? ` <small>${counts.get(c.slug) ?? 0}</small>` : ""}</a>`
@@ -2963,23 +3174,25 @@ function createApp(deps = {}) {
     ]);
     const body = `
 <section class="hero">
-<h1>Discover the Best Telegram Channels</h1>
+<h1>Discover the best <em>Telegram channels</em>, ranked live</h1>
 <p>${esc(siteName)} is the automatic Telegram channels directory. Channels are indexed in seconds when @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} is added as an admin \u2014 search ${stats.channels.toLocaleString("en-US")} verified channels below.</p>
 <form class="search" action="/search" method="get" role="search">
 <input type="search" name="q" placeholder="Search channels, @username, keywords\u2026" aria-label="Search Telegram channels">
 <button class="btn" type="submit">Search</button>
 </form>
+<div class="popular"><span>Popular:</span><a href="/category/adult">Adult Telegram Channel</a><a href="/category/adult">Hot Telegram Channel</a><a href="/category/crypto-trading">Crypto</a><a href="/category/videos-media">Videos</a><a href="/trending">Trending</a></div>
 <div class="stats">
 <div class="stat"><b>${stats.channels.toLocaleString("en-US")}</b><span>Total Channels</span></div>
 <div class="stat"><b>${formatCount(stats.subscribers)}</b><span>Total Subscribers</span></div>
 <div class="stat"><b>${stats.clicks.toLocaleString("en-US")}</b><span>Join Clicks</span></div>
 </div>
-${categoryPills(counts)}
 </section>
-<h2 class="section">\u{1F525} Trending Telegram Channels</h2>
+<div class="layout">${categorySidebar(counts)}<div>
+<div class="sec-head" style="margin-top:0"><h2>Top Telegram Channels</h2><a href="/trending">View ranking \u2192</a></div><p class="sec-sub">Ranked by live subscriber count, verified automatically.</p>
 ${channelGrid(trending)}
-<h2 class="section">\u{1F195} Recently Added via @${esc(env.BOT_USERNAME ?? "Alisaxsbot")}</h2>
+<div class="sec-head"><h2>Recently Added</h2><a href="/new">View new \u2192</a></div><p class="sec-sub">Auto-indexed via @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} the second the bot became admin.</p>
 ${channelGrid(newest)}
+</div></div>
 <section class="prose">
 <h2 class="section">About ${esc(siteName)} \u2014 Telegram Channels Directory</h2>
 <p>${esc(siteName)} helps you find active Telegram channels by category, keyword and subscriber count. Every listing shows the official join link, live subscriber stats, category and related channels, so you can decide in seconds. Channel owners can get listed for free: add @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} as an administrator and your channel page is generated automatically with full SEO metadata, structured data and a sitemap entry that search engines can index immediately.</p>
@@ -3025,15 +3238,16 @@ ${channelGrid(newest)}
     const verified = (channel.last_refreshed_at ?? channel.updated_at).slice(0, 10);
     const body = `
 <nav class="crumbs"><a href="/">Home</a> \u203A <a href="/category/${cat.slug}">${esc(cat.name)}</a> \u203A ${esc(channel.title)}</nav>
+<div class="channel-cover" aria-hidden="true"></div>
 <div class="channel-head">
 <img class="avatar" src="${esc(avatarUrl(channel))}" alt="${esc(channel.title)} Telegram channel avatar" width="88" height="88">
 <div>
 <h1>${esc(seo.h1)}</h1>
-<p><span class="badge">\u2713 Verified Active</span> <span class="badge">${esc(cat.name)}</span>
+<p><span class="badge live">\u25CF Verified Active</span> <span class="badge${channel.category === "adult" ? " adult" : ""}">${esc(cat.name)}${channel.category === "adult" ? " \xB7 18+" : ""}</span>
 ${channel.username ? `<a href="https://t.me/${esc(channel.username)}">@${esc(channel.username)}</a>` : "Private channel"}</p>
 </div>
 </div>
-<div class="join-cta"><a class="btn" href="/go/${esc(channel.slug)}" rel="nofollow noopener">Join Telegram Channel \u2192</a></div>
+<div class="join-row"><a class="btn" href="/go/${esc(channel.slug)}" rel="nofollow noopener">Join Telegram Channel \u2192</a><span class="join-note">${formatCount(channel.member_count)} subscribers \xB7 official link \xB7 free to join</span></div>
 <div class="statsbar">
 <div class="stat"><b>${formatCount(channel.member_count)}</b><span>Subscribers</span></div>
 <div class="stat"><b>${esc(cat.name)}</b><span>Category</span></div>
@@ -3128,8 +3342,8 @@ ${channelGrid(related)}
     const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
     const body = `
 <nav class="crumbs"><a href="/">Home</a> \u203A ${esc(cat.name)}</nav>
-<h1>Best ${esc(cat.name)} Telegram Channels${page > 1 ? ` \u2014 Page ${page}` : ""}</h1>
-<p class="prose">${esc(cat.intro)} ${total.toLocaleString("en-US")} channels are currently listed in this category, sorted by subscribers.</p>
+<div class="page-head"><h1>Best ${esc(cat.name)} Telegram Channels${page > 1 ? ` \u2014 Page ${page}` : ""}</h1>
+<p class="prose">${esc(cat.intro)} ${total.toLocaleString("en-US")} channels are currently listed in this category, sorted by subscribers.</p></div>
 ${categoryPills()}
 ${channelGrid(channels)}
 ${pager(`/category/${cat.slug}`, page, totalPages)}`;
@@ -3168,8 +3382,8 @@ ${pager(`/category/${cat.slug}`, page, totalPages)}`;
     const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
     const body = `
 <nav class="crumbs"><a href="/">Home</a> \u203A Tags \u203A ${esc(label)}</nav>
-<h1>${esc(label)} \u2014 Telegram Channels</h1>
-<p class="prose">Telegram channels matching \u201C${esc(label.toLowerCase())}\u201D, verified automatically by @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} and sorted by subscribers. Tap a channel to see its official join link, live stats and related channels.</p>
+<div class="page-head"><h1>${esc(label)} \u2014 Telegram Channels</h1>
+<p class="prose">Telegram channels matching \u201C${esc(label.toLowerCase())}\u201D, verified automatically by @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} and sorted by subscribers. Tap a channel to see its official join link, live stats and related channels.</p></div>
 ${channelGrid(channels)}
 ${pager(`/tag/${tag}`, page, totalPages)}`;
     return c.html(
@@ -3196,9 +3410,9 @@ ${pager(`/tag/${tag}`, page, totalPages)}`;
     const env = c.env;
     const siteName = env.SITE_NAME ?? "TGIndex";
     const channels = kind === "trending" ? await listTrending(env.DB, 48) : await listNewest(env.DB, 48);
-    const heading = kind === "trending" ? "\u{1F525} Trending Telegram Channels" : "\u{1F195} New Telegram Channels";
+    const heading = kind === "trending" ? "Trending Telegram Channels" : "New Telegram Channels";
     const intro = kind === "trending" ? "The most-subscribed Telegram channels in the directory right now, ranked by live subscriber count." : `The newest Telegram channels auto-indexed by @${env.BOT_USERNAME ?? "Alisaxsbot"}, most recent first.`;
-    const body = `<h1>${heading}</h1><p class="prose">${esc(intro)}</p>${categoryPills()}${channelGrid(channels)}`;
+    const body = `<div class="page-head"><h1>${heading}</h1><p class="prose">${esc(intro)}</p></div>${categoryPills()}${channelGrid(channels)}`;
     return c.html(
       layout(
         env,
@@ -3223,7 +3437,7 @@ ${pager(`/tag/${tag}`, page, totalPages)}`;
     const q = (c.req.query("q") ?? "").trim();
     const channels = q ? await searchChannels(env.DB, q.replace(/^@/, ""), 48) : [];
     const body = `
-<h1>Search Telegram Channels</h1>
+<div class="page-head"><h1>Search Telegram Channels</h1></div>
 <form class="search" action="/search" method="get" role="search" style="margin:18px 0">
 <input type="search" name="q" value="${esc(q)}" placeholder="Search channels, @username, keywords\u2026" aria-label="Search Telegram channels">
 <button class="btn" type="submit">Search</button>
