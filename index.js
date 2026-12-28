@@ -3687,7 +3687,7 @@ function createApp(deps = {}) {
     const apex = apexDomain(c.env);
     if (apex) {
       const url = new URL(c.req.url);
-      if (url.hostname.toLowerCase().startsWith("www.")) {
+      if (url.hostname.toLowerCase().startsWith("www.") || url.hostname.toLowerCase().endsWith("tgindex.website")) {
         return c.redirect(`https://${apex}${url.pathname}${url.search}`, 301);
       }
     }
