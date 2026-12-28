@@ -2040,7 +2040,7 @@ var Hono3 = /* @__PURE__ */ __name(class extends Hono {
 }, "Hono");
 
 // src/db.ts
-var COLS = "id, chat_id, username, slug, title, description, invite_link, member_count, photo_file_id, category, tags, status, clicks, last_active_at, last_refreshed_at, is_nsfw, verified, lang, last_verified_at, country_code, posts_synced_at, created_at, updated_at";
+var COLS = "id, chat_id, username, slug, title, description, invite_link, member_count, photo_file_id, category, tags, status, clicks, last_active_at, last_refreshed_at, is_nsfw, verified, lang, last_verified_at, country_code, posts_synced_at, added_by_tg_id, created_at, updated_at";
 async function upsertChannel(db, input, nowIso) {
   const isNsfw = input.is_nsfw ?? (input.category === "adult" ? 1 : 0);
   const existing = await getChannelByChatId(db, input.chat_id) ?? await getChannelBySlug(db, input.slug);
@@ -2050,7 +2050,7 @@ async function upsertChannel(db, input, nowIso) {
            invite_link = COALESCE(?, invite_link), member_count = ?,
            photo_file_id = COALESCE(?, photo_file_id), category = ?, tags = ?, status = ?,
            last_active_at = ?, last_refreshed_at = ?, is_nsfw = ?, verified = ?, lang = ?,
-           last_verified_at = ?, country_code = COALESCE(?, country_code), updated_at = ?
+           last_verified_at = ?, country_code = COALESCE(?, country_code), added_by_tg_id = COALESCE(?, added_by_tg_id), updated_at = ?
          WHERE id = ?`
     ).bind(
       input.chat_id,
@@ -2071,13 +2071,14 @@ async function upsertChannel(db, input, nowIso) {
       input.lang ?? "en",
       input.last_verified_at ?? nowIso,
       input.country_code ?? null,
+      input.added_by_tg_id ?? null,
       nowIso,
       existing.id
     ).run();
   } else {
     await db.prepare(
-      `INSERT INTO channels (chat_id, username, slug, title, description, invite_link, member_count, photo_file_id, category, tags, status, clicks, last_active_at, last_refreshed_at, is_nsfw, verified, lang, last_verified_at, country_code, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO channels (chat_id, username, slug, title, description, invite_link, member_count, photo_file_id, category, tags, status, clicks, last_active_at, last_refreshed_at, is_nsfw, verified, lang, last_verified_at, country_code, added_by_tg_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).bind(
       input.chat_id,
       input.username,
@@ -2097,6 +2098,7 @@ async function upsertChannel(db, input, nowIso) {
       input.lang ?? "en",
       input.last_verified_at ?? nowIso,
       input.country_code ?? null,
+      input.added_by_tg_id ?? null,
       nowIso,
       nowIso
     ).run();
@@ -2220,6 +2222,17 @@ async function setChannelStatus(db, chatId, status, nowIso) {
   await db.prepare(`UPDATE channels SET status = ?, updated_at = ? WHERE chat_id = ?`).bind(status, nowIso, chatId).run();
 }
 __name(setChannelStatus, "setChannelStatus");
+async function setChannelCategory(db, channelId, category, tags, nowIso) {
+  await db.prepare(
+    `UPDATE channels SET category = ?, tags = ?, is_nsfw = ?,
+         photo_file_id = CASE WHEN ? = 'adult' THEN NULL ELSE photo_file_id END,
+         updated_at = ? WHERE id = ?`
+  ).bind(category, JSON.stringify(tags), category === "adult" ? 1 : 0, category, nowIso, channelId).run();
+  if (category === "adult") {
+    await db.prepare(`DELETE FROM channel_posts WHERE channel_id = ?`).bind(channelId).run();
+  }
+}
+__name(setChannelCategory, "setChannelCategory");
 async function touchChannelActivity(db, chatId, nowIso) {
   await db.prepare(`UPDATE channels SET last_active_at = ?, updated_at = ? WHERE chat_id = ?`).bind(nowIso, nowIso, chatId).run();
 }
@@ -2873,8 +2886,18 @@ function createTelegramClient(token, fetchFn = fetch) {
     getChat: (chatId) => call("getChat", { chat_id: chatId }),
     getChatMemberCount: (chatId) => call("getChatMemberCount", { chat_id: chatId }),
     getFile: (fileId) => call("getFile", { file_id: fileId }),
-    sendMessage: async (chatId, text) => {
-      await call("sendMessage", { chat_id: chatId, text });
+    sendMessage: async (chatId, text, replyMarkup) => {
+      await call("sendMessage", {
+        chat_id: chatId,
+        text,
+        ...replyMarkup ? { reply_markup: replyMarkup } : {}
+      });
+    },
+    answerCallbackQuery: async (callbackQueryId, text) => {
+      await call("answerCallbackQuery", { callback_query_id: callbackQueryId, ...text ? { text } : {} });
+    },
+    editMessageText: async (chatId, messageId, text) => {
+      await call("editMessageText", { chat_id: chatId, message_id: messageId, text });
     }
   };
 }
@@ -2939,7 +2962,7 @@ async function forwardUpdateToParceria(url, rawBody, fetchFn) {
   }
 }
 __name(forwardUpdateToParceria, "forwardUpdateToParceria");
-async function syncChannel(env, client, chatRef, fallbackChat, now, fetchFn, ping = true) {
+async function syncChannel(env, client, chatRef, fallbackChat, now, fetchFn, ping = true, addedByTgId) {
   let chat;
   let memberCount = 0;
   try {
@@ -2964,8 +2987,10 @@ async function syncChannel(env, client, chatRef, fallbackChat, now, fetchFn, pin
   }
   const title = chat.title ?? chat.username ?? "Telegram Channel";
   const description = chat.description ?? "";
-  const category = categorize(title, chat.username ?? null, description);
-  const tags = extractKeywords(title, chat.username ?? null, description, category);
+  const prior = await getChannelByChatId(env.DB, chat.id);
+  const picked = prior && prior.added_by_tg_id !== null ? prior : null;
+  const category = picked ? picked.category : categorize(title, chat.username ?? null, description);
+  const tags = picked ? JSON.parse(picked.tags) : extractKeywords(title, chat.username ?? null, description, category);
   const row = await upsertChannel(
     env.DB,
     {
@@ -2979,7 +3004,9 @@ async function syncChannel(env, client, chatRef, fallbackChat, now, fetchFn, pin
       photo_file_id: chat.photo?.big_file_id ?? null,
       category,
       tags,
-      status: "active"
+      status: "active",
+      added_by_tg_id: addedByTgId ?? null,
+      ...category === "adult" ? { photo_file_id: null } : {}
     },
     now.toISOString()
   );
@@ -3020,16 +3047,61 @@ async function storeChannelPost(env, channel, post, now) {
   return true;
 }
 __name(storeChannelPost, "storeChannelPost");
+var PICKER_CATEGORY_SLUGS = [
+  "crypto-trading",
+  "tech-ai",
+  "news-updates",
+  "videos-media",
+  "entertainment",
+  "gaming",
+  "deals-offers",
+  "education",
+  "lifestyle",
+  "community",
+  "adult"
+  // separate bottom row
+];
+function categoryPickerKeyboard(channel) {
+  const buttons = PICKER_CATEGORY_SLUGS.map((slug) => {
+    const def = CATEGORIES.find((c) => c.slug === slug) ?? categoryBySlug(slug);
+    return { text: def.name, callback_data: `tgi:cat:${channel.chat_id}:${slug}` };
+  });
+  const rows = [];
+  const main = buttons.slice(0, -1);
+  for (let i = 0; i < main.length; i += 2)
+    rows.push(main.slice(i, i + 2));
+  rows.push([buttons[buttons.length - 1]]);
+  return { inline_keyboard: rows };
+}
+__name(categoryPickerKeyboard, "categoryPickerKeyboard");
+async function sendCategoryPicker(env, client, channel, adderId) {
+  const text = `Channel added to ${env.SITE_NAME ?? "TGIndex"}: ${channel.title}${channel.username ? ` (@${channel.username})` : ""}.
+Choose its category:`;
+  const keyboard = categoryPickerKeyboard(channel);
+  const ownerId = [...adminIds(env)][0];
+  const targets = [adderId, ownerId].filter(
+    (id, i, arr) => id !== void 0 && arr.indexOf(id) === i
+  );
+  for (const target of targets) {
+    try {
+      await client.sendMessage(target, text, keyboard);
+      return;
+    } catch {
+    }
+  }
+}
+__name(sendCategoryPicker, "sendCategoryPicker");
 async function handleUpdate(env, client, update, now, fetchFn) {
   const botUsername = (env.BOT_USERNAME ?? "Alisaxsbot").toLowerCase();
   if (update.my_chat_member) {
-    const { chat, new_chat_member } = update.my_chat_member;
+    const { chat, new_chat_member, from } = update.my_chat_member;
     if (chat.type !== "channel" && chat.type !== "supergroup")
       return { action: "ignored-non-channel" };
     if (new_chat_member.status === "administrator" || new_chat_member.status === "member") {
-      const row = await syncChannel(env, client, chat.id, chat, now, fetchFn);
+      const row = await syncChannel(env, client, chat.id, chat, now, fetchFn, true, from?.id);
       if (!row)
         return { action: "ignored-private" };
+      await sendCategoryPicker(env, client, row, from?.id);
       return { action: `indexed:${row.slug}` };
     }
     if (new_chat_member.status === "left" || new_chat_member.status === "kicked") {
@@ -3059,6 +3131,44 @@ async function handleUpdate(env, client, update, now, fetchFn) {
     }
     await storeChannelPost(env, existing, update.channel_post, now);
     return { action: "activity-touched" };
+  }
+  if (update.callback_query) {
+    const cb = update.callback_query;
+    const data = cb.data ?? "";
+    if (!data.startsWith("tgi:cat:"))
+      return { action: "ignored-callback" };
+    const [, , target, categorySlug] = data.split(":");
+    const def = CATEGORIES.find((c) => c.slug === categorySlug);
+    if (!def || !target) {
+      await client.answerCallbackQuery?.(cb.id, "Unknown category.").catch(() => void 0);
+      return { action: "category-unknown" };
+    }
+    const channel = await getChannelBySlug(env.DB, target) ?? (/^-?[0-9]+$/.test(target) ? await getChannelByChatId(env.DB, Number(target)) : null);
+    if (!channel) {
+      await client.answerCallbackQuery?.(cb.id, "Channel not found.").catch(() => void 0);
+      return { action: "category-channel-not-found" };
+    }
+    const clickerId = cb.from?.id;
+    const authorized = clickerId !== void 0 && (clickerId === channel.added_by_tg_id || adminIds(env).has(clickerId));
+    if (!authorized) {
+      await client.answerCallbackQuery?.(cb.id, "Only the user who added this channel can set its category.").catch(() => void 0);
+      return { action: "category-unauthorized" };
+    }
+    const tags = extractKeywords(channel.title, channel.username, channel.description, def.slug);
+    await setChannelCategory(env.DB, channel.id, def.slug, tags, now.toISOString());
+    await client.answerCallbackQuery?.(cb.id, `Category set: ${def.name}`).catch(() => void 0);
+    if (cb.message) {
+      const link = `${siteOrigin(env)}/channel/${channel.slug}`;
+      await client.editMessageText?.(
+        cb.message.chat.id,
+        cb.message.message_id,
+        `\u2705 ${channel.title}${channel.username ? ` (@${channel.username})` : ""} is now in ${def.name}.
+${link}`
+      ).catch(() => void 0);
+    }
+    const origin = siteOrigin(env);
+    await pingIndexers(env, [`${origin}/channel/${channel.slug}`, `${origin}/category/${def.slug}`], fetchFn);
+    return { action: `category-set:${channel.slug}:${def.slug}` };
   }
   if (update.message) {
     const msg = update.message;
@@ -4262,7 +4372,9 @@ ${items}
       return c.json({ ok: false, error: "invalid json" }, 400);
     }
     const jobs = [];
-    if (env.PARCERIA_WEBHOOK_URL) {
+    const isCategoryCallback = (update.callback_query?.data ?? "").startsWith("tgi:");
+    const forwarded = Boolean(env.PARCERIA_WEBHOOK_URL) && !isCategoryCallback;
+    if (forwarded && env.PARCERIA_WEBHOOK_URL) {
       jobs.push(forwardUpdateToParceria(env.PARCERIA_WEBHOOK_URL, rawBody, fetchFn));
     }
     let action = "queued";
@@ -4284,10 +4396,10 @@ ${items}
     }
     if (executionCtx) {
       executionCtx.waitUntil(Promise.allSettled(jobs));
-      return c.json({ ok: true, action: "queued", forwarded: Boolean(env.PARCERIA_WEBHOOK_URL) });
+      return c.json({ ok: true, action: "queued", forwarded });
     }
     await Promise.allSettled(jobs);
-    return c.json({ ok: true, action, forwarded: Boolean(env.PARCERIA_WEBHOOK_URL) });
+    return c.json({ ok: true, action, forwarded });
   });
   app2.notFound(
     (c) => c.html(
