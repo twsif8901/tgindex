@@ -2247,7 +2247,7 @@ async function listTrending(db, limit) {
 }
 __name(listTrending, "listTrending");
 async function listNewest(db, limit) {
-  const { results } = await db.prepare(`SELECT ${COLS} FROM channels WHERE status = 'active' ORDER BY created_at DESC LIMIT ?`).bind(limit).all();
+  const { results } = await db.prepare(`SELECT ${COLS} FROM channels WHERE status = 'active' ORDER BY created_at DESC, id DESC LIMIT ?`).bind(limit).all();
   return results;
 }
 __name(listNewest, "listNewest");
@@ -2305,22 +2305,11 @@ async function categoryCounts(db) {
   return new Map(results.map((r) => [r.category, r.n]));
 }
 __name(categoryCounts, "categoryCounts");
-async function tagCounts(db) {
-  const { results } = await db.prepare(`SELECT tags FROM channels WHERE status = 'active'`).all();
-  const counts = /* @__PURE__ */ new Map();
-  for (const r of results) {
-    try {
-      for (const t of JSON.parse(r.tags))
-        counts.set(t, (counts.get(t) ?? 0) + 1);
-    } catch {
-    }
-  }
-  return counts;
-}
-__name(tagCounts, "tagCounts");
 async function sitemapChannels(db, limit, offset) {
   const { results } = await db.prepare(
-    `SELECT slug, updated_at FROM channels WHERE status = 'active' ORDER BY created_at ASC LIMIT ? OFFSET ?`
+    `SELECT c.slug AS slug,
+              MAX(c.updated_at, COALESCE((SELECT MAX(p.published_at) FROM channel_posts p WHERE p.channel_id = c.id), c.updated_at)) AS updated_at
+       FROM channels c WHERE c.status = 'active' ORDER BY c.created_at ASC LIMIT ? OFFSET ?`
   ).bind(limit, offset).all();
   return results;
 }
@@ -2330,6 +2319,101 @@ async function countActive(db) {
   return row?.n ?? 0;
 }
 __name(countActive, "countActive");
+async function maxChannelUpdatedAt(db) {
+  const row = await db.prepare(`SELECT MAX(updated_at) AS lastmod FROM channels WHERE status = 'active'`).first();
+  return row?.lastmod ?? null;
+}
+__name(maxChannelUpdatedAt, "maxChannelUpdatedAt");
+async function categoryLastmods(db) {
+  const { results } = await db.prepare(
+    `SELECT category, MAX(updated_at) AS lastmod FROM channels
+       WHERE status = 'active' GROUP BY category`
+  ).all();
+  return new Map(
+    results.filter((r) => r.lastmod).map((r) => [r.category, r.lastmod])
+  );
+}
+__name(categoryLastmods, "categoryLastmods");
+async function countryLastmods(db) {
+  const { results } = await db.prepare(
+    `SELECT lower(country_code) AS code, MAX(updated_at) AS lastmod FROM channels
+       WHERE status = 'active' AND country_code IS NOT NULL AND country_code != ''
+       GROUP BY lower(country_code)`
+  ).all();
+  return new Map(
+    results.filter((r) => r.lastmod).map((r) => [r.code, r.lastmod])
+  );
+}
+__name(countryLastmods, "countryLastmods");
+async function tagSitemapStats(db) {
+  const { results } = await db.prepare(`SELECT tags, updated_at FROM channels WHERE status = 'active'`).all();
+  const stats = /* @__PURE__ */ new Map();
+  for (const r of results) {
+    try {
+      for (const t of JSON.parse(r.tags)) {
+        const cur = stats.get(t) ?? { count: 0, lastmod: null };
+        cur.count += 1;
+        if (r.updated_at && (!cur.lastmod || r.updated_at > cur.lastmod)) {
+          cur.lastmod = r.updated_at;
+        }
+        stats.set(t, cur);
+      }
+    } catch {
+    }
+  }
+  return stats;
+}
+__name(tagSitemapStats, "tagSitemapStats");
+async function sitemapChannelPageLastmod(db, limit, offset) {
+  const row = await db.prepare(
+    `SELECT MAX(lastmod) AS lastmod FROM (
+         SELECT MAX(c.updated_at, COALESCE((SELECT MAX(p.published_at) FROM channel_posts p WHERE p.channel_id = c.id), c.updated_at)) AS lastmod
+         FROM channels c WHERE c.status = 'active'
+         ORDER BY c.created_at ASC LIMIT ? OFFSET ?
+       )`
+  ).bind(limit, offset).first();
+  return row?.lastmod ?? null;
+}
+__name(sitemapChannelPageLastmod, "sitemapChannelPageLastmod");
+async function categoryRank(db, channel) {
+  const row = await db.prepare(
+    `SELECT COUNT(*) AS ahead FROM channels
+       WHERE status = 'active' AND category = ? AND id != ?
+         AND (
+           member_count > ?
+           OR (member_count = ? AND clicks > ?)
+           OR (member_count = ? AND clicks = ? AND id < ?)
+         )`
+  ).bind(
+    channel.category,
+    channel.id,
+    channel.member_count,
+    channel.member_count,
+    channel.clicks,
+    channel.member_count,
+    channel.clicks,
+    channel.id
+  ).first();
+  return (row?.ahead ?? 0) + 1;
+}
+__name(categoryRank, "categoryRank");
+async function memberGrowth(db, channelId) {
+  const { results } = await db.prepare(
+    `SELECT member_count, captured_at FROM channel_snapshots
+       WHERE channel_id = ? ORDER BY captured_at DESC, id DESC LIMIT 2`
+  ).bind(channelId).all();
+  if (results.length < 2)
+    return null;
+  const [latest, previous] = results;
+  return {
+    delta: latest.member_count - previous.member_count,
+    fromCount: previous.member_count,
+    toCount: latest.member_count,
+    since: previous.captured_at,
+    until: latest.captured_at
+  };
+}
+__name(memberGrowth, "memberGrowth");
 async function listChannelsForRefresh(db, limit) {
   const { results } = await db.prepare(
     `SELECT ${COLS} FROM channels
@@ -2433,6 +2517,22 @@ async function countryCounts(db) {
   return new Map(results.map((r) => [r.code, r.n]));
 }
 __name(countryCounts, "countryCounts");
+async function channelSnapshots(db, channelId, limit = 7) {
+  const { results } = await db.prepare(
+    `SELECT member_count, captured_at FROM channel_snapshots WHERE channel_id = ? ORDER BY captured_at DESC, id DESC LIMIT ?`
+  ).bind(channelId, limit).all();
+  return results;
+}
+__name(channelSnapshots, "channelSnapshots");
+async function channelPostStats(db, channelId, sinceIso) {
+  const row = await db.prepare(
+    `SELECT SUM(CASE WHEN published_at >= ? THEN 1 ELSE 0 END) AS posts_last_7d,
+            MAX(published_at) AS last_post_at
+     FROM channel_posts WHERE channel_id = ?`
+  ).bind(sinceIso, channelId).first();
+  return { posts_last_7d: row?.posts_last_7d ?? 0, last_post_at: row?.last_post_at ?? null };
+}
+__name(channelPostStats, "channelPostStats");
 
 // src/seo/engine.ts
 var CATEGORIES = [
@@ -2580,44 +2680,61 @@ function clamp(text, max) {
 __name(clamp, "clamp");
 function channelSeo(input) {
   const cat = categoryBySlug(input.category);
+  const isAdult = input.isAdult ?? input.category === "adult";
   const handle = input.username ? `@${input.username}` : "private channel";
   const members = formatCount(input.member_count);
+  const membersExact = input.member_count.toLocaleString("en-US");
   const bio = input.description.trim();
-  const title = clamp(
-    input.username ? `${input.title} (@${input.username}) Telegram Channel | Join Official Link` : `${input.title} Telegram Channel | Join Official Link`,
-    65
-  );
-  const description = clamp(
-    `Join ${input.title} (${handle}) on Telegram \u2014 ${members} subscribers in ${cat.name}. ${bio || `Official ${cat.name.toLowerCase()} channel, verified active on ${input.siteName}.`} Get the official join link here.`,
-    158
-  );
-  const h1 = input.username ? `${input.title} (@${input.username}) \u2014 Telegram Channel` : `${input.title} \u2014 Telegram Channel`;
-  const adultNote = input.category === "adult" ? " This is an adult Telegram channel for users aged 18 and over; if you searched for a hot Telegram channel or an 18+ Telegram channel link, verify your age and local laws before joining." : "";
+  const rank = input.rank && input.rank > 0 ? input.rank : null;
+  const total = input.categoryTotal && input.categoryTotal > 0 ? input.categoryTotal : null;
+  const rankText = rank ? `#${rank}${total ? ` of ${total.toLocaleString("en-US")}` : ""}` : null;
+  const title = input.username ? `${input.title} (@${input.username})${isAdult ? " 18+" : ""} Telegram Channel \u2014 Stats & Rank | ${input.siteName}` : `${input.title}${isAdult ? " 18+" : ""} Telegram Channel \u2014 Stats & Rank | ${input.siteName}`;
+  const h1 = input.username ? `${input.title} (@${input.username})` : input.title;
+  let description = `${input.title} (${handle}) has ${membersExact} subscribers${rankText ? `, ranked ${rankText} in ${cat.name}` : ` in ${cat.name}`} on ${input.siteName}. See stats, rank${isAdult ? " and the official 18+ join link" : ", recent posts and the official join link"}.`;
+  if (description.length < 140) {
+    description += isAdult ? " Adults 18+ only; verify your age and local laws before joining this channel." : " Join free on Telegram and never miss a new post from this channel.";
+  }
+  if (description.length > 155) {
+    description = `${input.title} (${handle}): ${membersExact} subscribers${rankText ? `, ranked ${rankText} in ${cat.name}` : ` in ${cat.name}`}. Stats, rank${isAdult ? " and official 18+ join link" : ", recent posts and official join link"} on ${input.siteName}.`;
+  }
+  if (description.length < 140)
+    description += " Join free on Telegram today.";
+  if (description.length > 155)
+    description = clamp(description, 155);
+  if (description.length < 140)
+    description = clamp(description + " Updated automatically as the channel posts and its subscriber count changes over time.", 155);
+  const verifiedText = input.lastVerifiedAt ? ` Last verified on ${input.lastVerifiedAt}.` : "";
+  const localeText = [
+    input.countryName ? `listed for a ${input.countryName} audience` : "",
+    input.lang && input.lang !== "en" ? `posting in ${input.lang}` : input.lang === "en" ? "posting in English" : ""
+  ].filter(Boolean).join(", ");
+  const postText = !isAdult && input.postsLast7d != null ? ` It published ${input.postsLast7d} post${input.postsLast7d === 1 ? "" : "s"} in the last 7 days${input.lastPostAt ? `, most recently on ${input.lastPostAt}` : ""}.` : "";
+  const summary = `${input.title} (${handle}) is a ${cat.name} Telegram channel with ${membersExact} subscribers (${members})${rankText ? `, ranked ${rankText} in the ${cat.name} category by subscriber count` : ""} on ${input.siteName}${localeText ? `, ${localeText}` : ""}.${postText}${verifiedText}` + (isAdult ? " This is an adult channel for users aged 18 and over." : "");
+  const adultNote = isAdult ? " This is an adult Telegram channel for users aged 18 and over; if you searched for a hot Telegram channel or an 18+ Telegram channel link, verify your age and local laws before joining." : "";
   const about = [
-    `${input.title} is a Telegram channel listed in the ${cat.name} category on ${input.siteName}, the automatic Telegram channels directory. ${bio ? `The channel describes itself as: \u201C${bio}\u201D ` : ""}With ${input.member_count.toLocaleString("en-US")} subscribers (${members}) at the last verification, it is one of the active ${cat.name.toLowerCase()} channels that Telegram users follow for regular updates delivered straight to their phone, without algorithms deciding what they see.${adultNote}`,
+    `${input.title} is a Telegram channel listed in the ${cat.name} category on ${input.siteName}, the automatic Telegram channels directory. ${bio ? `The channel describes itself as: \u201C${bio}\u201D ` : ""}With ${membersExact} subscribers (${members}) at the last verification, it is one of the active ${cat.name.toLowerCase()} channels that Telegram users follow for regular updates delivered straight to their phone, without algorithms deciding what they see.${adultNote}`,
     `Unlike social media feeds, a Telegram channel like ${input.title} sends every post directly to its subscribers, so joining means you never miss an update. ${input.username ? `The channel is public and reachable at t.me/${input.username}, which also makes it easy to share with friends or embed in other communities. ` : "This is a private channel, so access works through its official invite link. "}Our directory verifies the channel automatically through the ${input.siteName} bot: when the bot is added as an administrator, the channel title, description, avatar and subscriber count are synced in seconds and refreshed as new posts appear.`,
-    `If you are looking for the best ${cat.name.toLowerCase()} Telegram channels in 2026, ${input.title} is worth adding to your list. Subscribers typically join channels in this category for timely posts, a focused topic, and a community that shares the same interest. Before joining, check the live stats above \u2014 subscriber count, category, username and last verified date \u2014 then tap the Join Telegram Channel button to open the official link. Joining is always free, you can mute notifications at any time, and leaving takes two taps inside Telegram.`,
+    `If you are looking for the best ${cat.name.toLowerCase()} Telegram channels in 2026, ${input.title} is worth adding to your list. Subscribers typically join channels in this category for timely posts, a focused topic, and a community that shares the same interest. Before joining, check the live stats above \u2014 subscriber count, category, username and last verified date \u2014 then tap the Open in Telegram button to open the official link. Joining is always free, you can mute notifications at any time, and leaving takes two taps inside Telegram.`,
     `Channel owners: listing on ${input.siteName} is automatic and free. Add the directory bot as an administrator to your channel and your page \u2014 with SEO title, description, keywords, structured data and sitemap entry \u2014 is generated instantly, helping new subscribers discover you on Google, Bing and other search engines.`
   ];
   const faqs = [
     {
-      q: `How do I join ${input.title} on Telegram?`,
-      a: `Tap the \u201CJoin Telegram Channel\u201D button on this page. It opens the official link${input.username ? ` (t.me/${input.username})` : ""} in Telegram, then press Join. It takes a few seconds and is completely free.`
-    },
-    {
       q: `How many subscribers does ${input.title} have?`,
-      a: `${input.title} had ${input.member_count.toLocaleString("en-US")} subscribers (${members}) at the last automatic verification on ${input.siteName}. The count refreshes as the channel posts new content.`
-    },
-    {
-      q: `Is ${input.title} the official channel?`,
-      a: `This listing is synced directly from Telegram through the ${input.siteName} bot${input.username ? ` and points to the official @${input.username} username` : " and uses the channel's official invite link"}, so the join link on this page is the real one. Always check the username inside Telegram before sharing personal information.`
+      a: `${input.title} (${handle}) has ${membersExact} subscribers (${members})${rankText ? ` and ranks ${rankText} in the ${cat.name} category` : ""} on ${input.siteName}${input.lastVerifiedAt ? `, last verified on ${input.lastVerifiedAt}` : ""}. The count refreshes automatically as the channel is re-verified.`
     },
     {
       q: `What category is ${input.title} in?`,
-      a: `${input.title} is classified under ${cat.name} on ${input.siteName}. Browse the ${cat.name} category page to discover related Telegram channels with similar content.`
+      a: `${input.title} is classified under ${cat.name} on ${input.siteName}${localeText ? `, ${localeText}` : ""}. Browse the ${cat.name} category page to discover related Telegram channels ranked by subscriber count.`
+    },
+    isAdult ? {
+      q: `Is ${input.title} an 18+ channel, and how do I join?`,
+      a: `Yes \u2014 ${input.title} is listed as an adult 18+ channel. Tap \u201COpen in Telegram\u201D on this page to open the official link${input.username ? ` (t.me/${input.username})` : ""}, verify you are 18 or over and that adult content is legal where you live, then press Join.`
+    } : {
+      q: `How often does ${input.title} post on Telegram?`,
+      a: input.postsLast7d != null ? `${input.title} published ${input.postsLast7d} post${input.postsLast7d === 1 ? "" : "s"} in the last 7 days${input.lastPostAt ? `, with the most recent post on ${input.lastPostAt}` : ""}. Recent posts are shown on this page, and joining on Telegram delivers every new post instantly.` : `${input.title} posts directly to its Telegram subscribers. Tap \u201COpen in Telegram\u201D on this page to open the official link${input.username ? ` (t.me/${input.username})` : ""} and press Join to receive every new post instantly.`
     }
   ];
-  return { title, description, h1, about, faqs };
+  return { title, description, h1, summary, about, faqs };
 }
 __name(channelSeo, "channelSeo");
 
@@ -3475,11 +3592,24 @@ border:1px solid var(--border);border-radius:8px;overflow:hidden;margin:0 0 8px}
 section.block{margin-top:28px}
 section.block>h2{margin:0 0 10px}
 .prose{max-width:760px}
+.prose blockquote{margin:0;padding:12px 16px;border-left:3px solid var(--accent);background:var(--surface);border-radius:0 8px 8px 0}
+.prose blockquote p{margin:0}
+.snap-table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.snap-table th,.snap-table td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--border)}
+.snap-table th{color:var(--muted);font-weight:600}
+.snap-table tr:last-child td{border-bottom:0}
 .prose p{margin:0 0 12px}
 .prose .muted,.muted{color:var(--muted)}
 ol.steps{margin:0;padding-left:20px}
 ol.steps li{margin-bottom:8px}
 ol.steps li::marker{font-family:var(--mono);color:var(--muted)}
+.badge-preview{display:inline-flex;align-items:center;gap:7px;background:var(--surface);border:1px solid var(--border);
+border-radius:999px;padding:6px 12px 6px 7px;color:var(--text);font-size:13px;font-weight:600}
+.badge-preview:hover{background:var(--hover);text-decoration:none}
+.badge-preview img{width:18px;height:18px;border-radius:50%;object-fit:cover}
+pre.snippet{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 14px;
+overflow-x:auto;font-family:var(--mono);font-size:12.5px;line-height:1.55;margin:12px 0 0}
+pre.snippet code{white-space:pre}
 .faq details{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:0 14px;margin:0 0 8px}
 .faq summary{font-weight:600;cursor:pointer;padding:12px 0;list-style:none;display:flex;justify-content:space-between;gap:14px;align-items:center}
 .faq summary::-webkit-details-marker{display:none}
@@ -3643,10 +3773,12 @@ ${channel.description ? `<span class="desc">${esc(channel.description)}</span>` 
 <span class="open-link">Open</span></a>`;
 }
 __name(channelCard, "channelCard");
-function channelGrid(channels) {
+function channelGrid(channels, opts = {}) {
   if (channels.length === 0)
     return `<div class="rank-list"><p class="empty">No channels listed yet. <a href="/submit">Add the first one</a>.</p></div>`;
-  return `<div class="rank-head"><span class="r">#</span><span>Channel</span><span class="rank-cat">Category</span><span class="r">Members</span><span></span></div><div class="rank-list">${channels.map((ch, i) => channelCard(ch, i + 1)).join("\n")}</div>`;
+  const showRank = opts.showRank ?? true;
+  const head = showRank ? `<div class="rank-head"><span class="r">#</span><span>Channel</span><span class="rank-cat">Category</span><span class="r">Members</span><span></span></div>` : "";
+  return `${head}<div class="rank-list">${channels.map((ch, i) => channelCard(ch, showRank ? i + 1 : void 0)).join("\n")}</div>`;
 }
 __name(channelGrid, "channelGrid");
 function categorySidebar(counts) {
@@ -3789,11 +3921,12 @@ function createApp(deps = {}) {
     const env = c.env;
     const siteName = env.SITE_NAME ?? "TGIndex";
     const origin = siteOrigin(env);
-    const [stats, trending, counts, latestPosts] = await Promise.all([
+    const [stats, trending, counts, latestPosts, recentlyAdded] = await Promise.all([
       siteStats(env.DB),
       listTrending(env.DB, 24),
       categoryCounts(env.DB),
-      listLatestPosts(env.DB, 10)
+      listLatestPosts(env.DB, 10),
+      listNewest(env.DB, 10)
     ]);
     const body = `
 <h1>Telegram channels</h1>
@@ -3802,6 +3935,11 @@ function createApp(deps = {}) {
 <div class="layout">${categorySidebar(counts)}<div>
 ${channelGrid(trending)}
 </div></div>
+${recentlyAdded.length ? `<section class="block">
+<h2>Recently Added</h2>
+${channelGrid(recentlyAdded, { showRank: false })}
+<p class="page-sub"><a href="/new">View all new channels</a></p>
+</section>` : ""}
 ${latestPosts.length ? `<section class="block">
 <h2>Latest Posts</h2>
 ${postList(latestPosts, void 0, { showChannel: true })}
@@ -3853,12 +3991,34 @@ ${postList(latestPosts, void 0, { showChannel: true })}
     if (!channel || channel.status !== "active")
       return c.notFound();
     const cat = categoryBySlug(channel.category);
-    const seo = channelSeo({ ...channel, siteName });
     const tags = parseTags(channel);
-    const related = await listRelated(env.DB, channel.category, channel.chat_id, 6);
     const isAdult = channel.is_nsfw === 1 || channel.category === "adult";
-    const recentPosts = isAdult ? [] : await listPostsForChannel(env.DB, channel.id, 8);
+    const since7d = new Date(now().getTime() - 7 * 24 * 60 * 60 * 1e3).toISOString();
+    const [related, recentPosts, rank, growth, categoryTotal, snapshots, postStats] = await Promise.all([
+      listRelated(env.DB, channel.category, channel.chat_id, 6),
+      isAdult ? Promise.resolve([]) : listPostsForChannel(env.DB, channel.id, 8),
+      categoryRank(env.DB, channel),
+      memberGrowth(env.DB, channel.id),
+      countByCategory(env.DB, channel.category),
+      channelSnapshots(env.DB, channel.id, 7),
+      isAdult ? Promise.resolve(null) : channelPostStats(env.DB, channel.id, since7d)
+    ]);
     const verified = formatDateEn(channel.last_verified_at ?? channel.last_refreshed_at ?? channel.updated_at);
+    const seo = channelSeo({
+      ...channel,
+      siteName,
+      rank,
+      categoryTotal,
+      countryName: channel.country_code ? COUNTRIES[channel.country_code.toLowerCase()]?.name ?? channel.country_code.toUpperCase() : null,
+      lang: channel.lang,
+      postsLast7d: postStats ? postStats.posts_last_7d : null,
+      lastPostAt: postStats?.last_post_at ? formatDateEn(postStats.last_post_at) : null,
+      lastVerifiedAt: verified,
+      isAdult
+    });
+    const growthLabel = growth ? `${growth.delta > 0 ? "+" : ""}${growth.delta.toLocaleString("en-US")}` : "";
+    const badgeImage = avatarUrl(channel).startsWith("http") ? avatarUrl(channel) : `${origin}${avatarUrl(channel)}`;
+    const badgeSnippet = `<a href="${origin}/channel/${channel.slug}" target="_blank" rel="noopener"><img src="${badgeImage}" alt="Verified on ${esc(siteName)}: ${esc(channel.title)}" width="18" height="18"> Verified on ${esc(siteName)}</a>`;
     const body = `
 <nav class="crumbs"><a href="/">Home</a> / <a href="/category/${cat.slug}">${esc(cat.name)}</a> / ${esc(channel.title)}</nav>
 <div class="profile-head">
@@ -3872,16 +4032,28 @@ ${postList(latestPosts, void 0, { showChannel: true })}
 <div class="cta-row"><a class="btn" href="/go/${esc(channel.slug)}" rel="nofollow noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.9 4.6 18.8 19.3c-.2 1-.8 1.3-1.7.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-1 .5l.4-5.6L19.8 4.5c.4-.4-.1-.6-.7-.2L6.6 12.2 1.2 10.5c-1.2-.4-1.2-1.2.2-1.7l21-8.1c1-.4 1.8.2 1.5 3.9Z"/></svg>Open in Telegram</a><span class="cta-note">${channel.member_count.toLocaleString("en-US")} members</span></div>
 <div class="statbar">
 <div class="stat"><b class="mono">${channel.member_count.toLocaleString("en-US")}</b><span>Members</span></div>
+<div class="stat"><b class="mono">#${rank.toLocaleString("en-US")} of ${categoryTotal.toLocaleString("en-US")}</b><span>${esc(cat.name)} rank by members</span></div>
+${growth ? `<div class="stat"><b class="mono">${esc(growthLabel)}</b><span>Member growth since ${esc(formatDateEn(growth.since))}</span></div>` : ""}
 <div class="stat"><b>${esc(cat.name)}</b><span>Category</span></div>
 <div class="stat"><b>Active</b><span>Status</span></div>
 <div class="stat"><b class="mono">${esc(verified)}</b><span>Last verified</span></div>
 <div class="stat"><b class="mono">${esc(formatDateEn(channel.created_at))}</b><span>Added</span></div>
 </div>
+<section class="block prose">
+<h2>Data Summary</h2>
+<p>${esc(seo.summary)}</p>
+</section>
+${snapshots.length ? `<section class="block">
+<h2>Subscriber History</h2>
+<table class="snap-table"><thead><tr><th scope="col">Date</th><th scope="col">Subscribers</th></tr></thead><tbody>
+${snapshots.map((sn) => `<tr><td class="mono">${esc(formatDateEn(sn.captured_at))}</td><td class="mono">${sn.member_count.toLocaleString("en-US")}</td></tr>`).join("\n")}
+</tbody></table>
+</section>` : ""}
 ${recentPosts.length ? `<section class="block">
 <h2>Recent Posts</h2>
 ${postList(recentPosts, channel)}
 </section>` : ""}
-${channel.description ? `<section class="block prose"><h2>Description</h2><p>${esc(channel.description)}</p></section>` : ""}
+${channel.description ? `<section class="block prose"><h2>Channel Bio</h2><blockquote><p>${esc(channel.description)}</p></blockquote></section>` : ""}
 <section class="block prose">
 <h2>About ${esc(channel.title)}</h2>
 ${seo.about.map((p) => `<p>${esc(p)}</p>`).join("\n")}
@@ -3905,7 +4077,13 @@ ${seo.faqs.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p>
 <section class="block">
 <h2>Similar channels</h2>
 ${channelGrid(related)}
-</section>`;
+</section>
+${channel.verified ? `<section class="block prose">
+<h2>Verified on ${esc(siteName)} badge</h2>
+<p>Channel owners can add this badge to their own website. It links back to this listing:</p>
+<p><a class="badge-preview" href="/channel/${esc(channel.slug)}"><img src="${esc(badgeImage)}" alt="" width="18" height="18" loading="lazy">Verified on ${esc(siteName)}</a></p>
+<pre class="snippet"><code>${esc(badgeSnippet)}</code></pre>
+</section>` : ""}`;
     return c.html(
       layout(
         env,
@@ -3919,15 +4097,23 @@ ${channelGrid(related)}
           jsonLd: [
             {
               "@context": "https://schema.org",
-              "@type": "WebPage",
+              "@type": "ProfilePage",
               inLanguage: "en",
               name: seo.title,
               description: seo.description,
               url: `${origin}/channel/${channel.slug}`,
-              interactionStatistic: {
-                "@type": "InteractionCounter",
-                interactionType: "https://schema.org/FollowAction",
-                userInteractionCount: channel.member_count
+              dateModified: channel.updated_at,
+              mainEntity: {
+                "@type": "Organization",
+                name: channel.title,
+                ...channel.username ? { alternateName: `@${channel.username}` } : {},
+                url: `${origin}/channel/${channel.slug}`,
+                ...channel.username ? { sameAs: [`https://t.me/${channel.username}`] } : {},
+                interactionStatistic: {
+                  "@type": "InteractionCounter",
+                  interactionType: "https://schema.org/FollowAction",
+                  userInteractionCount: channel.member_count
+                }
               }
             },
             breadcrumbJsonLd(env, [
@@ -4206,7 +4392,12 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
       description: "About TGIndex, the automatic Telegram channels directory.",
       body: (env) => `<h1>About ${esc(env.SITE_NAME ?? "TGIndex")}</h1><section class="prose">
 <p>${esc(env.SITE_NAME ?? "TGIndex")} is an automatic directory of Telegram channels. When a channel owner adds @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} as an administrator, the channel is indexed instantly \u2014 title, description, avatar, subscriber count and category \u2014 and published as a search-engine-friendly page with an official join link.</p>
-<p>Our goal is simple: help people discover active, verified Telegram channels, and help channel owners get discovered on Google and other search engines without paying for listings.</p></section>`
+<p>Our goal is simple: help people discover active, verified Telegram channels, and help channel owners get discovered on Google and other search engines without paying for listings.</p>
+<h2>How ${esc(env.SITE_NAME ?? "TGIndex")} ranks channels</h2>
+<p>Rankings are computed from directory data only \u2014 there are no paid placements. The homepage and <a href="/trending">trending list</a> sort active channels by member count, highest first; join clicks break ties. Each channel page also shows its rank inside its own category, computed the same way against the other active channels in that category.</p>
+<p>Member counts come from Telegram when a channel is indexed and are refreshed automatically over time. When at least two recorded member-count snapshots exist for a channel, its page shows the growth between the two most recent snapshots; with fewer than two snapshots, no growth figure is shown rather than estimated.</p>
+<p>Categories are assigned automatically from the channel title and description, and the admin who adds the bot can correct the category with one tap. <a href="/new">Recently added channels</a> are ordered by the date they were first indexed. Adult (18+) channels are labelled, carry adult rating metadata, and their posts are never shown on this site.</p>
+<p>Every active channel gets its own page, and those pages are listed in our <a href="/sitemap.xml">sitemap</a> with the date the listing last changed, so search engines can crawl new and updated channels promptly. If a channel removes the bot from its administrators, the listing is deactivated and drops out of the rankings and sitemap automatically.</p></section>`
     },
     "/privacy-policy": {
       title: "Privacy Policy",
@@ -4279,72 +4470,120 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
       return c.redirect("/media/avatar/fallback-T.svg", 302);
     }
   });
-  const xml = /* @__PURE__ */ __name((body) => new Response(body, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=300" } }), "xml");
+  const xml = /* @__PURE__ */ __name((body, contentType = "application/xml; charset=utf-8") => new Response(body, { headers: { "content-type": contentType, "cache-control": "public, max-age=300" } }), "xml");
+  const lastmod = /* @__PURE__ */ __name((iso) => iso ? `<lastmod>${esc(iso)}</lastmod>` : "", "lastmod");
   app2.get("/sitemap.xml", async (c) => {
     const origin = siteOrigin(c.env);
-    const total = await countActive(c.env.DB);
+    const [total, maxUpdated, catCounts, catLastmods, tagStats, countryCounts2, countryLastmods2] = await Promise.all([
+      countActive(c.env.DB),
+      maxChannelUpdatedAt(c.env.DB),
+      categoryCounts(c.env.DB),
+      categoryLastmods(c.env.DB),
+      tagSitemapStats(c.env.DB),
+      countryCounts(c.env.DB),
+      countryLastmods(c.env.DB)
+    ]);
     const channelFiles = Math.max(1, Math.ceil(total / SITEMAP_PAGE_SIZE));
-    const nowIso = now().toISOString();
+    const maxOf = /* @__PURE__ */ __name((values) => values.reduce(
+      (acc, v) => v && (!acc || v > acc) ? v : acc,
+      null
+    ), "maxOf");
+    const channelPageLastmods = await Promise.all(
+      Array.from(
+        { length: channelFiles },
+        (_, i) => sitemapChannelPageLastmod(c.env.DB, SITEMAP_PAGE_SIZE, i * SITEMAP_PAGE_SIZE)
+      )
+    );
     const entries = [
-      `${origin}/sitemap-static.xml`,
-      `${origin}/sitemap-categories.xml`,
-      `${origin}/sitemap-tags.xml`,
-      `${origin}/sitemap-countries.xml`,
-      ...Array.from({ length: channelFiles }, (_, i) => `${origin}/sitemap-channels-${i + 1}.xml`)
+      { loc: `${origin}/sitemap-static.xml`, lastmod: maxUpdated },
+      {
+        loc: `${origin}/sitemap-categories.xml`,
+        lastmod: maxOf(
+          CATEGORIES.filter(
+            (cat) => (catCounts.get(cat.slug) ?? 0) >= SITEMAP_MIN_CHANNELS
+          ).map((cat) => catLastmods.get(cat.slug))
+        )
+      },
+      {
+        loc: `${origin}/sitemap-tags.xml`,
+        lastmod: maxOf(
+          [...tagStats.values()].filter((s) => s.count >= SITEMAP_MIN_CHANNELS).map((s) => s.lastmod)
+        )
+      },
+      {
+        loc: `${origin}/sitemap-countries.xml`,
+        lastmod: maxOf(
+          Object.keys(COUNTRIES).filter((code) => (countryCounts2.get(code) ?? 0) >= SITEMAP_MIN_CHANNELS).map((code) => countryLastmods2.get(code))
+        )
+      },
+      ...channelPageLastmods.map((lm, i) => ({
+        loc: `${origin}/sitemap-channels-${i + 1}.xml`,
+        lastmod: lm
+      }))
     ];
     return xml(
       `<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${entries.map((loc) => `<sitemap><loc>${esc(loc)}</loc><lastmod>${nowIso}</lastmod></sitemap>`).join("\n")}
+${entries.map((e) => `<sitemap><loc>${esc(e.loc)}</loc>${lastmod(e.lastmod)}</sitemap>`).join("\n")}
 </sitemapindex>`
     );
   });
-  app2.get("/sitemap-static.xml", (c) => {
+  app2.get("/sitemap-static.xml", async (c) => {
     const origin = siteOrigin(c.env);
-    const paths = ["/", "/trending", "/new", "/submit", "/about", "/privacy-policy", "/terms", "/dmca", "/contact"];
-    const nowIso = now().toISOString();
+    const dynamicPaths = ["/", "/trending", "/new"];
+    const staticPaths = ["/submit", "/about", "/privacy-policy", "/terms", "/dmca", "/contact"];
+    const maxUpdated = await maxChannelUpdatedAt(c.env.DB);
+    const urls = [
+      ...dynamicPaths.map(
+        (p) => `<url><loc>${origin}${p}</loc>${lastmod(maxUpdated)}</url>`
+      ),
+      ...staticPaths.map((p) => `<url><loc>${origin}${p}</loc></url>`)
+    ];
     return xml(
       `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${paths.map((p) => `<url><loc>${origin}${p}</loc><lastmod>${nowIso}</lastmod></url>`).join("\n")}
+${urls.join("\n")}
 </urlset>`
     );
   });
   app2.get("/sitemap-categories.xml", async (c) => {
     const origin = siteOrigin(c.env);
-    const nowIso = now().toISOString();
-    const counts = await categoryCounts(c.env.DB);
+    const [counts, lastmods] = await Promise.all([
+      categoryCounts(c.env.DB),
+      categoryLastmods(c.env.DB)
+    ]);
     const cats = CATEGORIES.filter((cat) => (counts.get(cat.slug) ?? 0) >= SITEMAP_MIN_CHANNELS);
     return xml(
       `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${cats.map(
-        (cat) => `<url><loc>${origin}/category/${cat.slug}</loc><lastmod>${nowIso}</lastmod></url>`
+        (cat) => `<url><loc>${origin}/category/${cat.slug}</loc>${lastmod(lastmods.get(cat.slug))}</url>`
       ).join("\n")}
 </urlset>`
     );
   });
   app2.get("/sitemap-tags.xml", async (c) => {
     const origin = siteOrigin(c.env);
-    const counts = await tagCounts(c.env.DB);
-    const tags = [...counts.entries()].filter(([, n]) => n >= SITEMAP_MIN_CHANNELS).map(([t]) => t).sort();
-    const nowIso = now().toISOString();
+    const stats = await tagSitemapStats(c.env.DB);
+    const tags = [...stats.entries()].filter(([, s]) => s.count >= SITEMAP_MIN_CHANNELS).map(([t]) => t).sort();
     return xml(
       `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${tags.map((t) => `<url><loc>${origin}/tag/${esc(t)}</loc><lastmod>${nowIso}</lastmod></url>`).join("\n")}
+${tags.map((t) => `<url><loc>${origin}/tag/${esc(t)}</loc>${lastmod(stats.get(t)?.lastmod)}</url>`).join("\n")}
 </urlset>`
     );
   });
   app2.get("/sitemap-countries.xml", async (c) => {
     const origin = siteOrigin(c.env);
-    const nowIso = now().toISOString();
-    const counts = await countryCounts(c.env.DB);
+    const [counts, lastmods] = await Promise.all([
+      countryCounts(c.env.DB),
+      countryLastmods(c.env.DB)
+    ]);
     const codes = Object.keys(COUNTRIES).filter((code) => (counts.get(code) ?? 0) >= SITEMAP_MIN_CHANNELS);
     return xml(
       `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${codes.map((code) => `<url><loc>${origin}/country/${code}</loc><lastmod>${nowIso}</lastmod></url>`).join("\n")}
+${codes.map((code) => `<url><loc>${origin}/country/${code}</loc>${lastmod(lastmods.get(code))}</url>`).join("\n")}
 </urlset>`
     );
   });
@@ -4394,8 +4633,11 @@ ${rows.map((r) => `<url><loc>${origin}/channel/${esc(r.slug)}</loc><lastmod>${es
 <guid isPermaLink="true">${origin}/channel/${esc(ch.slug)}</guid>
 <pubDate>${new Date(ch.created_at).toUTCString()}</pubDate>
 <description>${esc(ch.description || `${formatCount(ch.member_count)} subscribers \xB7 ${categoryBySlug(ch.category).name}`)}</description>
+<category>${esc(categoryBySlug(ch.category).name)}</category>
 </item>`
     ).join("\n");
+    const lastBuildDate = channels.length ? `<lastBuildDate>${new Date(channels[0].created_at).toUTCString()}</lastBuildDate>
+` : "";
     return xml(
       `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
@@ -4403,10 +4645,12 @@ ${rows.map((r) => `<url><loc>${origin}/channel/${esc(r.slug)}</loc><lastmod>${es
 <title>${esc(siteName)} \u2014 New Telegram Channels</title>
 <link>${origin}/</link>
 <description>Latest Telegram channels indexed automatically by @${esc(env.BOT_USERNAME ?? "Alisaxsbot")}</description>
-<atom:link href="${origin}/rss.xml" rel="self" type="application/rss+xml"/>
+<language>en-us</language>
+${lastBuildDate}<atom:link href="${origin}/rss.xml" rel="self" type="application/rss+xml"/>
 ${items}
 </channel>
-</rss>`
+</rss>`,
+      "application/rss+xml; charset=utf-8"
     );
   });
   app2.get("/:file{.+\\.txt}", (c) => {
