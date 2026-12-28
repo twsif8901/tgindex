@@ -4047,9 +4047,13 @@ ${postList(latestPosts, void 0, { showChannel: true })}
     const env = c.env;
     const siteName = env.SITE_NAME ?? "TGIndex";
     const origin = siteOrigin(env);
-    const channel = await getChannelBySlug(env.DB, c.req.param("slug"));
+    const slug = c.req.param("slug");
+    const channel = await getChannelBySlug(env.DB, slug.toLowerCase());
     if (!channel || channel.status !== "active")
       return c.notFound();
+    if (slug !== channel.slug) {
+      return c.redirect(`/channel/${encodeURIComponent(channel.slug)}${new URL(c.req.url).search}`, 301);
+    }
     const cat = categoryBySlug(channel.category);
     const tags = parseTags(channel);
     const isAdult = channel.is_nsfw === 1 || channel.category === "adult";
@@ -4198,9 +4202,13 @@ ${channel.verified ? `<section class="block prose">
     );
   });
   app2.get("/go/:slug", async (c) => {
-    const channel = await getChannelBySlug(c.env.DB, c.req.param("slug"));
+    const slug = c.req.param("slug");
+    const channel = await getChannelBySlug(c.env.DB, slug.toLowerCase());
     if (!channel || channel.status !== "active")
       return c.notFound();
+    if (slug !== channel.slug) {
+      return c.redirect(`/go/${encodeURIComponent(channel.slug)}${new URL(c.req.url).search}`, 301);
+    }
     await incrementClicks(c.env.DB, channel.slug);
     return c.redirect(joinUrl(channel), 302);
   });
