@@ -2902,6 +2902,89 @@ function createTelegramClient(token, fetchFn = fetch) {
   };
 }
 __name(createTelegramClient, "createTelegramClient");
+function scrubToken(text, token) {
+  return token ? text.split(token).join("[redacted]") : text;
+}
+__name(scrubToken, "scrubToken");
+async function botApiCall(token, method, params, fetchFn) {
+  let res;
+  try {
+    res = await fetchFn(`https://api.telegram.org/bot${token}/${method}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(params)
+    });
+  } catch (err) {
+    throw new Error(
+      scrubToken(`Telegram ${method} request failed: ${err instanceof Error ? err.message : String(err)}`, token)
+    );
+  }
+  const json = await res.json().catch(() => ({}));
+  if (!json.ok || json.result === void 0) {
+    throw new Error(
+      scrubToken(`Telegram ${method} failed: ${json.description ?? `HTTP ${res.status}`}`, token)
+    );
+  }
+  return json.result;
+}
+__name(botApiCall, "botApiCall");
+function sanitizeWebhookInfo(info) {
+  let host = null;
+  let path = null;
+  if (info.url) {
+    try {
+      const u = new URL(info.url);
+      host = u.host;
+      path = u.pathname;
+    } catch {
+      host = null;
+      path = null;
+    }
+  }
+  return {
+    host,
+    path,
+    pending_update_count: info.pending_update_count ?? 0,
+    last_error: info.last_error_message ?? null,
+    last_error_date: info.last_error_date ?? null,
+    allowed_updates: info.allowed_updates ?? null
+  };
+}
+__name(sanitizeWebhookInfo, "sanitizeWebhookInfo");
+async function getWebhookInfoSanitized(token, fetchFn = fetch) {
+  return sanitizeWebhookInfo(await botApiCall(token, "getWebhookInfo", {}, fetchFn));
+}
+__name(getWebhookInfoSanitized, "getWebhookInfoSanitized");
+var WEBHOOK_ALLOWED_UPDATES = [
+  "my_chat_member",
+  "channel_post",
+  "message",
+  "callback_query"
+];
+async function setupWebhook(token, webhookUrl, secretToken, fetchFn = fetch) {
+  const before = await getWebhookInfoSanitized(token, fetchFn);
+  await botApiCall(
+    token,
+    "setWebhook",
+    {
+      url: webhookUrl,
+      secret_token: secretToken,
+      allowed_updates: [...WEBHOOK_ALLOWED_UPDATES],
+      drop_pending_updates: false
+    },
+    fetchFn
+  );
+  const after = await getWebhookInfoSanitized(token, fetchFn);
+  let verified = false;
+  try {
+    const want = new URL(webhookUrl);
+    verified = after.host === want.host && after.path === want.pathname;
+  } catch {
+    verified = false;
+  }
+  return { before, after, verified };
+}
+__name(setupWebhook, "setupWebhook");
 function siteOrigin(env) {
   const domain = (env.SITE_DOMAIN ?? "localhost").replace(/\/$/, "");
   return domain.startsWith("http") ? domain : `https://${domain}`;
@@ -4303,6 +4386,50 @@ ${items}
       return new Response(key, { headers: { "content-type": "text/plain; charset=utf-8" } });
     }
     return c.notFound();
+  });
+  const adminAuth = /* @__PURE__ */ __name((c) => {
+    const secret = c.env.TELEGRAM_WEBHOOK_SECRET;
+    if (!secret)
+      return c.json({ ok: false, error: "admin secret not configured" }, 503);
+    if (c.req.header("x-admin-secret") !== secret) {
+      return c.json({ ok: false, error: "unauthorized" }, 401);
+    }
+    if (!c.env.BOT_TOKEN)
+      return c.json({ ok: false, error: "bot token not configured" }, 503);
+    return null;
+  }, "adminAuth");
+  app2.get("/api/admin/webhook-info", async (c) => {
+    const denied = adminAuth(c);
+    if (denied)
+      return denied;
+    try {
+      const webhook = await getWebhookInfoSanitized(c.env.BOT_TOKEN, fetchFn);
+      return c.json({ ok: true, webhook });
+    } catch (err) {
+      return c.json(
+        { ok: false, error: err instanceof Error ? err.message : "getWebhookInfo failed" },
+        502
+      );
+    }
+  });
+  app2.post("/api/admin/setup-webhook", async (c) => {
+    const denied = adminAuth(c);
+    if (denied)
+      return denied;
+    try {
+      const { before, after, verified } = await setupWebhook(
+        c.env.BOT_TOKEN,
+        "https://tgindex.website/api/telegram/webhook",
+        c.env.TELEGRAM_WEBHOOK_SECRET,
+        fetchFn
+      );
+      return c.json({ ok: true, before, after, verified });
+    } catch (err) {
+      return c.json(
+        { ok: false, error: err instanceof Error ? err.message : "setup-webhook failed" },
+        502
+      );
+    }
   });
   app2.post("/api/admin/seed", async (c) => {
     const env = c.env;
