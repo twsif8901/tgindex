@@ -2039,6 +2039,214 @@ var Hono3 = /* @__PURE__ */ __name(class extends Hono {
   }
 }, "Hono");
 
+// src/seo/engine.ts
+var CATEGORIES = [
+  { slug: "adult", name: "Adult 18+", keywords: ["adult", "18+", "hot", "nsfw", "sexy", "xxx", "porn", "erotic", "nude", "nudes", "hot video", "adult video", "18 plus", "\u{1F51E}"], intro: "Best adult Telegram channels and hot Telegram channel links for adults 18+ only. Browse the adult Telegram channels list, check subscriber counts and join with the official link." },
+  { slug: "entertainment", name: "Entertainment", keywords: ["entertainment", "fun", "memes", "meme", "comedy", "viral", "funny", "jokes", "movies", "movie", "series", "music", "songs", "celebrity"], intro: "The best entertainment Telegram channels for memes, comedy, movies, music and viral content, updated automatically as new channels join the directory." },
+  { slug: "videos-media", name: "Videos & Media", keywords: ["video", "videos", "media", "clips", "reels", "shorts", "watch", "stream", "photos", "wallpaper", "anime", "drama"], intro: "Telegram channels sharing videos, clips, reels and media every day. Browse the most-subscribed video and media channels and join with one tap." },
+  { slug: "crypto-trading", name: "Crypto & Trading", keywords: ["crypto", "bitcoin", "btc", "ethereum", "trading", "signals", "forex", "binance", "airdrop", "token", "defi", "nft", "pump", "solana"], intro: "Crypto and trading Telegram channels covering Bitcoin, altcoins, signals, airdrops and market analysis from active communities." },
+  { slug: "tech-ai", name: "Tech & AI", keywords: ["tech", "technology", "ai", "artificial intelligence", "chatgpt", "software", "apps", "android", "iphone", "programming", "coding", "developer", "gadgets"], intro: "Technology and AI Telegram channels with the latest tools, apps, software news and artificial intelligence updates." },
+  { slug: "news-updates", name: "News & Updates", keywords: ["news", "breaking", "updates", "daily", "headlines", "politics", "sports news", "weather", "live update"], intro: "Stay informed with news and updates Telegram channels posting breaking headlines and daily briefings in real time." },
+  { slug: "deals-offers", name: "Deals & Offers", keywords: ["deals", "offer", "offers", "discount", "sale", "coupon", "free", "loot", "shopping", "price drop", "giveaway"], intro: "Deals and offers Telegram channels sharing discounts, coupons, price drops and giveaways before they expire." },
+  { slug: "gaming", name: "Gaming", keywords: ["gaming", "game", "games", "pubg", "free fire", "minecraft", "roblox", "esports", "gamer", "play"], intro: "Gaming Telegram channels for esports, game updates, tips and communities around the titles you play." },
+  { slug: "education", name: "Education", keywords: ["education", "study", "exam", "course", "learn", "english", "books", "pdf", "school", "university", "jobs", "career", "gk"], intro: "Education Telegram channels with study material, exam preparation, courses, books and career updates." },
+  { slug: "lifestyle", name: "Lifestyle", keywords: ["lifestyle", "fashion", "beauty", "health", "fitness", "food", "travel", "quotes", "motivation", "love", "poetry"], intro: "Lifestyle Telegram channels covering fashion, fitness, food, travel, quotes and everyday inspiration." },
+  { slug: "community", name: "Community", keywords: ["community", "group", "chat", "friends", "social", "meet", "local", "city"], intro: "Community Telegram channels where people connect around shared interests, cities and social topics." }
+];
+function categoryBySlug(slug) {
+  return CATEGORIES.find((c) => c.slug === slug) ?? CATEGORIES[CATEGORIES.length - 1];
+}
+__name(categoryBySlug, "categoryBySlug");
+function slugify(input) {
+  return input.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "channel";
+}
+__name(slugify, "slugify");
+function normalizeTagSlug(tag) {
+  return tag.replace(/-20\d\d$/, "");
+}
+__name(normalizeTagSlug, "normalizeTagSlug");
+function channelSlug(username, chatId) {
+  if (username)
+    return slugify(username);
+  return `c-${Math.abs(chatId)}`;
+}
+__name(channelSlug, "channelSlug");
+function categorize(title, username, description) {
+  const haystack = ` ${title} ${username ?? ""} ${description} `.toLowerCase();
+  let best = "community";
+  let bestScore = 0;
+  for (const cat of CATEGORIES) {
+    let score = 0;
+    for (const kw of cat.keywords) {
+      const re = new RegExp(`(?<![a-z0-9])${kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z0-9])`);
+      if (re.test(haystack))
+        score += kw.includes(" ") ? 3 : kw.length <= 3 ? 1 : 2;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = cat.slug;
+    }
+  }
+  return best;
+}
+__name(categorize, "categorize");
+var NICHE_TERMS = {
+  entertainment: "entertainment",
+  "videos-media": "video",
+  "crypto-trading": "crypto",
+  "tech-ai": "ai tools",
+  "news-updates": "news",
+  "deals-offers": "deals",
+  gaming: "gaming",
+  education: "education",
+  lifestyle: "lifestyle",
+  community: "community"
+};
+var BLOCKED_TAG_TERMS = ["leak", "leaks", "leaked", "onlyfans", "teen", "teens", "mega", "desi"];
+var STOPWORDS = /* @__PURE__ */ new Set(["the", "and", "for", "with", "official", "channel", "telegram", "join", "daily", "best", "free", "new", "all", "you", "your", "this", "that", "from", "https", "t.me"]);
+function extractKeywords(title, username, description, category) {
+  const cat = categoryBySlug(category);
+  const words = `${title} ${description}`.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length >= 3 && !STOPWORDS.has(w) && !BLOCKED_TAG_TERMS.includes(w) && !/^20\d\d$/.test(w));
+  const freq = /* @__PURE__ */ new Map();
+  for (const w of words)
+    freq.set(w, (freq.get(w) ?? 0) + 1);
+  const topWords = [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([w]) => w);
+  const phrases = [];
+  const cleanTitle = title.replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\b20\d\d\b/g, "").replace(/\s+/g, " ").trim();
+  if (cleanTitle) {
+    phrases.push(`join ${cleanTitle} telegram channel`);
+    phrases.push(`${cleanTitle} telegram`);
+  }
+  if (username) {
+    phrases.push(`${username} telegram link`);
+    phrases.push(`official ${cleanTitle || username} t.me`);
+  }
+  const niche = NICHE_TERMS[category] ?? cat.name.toLowerCase().replace(/ & /g, " ");
+  if (category === "adult") {
+    phrases.push(
+      "adult telegram channel",
+      "hot telegram channel",
+      "best adult telegram channels",
+      "best hot telegram channels",
+      "18+ telegram channel link",
+      "hot telegram group link",
+      "adult telegram group",
+      "telegram adult channels list",
+      "join adult telegram channel",
+      "adult telegram channel link"
+    );
+  } else {
+    phrases.push(
+      `best ${niche} telegram channels`,
+      `${niche} telegram channel`,
+      `${niche} telegram channel link`,
+      `join ${niche} telegram channel`,
+      `${niche} telegram group link`,
+      `top ${niche} telegram channels`
+    );
+  }
+  for (const w of topWords)
+    phrases.push(`${w} telegram channel`);
+  const seen = /* @__PURE__ */ new Set();
+  const tags = [];
+  for (const p of phrases) {
+    if (BLOCKED_TAG_TERMS.some((t) => new RegExp(`(?<![a-z0-9])${t}(?![a-z0-9])`).test(p.toLowerCase())))
+      continue;
+    const s = slugify(p);
+    if (s && !seen.has(s)) {
+      seen.add(s);
+      tags.push(s);
+    }
+    if (tags.length >= 12)
+      break;
+  }
+  return tags.slice(0, Math.max(8, Math.min(12, tags.length)));
+}
+__name(extractKeywords, "extractKeywords");
+function tagLabel(tagSlug) {
+  return tagSlug.split("-").map((w) => w === "t" ? "t" : w).join(" ").replace(/\b\w/g, (c) => c.toUpperCase()).replace(/T\.me/i, "t.me");
+}
+__name(tagLabel, "tagLabel");
+function formatCount(n) {
+  if (n >= 1e6)
+    return `${trimZero(n / 1e6)}M`;
+  if (n >= 1e3)
+    return `${trimZero(n / 1e3)}K`;
+  return String(n);
+}
+__name(formatCount, "formatCount");
+function trimZero(v) {
+  return v.toFixed(1).replace(/\.0$/, "");
+}
+__name(trimZero, "trimZero");
+function clamp(text, max) {
+  if (text.length <= max)
+    return text;
+  const cut = text.slice(0, max - 1);
+  const lastSpace = cut.lastIndexOf(" ");
+  return (lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trim() + "\u2026";
+}
+__name(clamp, "clamp");
+function channelSeo(input) {
+  const cat = categoryBySlug(input.category);
+  const isAdult = input.isAdult ?? input.category === "adult";
+  const handle = input.username ? `@${input.username}` : "private channel";
+  const members = formatCount(input.member_count);
+  const membersExact = input.member_count.toLocaleString("en-US");
+  const bio = input.description.trim();
+  const rank = input.rank && input.rank > 0 ? input.rank : null;
+  const total = input.categoryTotal && input.categoryTotal > 0 ? input.categoryTotal : null;
+  const rankText = rank ? `#${rank}${total ? ` of ${total.toLocaleString("en-US")}` : ""}` : null;
+  const title = input.username ? `${input.title} (@${input.username})${isAdult ? " 18+" : ""} Telegram Channel \u2014 Stats & Rank | ${input.siteName}` : `${input.title}${isAdult ? " 18+" : ""} Telegram Channel \u2014 Stats & Rank | ${input.siteName}`;
+  const h1 = input.username ? `${input.title} (@${input.username})` : input.title;
+  let description = `${input.title} (${handle}) has ${membersExact} subscribers${rankText ? `, ranked ${rankText} in ${cat.name}` : ` in ${cat.name}`} on ${input.siteName}. See stats, rank${isAdult ? " and the official 18+ join link" : ", recent posts and the official join link"}.`;
+  if (description.length < 140) {
+    description += isAdult ? " Adults 18+ only; verify your age and local laws before joining this channel." : " Join free on Telegram and never miss a new post from this channel.";
+  }
+  if (description.length > 155) {
+    description = `${input.title} (${handle}): ${membersExact} subscribers${rankText ? `, ranked ${rankText} in ${cat.name}` : ` in ${cat.name}`}. Stats, rank${isAdult ? " and official 18+ join link" : ", recent posts and official join link"} on ${input.siteName}.`;
+  }
+  if (description.length < 140)
+    description += " Join free on Telegram today.";
+  if (description.length > 155)
+    description = clamp(description, 155);
+  if (description.length < 140)
+    description = clamp(description + " Updated automatically as the channel posts and its subscriber count changes over time.", 155);
+  const verifiedText = input.lastVerifiedAt ? ` Last verified on ${input.lastVerifiedAt}.` : "";
+  const localeText = [
+    input.countryName ? `listed for a ${input.countryName} audience` : "",
+    input.lang && input.lang !== "en" ? `posting in ${input.lang}` : input.lang === "en" ? "posting in English" : ""
+  ].filter(Boolean).join(", ");
+  const postText = !isAdult && input.postsLast7d != null ? ` It published ${input.postsLast7d} post${input.postsLast7d === 1 ? "" : "s"} in the last 7 days${input.lastPostAt ? `, most recently on ${input.lastPostAt}` : ""}.` : "";
+  const summary = `${input.title} (${handle}) is a ${cat.name} Telegram channel with ${membersExact} subscribers (${members})${rankText ? `, ranked ${rankText} in the ${cat.name} category by subscriber count` : ""} on ${input.siteName}${localeText ? `, ${localeText}` : ""}.${postText}${verifiedText}` + (isAdult ? " This is an adult channel for users aged 18 and over." : "");
+  const adultNote = isAdult ? " This is an adult Telegram channel for users aged 18 and over; if you searched for a hot Telegram channel or an 18+ Telegram channel link, verify your age and local laws before joining." : "";
+  const about = [
+    `${input.title} is a Telegram channel listed in the ${cat.name} category on ${input.siteName}, the automatic Telegram channels directory. ${bio ? `The channel describes itself as: \u201C${bio}\u201D ` : ""}With ${membersExact} subscribers (${members}) at the last verification, it is one of the active ${cat.name.toLowerCase()} channels that Telegram users follow for regular updates delivered straight to their phone, without algorithms deciding what they see.${adultNote}`,
+    `Unlike social media feeds, a Telegram channel like ${input.title} sends every post directly to its subscribers, so joining means you never miss an update. ${input.username ? `The channel is public and reachable at t.me/${input.username}, which also makes it easy to share with friends or embed in other communities. ` : "This is a private channel, so access works through its official invite link. "}Our directory verifies the channel automatically through the ${input.siteName} bot: when the bot is added as an administrator, the channel title, description, avatar and subscriber count are synced in seconds and refreshed as new posts appear.`,
+    `If you are looking for the best ${cat.name.toLowerCase()} Telegram channels, ${input.title} is worth adding to your list. Subscribers typically join channels in this category for timely posts, a focused topic, and a community that shares the same interest. Before joining, check the live stats above \u2014 subscriber count, category, username and last verified date \u2014 then tap the Open in Telegram button to open the official link. Joining is always free, you can mute notifications at any time, and leaving takes two taps inside Telegram.`,
+    `Channel owners: listing on ${input.siteName} is automatic and free. Add the directory bot as an administrator to your channel and your page \u2014 with SEO title, description, keywords, structured data and sitemap entry \u2014 is generated instantly, helping new subscribers discover you on Google, Bing and other search engines.`
+  ];
+  const faqs = [
+    {
+      q: `How many subscribers does ${input.title} have?`,
+      a: `${input.title} (${handle}) has ${membersExact} subscribers (${members})${rankText ? ` and ranks ${rankText} in the ${cat.name} category` : ""} on ${input.siteName}${input.lastVerifiedAt ? `, last verified on ${input.lastVerifiedAt}` : ""}. The count refreshes automatically as the channel is re-verified.`
+    },
+    {
+      q: `What category is ${input.title} in?`,
+      a: `${input.title} is classified under ${cat.name} on ${input.siteName}${localeText ? `, ${localeText}` : ""}. Browse the ${cat.name} category page to discover related Telegram channels ranked by subscriber count.`
+    },
+    isAdult ? {
+      q: `Is ${input.title} an 18+ channel, and how do I join?`,
+      a: `Yes \u2014 ${input.title} is listed as an adult 18+ channel. Tap \u201COpen in Telegram\u201D on this page to open the official link${input.username ? ` (t.me/${input.username})` : ""}, verify you are 18 or over and that adult content is legal where you live, then press Join.`
+    } : {
+      q: `How often does ${input.title} post on Telegram?`,
+      a: input.postsLast7d != null ? `${input.title} published ${input.postsLast7d} post${input.postsLast7d === 1 ? "" : "s"} in the last 7 days${input.lastPostAt ? `, with the most recent post on ${input.lastPostAt}` : ""}. Recent posts are shown on this page, and joining on Telegram delivers every new post instantly.` : `${input.title} posts directly to its Telegram subscribers. Tap \u201COpen in Telegram\u201D on this page to open the official link${input.username ? ` (t.me/${input.username})` : ""} and press Join to receive every new post instantly.`
+    }
+  ];
+  return { title, description, h1, summary, about, faqs };
+}
+__name(channelSeo, "channelSeo");
+
 // src/db.ts
 var COLS = "id, chat_id, username, slug, title, description, invite_link, member_count, photo_file_id, category, tags, status, clicks, last_active_at, last_refreshed_at, is_nsfw, verified, lang, last_verified_at, country_code, posts_synced_at, added_by_tg_id, created_at, updated_at";
 async function upsertChannel(db, input, nowIso) {
@@ -2273,6 +2481,29 @@ async function listTrending(db, limit) {
   return results;
 }
 __name(listTrending, "listTrending");
+async function listFastestGrowing(db, limit) {
+  const cols = COLS.split(", ").map((col) => `c.${col}`).join(", ");
+  const { results } = await db.prepare(
+    `SELECT ${cols},
+         (SELECT s.member_count FROM channel_snapshots s WHERE s.channel_id = c.id
+           ORDER BY s.captured_at DESC, s.id DESC LIMIT 1)
+         -
+         (SELECT s.member_count FROM channel_snapshots s WHERE s.channel_id = c.id
+           ORDER BY s.captured_at DESC, s.id DESC LIMIT 1 OFFSET 1) AS growth_delta,
+         (SELECT s.captured_at FROM channel_snapshots s WHERE s.channel_id = c.id
+           ORDER BY s.captured_at DESC, s.id DESC LIMIT 1 OFFSET 1) AS growth_since,
+         (SELECT s.captured_at FROM channel_snapshots s WHERE s.channel_id = c.id
+           ORDER BY s.captured_at DESC, s.id DESC LIMIT 1) AS growth_until,
+         (SELECT COUNT(*) FROM channel_snapshots s WHERE s.channel_id = c.id) AS snapshot_count
+       FROM channels c
+       WHERE c.status = 'active'
+         AND (SELECT COUNT(*) FROM channel_snapshots s WHERE s.channel_id = c.id) >= 2
+       ORDER BY growth_delta DESC, c.member_count DESC, c.clicks DESC
+       LIMIT ?`
+  ).bind(limit).all();
+  return results;
+}
+__name(listFastestGrowing, "listFastestGrowing");
 async function listNewest(db, limit) {
   const { results } = await db.prepare(`SELECT ${COLS} FROM channels WHERE status = 'active' ORDER BY created_at DESC, id DESC LIMIT ?`).bind(limit).all();
   return results;
@@ -2292,13 +2523,13 @@ async function countByCategory(db, category) {
 __name(countByCategory, "countByCategory");
 async function listByTag(db, tag, limit, offset) {
   const { results } = await db.prepare(
-    `SELECT ${COLS} FROM channels WHERE status = 'active' AND tags LIKE ? ORDER BY member_count DESC LIMIT ? OFFSET ?`
-  ).bind(`%"${tag}"%`, limit, offset).all();
+    `SELECT ${COLS} FROM channels WHERE status = 'active' AND (tags LIKE ? OR tags LIKE ?) ORDER BY member_count DESC LIMIT ? OFFSET ?`
+  ).bind(`%"${tag}"%`, `%"${tag}-20__"%`, limit, offset).all();
   return results;
 }
 __name(listByTag, "listByTag");
 async function countByTag(db, tag) {
-  const row = await db.prepare(`SELECT COUNT(*) AS n FROM channels WHERE status = 'active' AND tags LIKE ?`).bind(`%"${tag}"%`).first();
+  const row = await db.prepare(`SELECT COUNT(*) AS n FROM channels WHERE status = 'active' AND (tags LIKE ? OR tags LIKE ?)`).bind(`%"${tag}"%`, `%"${tag}-20__"%`).first();
   return row?.n ?? 0;
 }
 __name(countByTag, "countByTag");
@@ -2377,7 +2608,7 @@ async function tagSitemapStats(db) {
   const stats = /* @__PURE__ */ new Map();
   for (const r of results) {
     try {
-      for (const t of JSON.parse(r.tags)) {
+      for (const t of new Set(JSON.parse(r.tags).map(normalizeTagSlug))) {
         const cur = stats.get(t) ?? { count: 0, lastmod: null };
         cur.count += 1;
         if (r.updated_at && (!cur.lastmod || r.updated_at > cur.lastmod)) {
@@ -2560,210 +2791,6 @@ async function channelPostStats(db, channelId, sinceIso) {
   return { posts_last_7d: row?.posts_last_7d ?? 0, last_post_at: row?.last_post_at ?? null };
 }
 __name(channelPostStats, "channelPostStats");
-
-// src/seo/engine.ts
-var CATEGORIES = [
-  { slug: "adult", name: "Adult 18+", keywords: ["adult", "18+", "hot", "nsfw", "sexy", "xxx", "porn", "erotic", "nude", "nudes", "hot video", "adult video", "18 plus", "\u{1F51E}"], intro: "Best adult Telegram channels and hot Telegram channel links for adults 18+ only. Browse the adult Telegram channels list, check subscriber counts and join with the official link." },
-  { slug: "entertainment", name: "Entertainment", keywords: ["entertainment", "fun", "memes", "meme", "comedy", "viral", "funny", "jokes", "movies", "movie", "series", "music", "songs", "celebrity"], intro: "The best entertainment Telegram channels for memes, comedy, movies, music and viral content, updated automatically as new channels join the directory." },
-  { slug: "videos-media", name: "Videos & Media", keywords: ["video", "videos", "media", "clips", "reels", "shorts", "watch", "stream", "photos", "wallpaper", "anime", "drama"], intro: "Telegram channels sharing videos, clips, reels and media every day. Browse the most-subscribed video and media channels and join with one tap." },
-  { slug: "crypto-trading", name: "Crypto & Trading", keywords: ["crypto", "bitcoin", "btc", "ethereum", "trading", "signals", "forex", "binance", "airdrop", "token", "defi", "nft", "pump", "solana"], intro: "Crypto and trading Telegram channels covering Bitcoin, altcoins, signals, airdrops and market analysis from active communities." },
-  { slug: "tech-ai", name: "Tech & AI", keywords: ["tech", "technology", "ai", "artificial intelligence", "chatgpt", "software", "apps", "android", "iphone", "programming", "coding", "developer", "gadgets"], intro: "Technology and AI Telegram channels with the latest tools, apps, software news and artificial intelligence updates." },
-  { slug: "news-updates", name: "News & Updates", keywords: ["news", "breaking", "updates", "daily", "headlines", "politics", "sports news", "weather", "live update"], intro: "Stay informed with news and updates Telegram channels posting breaking headlines and daily briefings in real time." },
-  { slug: "deals-offers", name: "Deals & Offers", keywords: ["deals", "offer", "offers", "discount", "sale", "coupon", "free", "loot", "shopping", "price drop", "giveaway"], intro: "Deals and offers Telegram channels sharing discounts, coupons, price drops and giveaways before they expire." },
-  { slug: "gaming", name: "Gaming", keywords: ["gaming", "game", "games", "pubg", "free fire", "minecraft", "roblox", "esports", "gamer", "play"], intro: "Gaming Telegram channels for esports, game updates, tips and communities around the titles you play." },
-  { slug: "education", name: "Education", keywords: ["education", "study", "exam", "course", "learn", "english", "books", "pdf", "school", "university", "jobs", "career", "gk"], intro: "Education Telegram channels with study material, exam preparation, courses, books and career updates." },
-  { slug: "lifestyle", name: "Lifestyle", keywords: ["lifestyle", "fashion", "beauty", "health", "fitness", "food", "travel", "quotes", "motivation", "love", "poetry"], intro: "Lifestyle Telegram channels covering fashion, fitness, food, travel, quotes and everyday inspiration." },
-  { slug: "community", name: "Community", keywords: ["community", "group", "chat", "friends", "social", "meet", "local", "city"], intro: "Community Telegram channels where people connect around shared interests, cities and social topics." }
-];
-function categoryBySlug(slug) {
-  return CATEGORIES.find((c) => c.slug === slug) ?? CATEGORIES[CATEGORIES.length - 1];
-}
-__name(categoryBySlug, "categoryBySlug");
-function slugify(input) {
-  return input.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "channel";
-}
-__name(slugify, "slugify");
-function channelSlug(username, chatId) {
-  if (username)
-    return slugify(username);
-  return `c-${Math.abs(chatId)}`;
-}
-__name(channelSlug, "channelSlug");
-function categorize(title, username, description) {
-  const haystack = ` ${title} ${username ?? ""} ${description} `.toLowerCase();
-  let best = "community";
-  let bestScore = 0;
-  for (const cat of CATEGORIES) {
-    let score = 0;
-    for (const kw of cat.keywords) {
-      const re = new RegExp(`(?<![a-z0-9])${kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z0-9])`);
-      if (re.test(haystack))
-        score += kw.includes(" ") ? 3 : kw.length <= 3 ? 1 : 2;
-    }
-    if (score > bestScore) {
-      bestScore = score;
-      best = cat.slug;
-    }
-  }
-  return best;
-}
-__name(categorize, "categorize");
-var NICHE_TERMS = {
-  entertainment: "entertainment",
-  "videos-media": "video",
-  "crypto-trading": "crypto",
-  "tech-ai": "ai tools",
-  "news-updates": "news",
-  "deals-offers": "deals",
-  gaming: "gaming",
-  education: "education",
-  lifestyle: "lifestyle",
-  community: "community"
-};
-var BLOCKED_TAG_TERMS = ["leak", "leaks", "leaked", "onlyfans", "teen", "teens", "mega", "desi"];
-var STOPWORDS = /* @__PURE__ */ new Set(["the", "and", "for", "with", "official", "channel", "telegram", "join", "daily", "best", "free", "new", "all", "you", "your", "this", "that", "from", "https", "t.me"]);
-function extractKeywords(title, username, description, category) {
-  const cat = categoryBySlug(category);
-  const words = `${title} ${description}`.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length >= 3 && !STOPWORDS.has(w) && !BLOCKED_TAG_TERMS.includes(w));
-  const freq = /* @__PURE__ */ new Map();
-  for (const w of words)
-    freq.set(w, (freq.get(w) ?? 0) + 1);
-  const topWords = [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([w]) => w);
-  const phrases = [];
-  const cleanTitle = title.replace(/[^\p{L}\p{N}\s]/gu, "").trim();
-  if (cleanTitle) {
-    phrases.push(`join ${cleanTitle} telegram channel`);
-    phrases.push(`${cleanTitle} telegram`);
-  }
-  if (username) {
-    phrases.push(`${username} telegram link`);
-    phrases.push(`official ${cleanTitle || username} t.me`);
-  }
-  const niche = NICHE_TERMS[category] ?? cat.name.toLowerCase().replace(/ & /g, " ");
-  if (category === "adult") {
-    phrases.push(
-      "adult telegram channel",
-      "hot telegram channel",
-      "best adult telegram channels",
-      "18+ telegram channel link",
-      "hot telegram group link",
-      "adult telegram group",
-      "telegram adult channels list",
-      "join adult telegram channel",
-      "best hot telegram channels 2026",
-      "adult telegram channel link"
-    );
-  } else {
-    phrases.push(
-      `best ${niche} telegram channels 2026`,
-      `${niche} telegram channel`,
-      `${niche} telegram channel link`,
-      `join ${niche} telegram channel`,
-      `${niche} telegram group link`,
-      `best ${niche} telegram channels`
-    );
-  }
-  for (const w of topWords)
-    phrases.push(`${w} telegram channel`);
-  const seen = /* @__PURE__ */ new Set();
-  const tags = [];
-  for (const p of phrases) {
-    if (BLOCKED_TAG_TERMS.some((t) => new RegExp(`(?<![a-z0-9])${t}(?![a-z0-9])`).test(p.toLowerCase())))
-      continue;
-    const s = slugify(p);
-    if (s && !seen.has(s)) {
-      seen.add(s);
-      tags.push(s);
-    }
-    if (tags.length >= 12)
-      break;
-  }
-  return tags.slice(0, Math.max(8, Math.min(12, tags.length)));
-}
-__name(extractKeywords, "extractKeywords");
-function tagLabel(tagSlug) {
-  return tagSlug.split("-").map((w) => w === "t" ? "t" : w).join(" ").replace(/\b\w/g, (c) => c.toUpperCase()).replace(/T\.me/i, "t.me");
-}
-__name(tagLabel, "tagLabel");
-function formatCount(n) {
-  if (n >= 1e6)
-    return `${trimZero(n / 1e6)}M`;
-  if (n >= 1e3)
-    return `${trimZero(n / 1e3)}K`;
-  return String(n);
-}
-__name(formatCount, "formatCount");
-function trimZero(v) {
-  return v.toFixed(1).replace(/\.0$/, "");
-}
-__name(trimZero, "trimZero");
-function clamp(text, max) {
-  if (text.length <= max)
-    return text;
-  const cut = text.slice(0, max - 1);
-  const lastSpace = cut.lastIndexOf(" ");
-  return (lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trim() + "\u2026";
-}
-__name(clamp, "clamp");
-function channelSeo(input) {
-  const cat = categoryBySlug(input.category);
-  const isAdult = input.isAdult ?? input.category === "adult";
-  const handle = input.username ? `@${input.username}` : "private channel";
-  const members = formatCount(input.member_count);
-  const membersExact = input.member_count.toLocaleString("en-US");
-  const bio = input.description.trim();
-  const rank = input.rank && input.rank > 0 ? input.rank : null;
-  const total = input.categoryTotal && input.categoryTotal > 0 ? input.categoryTotal : null;
-  const rankText = rank ? `#${rank}${total ? ` of ${total.toLocaleString("en-US")}` : ""}` : null;
-  const title = input.username ? `${input.title} (@${input.username})${isAdult ? " 18+" : ""} Telegram Channel \u2014 Stats & Rank | ${input.siteName}` : `${input.title}${isAdult ? " 18+" : ""} Telegram Channel \u2014 Stats & Rank | ${input.siteName}`;
-  const h1 = input.username ? `${input.title} (@${input.username})` : input.title;
-  let description = `${input.title} (${handle}) has ${membersExact} subscribers${rankText ? `, ranked ${rankText} in ${cat.name}` : ` in ${cat.name}`} on ${input.siteName}. See stats, rank${isAdult ? " and the official 18+ join link" : ", recent posts and the official join link"}.`;
-  if (description.length < 140) {
-    description += isAdult ? " Adults 18+ only; verify your age and local laws before joining this channel." : " Join free on Telegram and never miss a new post from this channel.";
-  }
-  if (description.length > 155) {
-    description = `${input.title} (${handle}): ${membersExact} subscribers${rankText ? `, ranked ${rankText} in ${cat.name}` : ` in ${cat.name}`}. Stats, rank${isAdult ? " and official 18+ join link" : ", recent posts and official join link"} on ${input.siteName}.`;
-  }
-  if (description.length < 140)
-    description += " Join free on Telegram today.";
-  if (description.length > 155)
-    description = clamp(description, 155);
-  if (description.length < 140)
-    description = clamp(description + " Updated automatically as the channel posts and its subscriber count changes over time.", 155);
-  const verifiedText = input.lastVerifiedAt ? ` Last verified on ${input.lastVerifiedAt}.` : "";
-  const localeText = [
-    input.countryName ? `listed for a ${input.countryName} audience` : "",
-    input.lang && input.lang !== "en" ? `posting in ${input.lang}` : input.lang === "en" ? "posting in English" : ""
-  ].filter(Boolean).join(", ");
-  const postText = !isAdult && input.postsLast7d != null ? ` It published ${input.postsLast7d} post${input.postsLast7d === 1 ? "" : "s"} in the last 7 days${input.lastPostAt ? `, most recently on ${input.lastPostAt}` : ""}.` : "";
-  const summary = `${input.title} (${handle}) is a ${cat.name} Telegram channel with ${membersExact} subscribers (${members})${rankText ? `, ranked ${rankText} in the ${cat.name} category by subscriber count` : ""} on ${input.siteName}${localeText ? `, ${localeText}` : ""}.${postText}${verifiedText}` + (isAdult ? " This is an adult channel for users aged 18 and over." : "");
-  const adultNote = isAdult ? " This is an adult Telegram channel for users aged 18 and over; if you searched for a hot Telegram channel or an 18+ Telegram channel link, verify your age and local laws before joining." : "";
-  const about = [
-    `${input.title} is a Telegram channel listed in the ${cat.name} category on ${input.siteName}, the automatic Telegram channels directory. ${bio ? `The channel describes itself as: \u201C${bio}\u201D ` : ""}With ${membersExact} subscribers (${members}) at the last verification, it is one of the active ${cat.name.toLowerCase()} channels that Telegram users follow for regular updates delivered straight to their phone, without algorithms deciding what they see.${adultNote}`,
-    `Unlike social media feeds, a Telegram channel like ${input.title} sends every post directly to its subscribers, so joining means you never miss an update. ${input.username ? `The channel is public and reachable at t.me/${input.username}, which also makes it easy to share with friends or embed in other communities. ` : "This is a private channel, so access works through its official invite link. "}Our directory verifies the channel automatically through the ${input.siteName} bot: when the bot is added as an administrator, the channel title, description, avatar and subscriber count are synced in seconds and refreshed as new posts appear.`,
-    `If you are looking for the best ${cat.name.toLowerCase()} Telegram channels in 2026, ${input.title} is worth adding to your list. Subscribers typically join channels in this category for timely posts, a focused topic, and a community that shares the same interest. Before joining, check the live stats above \u2014 subscriber count, category, username and last verified date \u2014 then tap the Open in Telegram button to open the official link. Joining is always free, you can mute notifications at any time, and leaving takes two taps inside Telegram.`,
-    `Channel owners: listing on ${input.siteName} is automatic and free. Add the directory bot as an administrator to your channel and your page \u2014 with SEO title, description, keywords, structured data and sitemap entry \u2014 is generated instantly, helping new subscribers discover you on Google, Bing and other search engines.`
-  ];
-  const faqs = [
-    {
-      q: `How many subscribers does ${input.title} have?`,
-      a: `${input.title} (${handle}) has ${membersExact} subscribers (${members})${rankText ? ` and ranks ${rankText} in the ${cat.name} category` : ""} on ${input.siteName}${input.lastVerifiedAt ? `, last verified on ${input.lastVerifiedAt}` : ""}. The count refreshes automatically as the channel is re-verified.`
-    },
-    {
-      q: `What category is ${input.title} in?`,
-      a: `${input.title} is classified under ${cat.name} on ${input.siteName}${localeText ? `, ${localeText}` : ""}. Browse the ${cat.name} category page to discover related Telegram channels ranked by subscriber count.`
-    },
-    isAdult ? {
-      q: `Is ${input.title} an 18+ channel, and how do I join?`,
-      a: `Yes \u2014 ${input.title} is listed as an adult 18+ channel. Tap \u201COpen in Telegram\u201D on this page to open the official link${input.username ? ` (t.me/${input.username})` : ""}, verify you are 18 or over and that adult content is legal where you live, then press Join.`
-    } : {
-      q: `How often does ${input.title} post on Telegram?`,
-      a: input.postsLast7d != null ? `${input.title} published ${input.postsLast7d} post${input.postsLast7d === 1 ? "" : "s"} in the last 7 days${input.lastPostAt ? `, with the most recent post on ${input.lastPostAt}` : ""}. Recent posts are shown on this page, and joining on Telegram delivers every new post instantly.` : `${input.title} posts directly to its Telegram subscribers. Tap \u201COpen in Telegram\u201D on this page to open the official link${input.username ? ` (t.me/${input.username})` : ""} and press Join to receive every new post instantly.`
-    }
-  ];
-  return { title, description, h1, summary, about, faqs };
-}
-__name(channelSeo, "channelSeo");
 
 // src/posts.ts
 var POST_EXCERPT_MAX = 350;
@@ -3751,8 +3778,8 @@ ${jsonLd}
 ${body}
 </main>
 <footer class="site"><div class="wrap">
-<div class="foot-bar"><span>${esc(siteName)} \u2014 Telegram channels directory</span>
-<nav><a href="/about">About</a><a href="/privacy-policy">Privacy</a><a href="/terms">Terms</a><a href="/dmca">DMCA</a><a href="/contact">Contact</a><a href="/sitemap.xml">Sitemap</a><a href="/rss.xml">RSS</a></nav></div>
+<div class="foot-bar"><span>\xA9 ${Math.max(2027, (/* @__PURE__ */ new Date()).getUTCFullYear())} ${esc(siteName)} \u2014 Telegram channels directory</span>
+<nav><a href="/about">About</a><a href="/reports/trending">Trending Report</a><a href="/privacy-policy">Privacy</a><a href="/terms">Terms</a><a href="/dmca">DMCA</a><a href="/contact">Contact</a><a href="/sitemap.xml">Sitemap</a><a href="/rss.xml">RSS</a></nav></div>
 <p class="foot-note">Channels are listed automatically when @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} is added as an administrator. Not affiliated with Telegram Messenger LLP.</p>
 </div></footer>
 <script>try{var t=localStorage.getItem('tg-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}<\/script>
@@ -3895,7 +3922,7 @@ var ADULT_TAGS = /* @__PURE__ */ new Set([
   "adult-telegram-group",
   "telegram-adult-channels-list",
   "join-adult-telegram-channel",
-  "best-hot-telegram-channels-2026",
+  "best-hot-telegram-channels",
   "adult-telegram-channel-link"
 ]);
 var COUNTRIES = {
@@ -3906,7 +3933,7 @@ var COUNTRIES = {
 };
 function parseTags(channel) {
   try {
-    return JSON.parse(channel.tags);
+    return [...new Set(JSON.parse(channel.tags).map(normalizeTagSlug))];
   } catch {
     return [];
   }
@@ -4002,7 +4029,13 @@ ${postList(latestPosts, void 0, { showChannel: true })}
               "@type": "Organization",
               inLanguage: "en",
               name: siteName,
-              url: `${origin}/`
+              url: `${origin}/`,
+              description: `${siteName} is an automatic directory of Telegram channels with official join links, subscriber counts, categories and growth stats.`,
+              // No /favicon.svg exists yet, so no logo is claimed.
+              sameAs: [
+                `https://t.me/${env.BOT_USERNAME ?? "Alisaxsbot"}`,
+                "https://github.com/twsif8901/tgindex"
+              ]
             }
           ]
         },
@@ -4045,7 +4078,7 @@ ${postList(latestPosts, void 0, { showChannel: true })}
     });
     const growthLabel = growth ? `${growth.delta > 0 ? "+" : ""}${growth.delta.toLocaleString("en-US")}` : "";
     const badgeImage = avatarUrl(channel).startsWith("http") ? avatarUrl(channel) : `${origin}${avatarUrl(channel)}`;
-    const badgeSnippet = `<a href="${origin}/channel/${channel.slug}" target="_blank" rel="noopener"><img src="${badgeImage}" alt="Verified on ${esc(siteName)}: ${esc(channel.title)}" width="18" height="18"> Verified on ${esc(siteName)}</a>`;
+    const badgeSnippet = `<a href="${origin}/channel/${channel.slug}" target="_blank" rel="noopener"><img src="${badgeImage}" alt="Verified on ${esc(siteName)}" width="18" height="18"> Verified on ${esc(siteName)}</a>`;
     const body = `
 <nav class="crumbs"><a href="/">Home</a> / <a href="/category/${cat.slug}">${esc(cat.name)}</a> / ${esc(channel.title)}</nav>
 <div class="profile-head">
@@ -4194,7 +4227,7 @@ ${pager(`/category/${cat.slug}`, page, totalPages)}`;
       layout(
         env,
         {
-          title: `Best ${cat.name} Telegram Channels 2026 | ${siteName}`,
+          title: `Best ${cat.name} Telegram Channels | ${siteName}`,
           description: `Join the best ${cat.name.toLowerCase()} Telegram channels \u2014 ${total.toLocaleString("en-US")} verified channels with official join links and live subscriber counts on ${siteName}.`,
           path: `/category/${cat.slug}${page > 1 ? `?page=${page}` : ""}`,
           noindex: total < SITEMAP_MIN_CHANNELS,
@@ -4221,6 +4254,11 @@ ${pager(`/category/${cat.slug}`, page, totalPages)}`;
     const env = c.env;
     const siteName = env.SITE_NAME ?? "TGIndex";
     const tag = c.req.param("slug");
+    const normalizedTag = normalizeTagSlug(tag);
+    if (normalizedTag !== tag) {
+      const pageQuery = c.req.query("page");
+      return c.redirect(`/tag/${normalizedTag}${pageQuery ? `?page=${encodeURIComponent(pageQuery)}` : ""}`, 301);
+    }
     const label = tagLabel(tag);
     const page = Math.max(1, Number(c.req.query("page") ?? 1) || 1);
     const [channels, total] = await Promise.all([
@@ -4308,7 +4346,7 @@ ${pager(`/country/${code}`, page, totalPages)}`;
       layout(
         env,
         {
-          title: `Best ${country.name} Telegram Channels 2026 | ${siteName}`,
+          title: `Best ${country.name} Telegram Channels | ${siteName}`,
           description: `Join the best ${country.name} Telegram channels \u2014 ${total.toLocaleString("en-US")} verified channels with official join links and live subscriber counts on ${siteName}.`,
           path: `/country/${code}${page > 1 ? `?page=${page}` : ""}`,
           noindex: total < SITEMAP_MIN_CHANNELS,
@@ -4360,6 +4398,51 @@ ${pager(`/country/${code}`, page, totalPages)}`;
   }, "listPage");
   app2.get("/trending", listPage("trending"));
   app2.get("/new", listPage("new"));
+  app2.get("/reports/trending", async (c) => {
+    const env = c.env;
+    const siteName = env.SITE_NAME ?? "TGIndex";
+    const growing = await listFastestGrowing(env.DB, 50);
+    const hasGrowth = growing.length > 0;
+    const channels = hasGrowth ? growing : await listTrending(env.DB, 24);
+    const rows = growing.map(
+      (ch, i) => `<tr><td class="mono">${i + 1}</td><td><a href="/channel/${esc(ch.slug)}">${esc(ch.title)}</a>${ch.username ? ` <span class="handle">@${esc(ch.username)}</span>` : ""}</td><td>${esc(categoryBySlug(ch.category).name)}</td><td class="mono">${ch.member_count.toLocaleString("en-US")}</td><td class="mono">${ch.growth_delta > 0 ? "+" : ""}${ch.growth_delta.toLocaleString("en-US")}</td><td class="mono">${esc(formatDateEn(ch.growth_since))} \u2013 ${esc(formatDateEn(ch.growth_until))}</td></tr>`
+    ).join("\n");
+    const body = `
+<nav class="crumbs"><a href="/">Home</a> / Reports / Trending</nav>
+<h1>Fastest Growing Telegram Channels</h1>
+<p class="page-sub">${hasGrowth ? "Ranked by real subscriber growth between the two most recent recorded member-count snapshots for each channel. Channels need at least two snapshots to appear here \u2014 no growth figure is ever estimated." : "Growth tracking has just started: a channel needs at least two recorded member-count snapshots before its growth can be measured, and none qualify yet. Until then, this report shows the largest channels by member count instead \u2014 no growth figure is ever estimated."}</p>
+${hasGrowth ? `<table class="snap-table"><thead><tr><th scope="col">#</th><th scope="col">Channel</th><th scope="col">Category</th><th scope="col">Members</th><th scope="col">Growth</th><th scope="col">Measured</th></tr></thead><tbody>
+${rows}
+</tbody></table>` : channelGrid(channels)}
+<section class="block prose">
+<h2>How this report works</h2>
+<p>${esc(siteName)} records a member-count snapshot when a channel is indexed and refreshes it automatically over time. This report compares the two most recent snapshots per channel and ranks by the difference. See <a href="/about">how ${esc(siteName)} ranks channels</a>, browse <a href="/trending">trending channels by member count</a>, or <a href="/submit">submit your channel</a> to start tracking.</p>
+</section>`;
+    return c.html(
+      layout(
+        env,
+        {
+          title: `Fastest Growing Telegram Channels \u2014 Trending Report | ${siteName}`,
+          description: `The fastest growing Telegram channels on ${siteName}, ranked by real subscriber growth from recorded member-count snapshots.`,
+          path: "/reports/trending",
+          jsonLd: [
+            {
+              "@context": "https://schema.org",
+              "@type": "CollectionPage",
+              inLanguage: "en",
+              name: "Fastest Growing Telegram Channels"
+            },
+            itemListJsonLd(env, channels),
+            breadcrumbJsonLd(env, [
+              { name: "Home", path: "/" },
+              { name: "Trending Report", path: "/reports/trending" }
+            ])
+          ]
+        },
+        body
+      )
+    );
+  });
   app2.get("/search", async (c) => {
     const env = c.env;
     const siteName = env.SITE_NAME ?? "TGIndex";
@@ -4557,7 +4640,7 @@ ${entries.map((e) => `<sitemap><loc>${esc(e.loc)}</loc>${lastmod(e.lastmod)}</si
   });
   app2.get("/sitemap-static.xml", async (c) => {
     const origin = siteOrigin(c.env);
-    const dynamicPaths = ["/", "/trending", "/new"];
+    const dynamicPaths = ["/", "/trending", "/new", "/reports/trending"];
     const staticPaths = ["/submit", "/about", "/privacy-policy", "/terms", "/dmca", "/contact"];
     const maxUpdated = await maxChannelUpdatedAt(c.env.DB);
     const urls = [
@@ -4638,6 +4721,7 @@ ${rows.map((r) => `<url><loc>${origin}/channel/${esc(r.slug)}</loc><lastmod>${es
         "Allow: /new",
         "Allow: /country/",
         "Allow: /feed",
+        "Allow: /reports/",
         "Disallow: /api/",
         "Disallow: /search?",
         "Disallow: /go/",
@@ -4679,6 +4763,46 @@ ${items}
 </rss>`,
       "application/rss+xml; charset=utf-8"
     );
+  });
+  app2.get("/llms.txt", (c) => {
+    const env = c.env;
+    const origin = siteOrigin(env);
+    const siteName = env.SITE_NAME ?? "TGIndex";
+    const bot = env.BOT_USERNAME ?? "Alisaxsbot";
+    const lines = [
+      `# ${siteName}`,
+      "",
+      `> ${siteName} is an automatic directory of Telegram channels. Channels are indexed when @${bot} is added as a channel administrator; each listing shows the channel description, subscriber count, category, growth stats and the official Telegram join link.`,
+      "",
+      "## Key pages",
+      "",
+      `- [Home](${origin}/): Top Telegram channels ranked by member count`,
+      `- [Trending](${origin}/trending): Most-subscribed Telegram channels`,
+      `- [New channels](${origin}/new): Most recently indexed Telegram channels`,
+      `- [Trending report](${origin}/reports/trending): Fastest growing Telegram channels from recorded subscriber snapshots`,
+      `- [Latest posts](${origin}/feed): Recent posts from indexed non-adult channels`,
+      `- [Submit a channel](${origin}/submit): Add @${bot} as a channel admin to list a channel free`,
+      `- [About](${origin}/about): How ${siteName} indexes and ranks channels`,
+      "",
+      "## Categories",
+      "",
+      ...CATEGORIES.map(
+        (cat) => `- [${cat.name} Telegram Channels](${origin}/category/${cat.slug})`
+      ),
+      "",
+      "## Feeds and sitemaps",
+      "",
+      `- [Sitemap](${origin}/sitemap.xml)`,
+      `- [RSS](${origin}/rss.xml): Newly indexed channels`,
+      "",
+      "## Bot",
+      "",
+      `- Telegram bot: [@${bot}](https://t.me/${bot}) \u2014 add it as a channel administrator to index a channel automatically`,
+      ""
+    ];
+    return new Response(lines.join("\n"), {
+      headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=300" }
+    });
   });
   app2.get("/:file{.+\\.txt}", (c) => {
     const file = c.req.param("file");
