@@ -1,22 +1,36 @@
 name = "tgindex"
-main = "index.js"
-compatibility_date = "2026-12-01"
+main = "src/index.ts"
+compatibility_date = "2024-12-18"
 workers_dev = true
+
+# Public (non-secret) configuration. Secrets go through `wrangler secret put`:
+#   BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, INDEXNOW_KEY,
+#   PARCERIA_WEBHOOK_URL (fan-out target for the old PARCERIA bot),
+#   GOOGLE_SITE_VERIFICATION (optional), GOOGLE_SA_JSON (optional)
 
 # Every 30 min: non-adult channel post sync (t.me/s, 20 channels/run).
 # 03:00 UTC run also refreshes member counts (50/run, needs BOT_TOKEN).
-# Secrets (dashboard / wrangler secret put): BOT_TOKEN,
-# TELEGRAM_WEBHOOK_SECRET, INDEXNOW_KEY, PARCERIA_WEBHOOK_URL.
 [triggers]
 crons = ["*/30 * * * *"]
-
 [vars]
 BOT_USERNAME = "Alisaxsbot"
-SITE_NAME = "TGIndex"
-SITE_DOMAIN = "tgindex.website"
+SITE_NAME = "TGRank"
+# Replace with the workers.dev subdomain after first deploy, then with the
+# custom domain (e.g. "tgindex.xyz") once attached. No scheme, no trailing slash.
+SITE_DOMAIN = "tgrank.xyz"
+# Comma-separated Telegram numeric user IDs allowed to use /add /remove /stats.
 ADMIN_TELEGRAM_IDS = "8502763455"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "tgindex"
+# Fill in after: wrangler d1 create tgindex
 database_id = "6122fb3d-2d7a-43e6-883d-a30bb73d52e6"
+migrations_dir = "migrations"
+
+# Uncomment after attaching the custom domain in the Cloudflare dashboard
+# (Workers > tgindex > Settings > Domains & Routes), or use routes:
+# routes = [
+#   { pattern = "tgindex.xyz", custom_domain = true },
+#   { pattern = "www.tgindex.xyz", custom_domain = true }
+# ]

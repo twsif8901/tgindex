@@ -1,8 +1,5 @@
-var __defProp = Object.defineProperty;
-var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
-
 // node_modules/hono/dist/http-exception.js
-var HTTPException = /* @__PURE__ */ __name(class extends Error {
+var HTTPException = class extends Error {
   res;
   status;
   /**
@@ -21,117 +18,98 @@ var HTTPException = /* @__PURE__ */ __name(class extends Error {
   * @returns The response object.
   */
   getResponse() {
-    if (this.res)
-      return new Response(this.res.body, {
-        status: this.status,
-        headers: this.res.headers
-      });
+    if (this.res) return new Response(this.res.body, {
+      status: this.status,
+      headers: this.res.headers
+    });
     return new Response(this.message, { status: this.status });
   }
-}, "HTTPException");
+};
 
 // node_modules/hono/dist/request/constants.js
-var GET_MATCH_RESULT = Symbol();
+var GET_MATCH_RESULT = /* @__PURE__ */ Symbol();
 
 // node_modules/hono/dist/utils/buffer.js
-var bufferToFormData = /* @__PURE__ */ __name((arrayBuffer, contentType) => {
+var bufferToFormData = (arrayBuffer, contentType) => {
   return new Response(arrayBuffer, { headers: { "Content-Type": contentType.replace(/^[^;]+/, (mediaType) => mediaType.toLowerCase()) } }).formData();
-}, "bufferToFormData");
+};
 
 // node_modules/hono/dist/utils/body.js
 var MAX_NESTED_OBJECTS = 1e4;
-var isRawRequest = /* @__PURE__ */ __name((request) => "headers" in request, "isRawRequest");
-var parseBody = /* @__PURE__ */ __name(async (request, options = /* @__PURE__ */ Object.create(null)) => {
+var isRawRequest = (request) => "headers" in request;
+var parseBody = async (request, options = /* @__PURE__ */ Object.create(null)) => {
   const { all = false, dot = false } = options;
   const mediaType = (isRawRequest(request) ? request.headers : request.raw.headers).get("Content-Type")?.split(";")[0].trim().toLowerCase();
-  if (mediaType === "multipart/form-data" || mediaType === "application/x-www-form-urlencoded")
-    return parseFormData(request, {
-      all,
-      dot
-    });
+  if (mediaType === "multipart/form-data" || mediaType === "application/x-www-form-urlencoded") return parseFormData(request, {
+    all,
+    dot
+  });
   return {};
-}, "parseBody");
+};
 async function parseFormData(request, options) {
-  if (!isRawRequest(request) && request.bodyCache.formData)
-    return convertFormDataToBodyData(await request.bodyCache.formData, options);
+  if (!isRawRequest(request) && request.bodyCache.formData) return convertFormDataToBodyData(await request.bodyCache.formData, options);
   const headers = isRawRequest(request) ? request.headers : request.raw.headers;
   const arrayBuffer = await request.arrayBuffer();
   const formDataPromise = bufferToFormData(arrayBuffer, headers.get("Content-Type") || "");
-  if (!isRawRequest(request))
-    request.bodyCache.formData = formDataPromise;
+  if (!isRawRequest(request)) request.bodyCache.formData = formDataPromise;
   const formData = await formDataPromise;
-  if (formData)
-    return convertFormDataToBodyData(formData, options);
+  if (formData) return convertFormDataToBodyData(formData, options);
   return {};
 }
-__name(parseFormData, "parseFormData");
 function convertFormDataToBodyData(formData, options) {
   const form = /* @__PURE__ */ Object.create(null);
   const nestingState = { count: 0 };
   formData.forEach((value, key) => {
-    if (!(options.all || key.endsWith("[]")))
-      form[key] = value;
-    else
-      handleParsingAllValues(form, key, value);
+    if (!(options.all || key.endsWith("[]"))) form[key] = value;
+    else handleParsingAllValues(form, key, value);
   });
-  if (options.dot)
-    Object.entries(form).forEach(([key, value]) => {
-      if (key.includes(".")) {
-        handleParsingNestedValues(form, key, value, nestingState);
-        delete form[key];
-      }
-    });
+  if (options.dot) Object.entries(form).forEach(([key, value]) => {
+    if (key.includes(".")) {
+      handleParsingNestedValues(form, key, value, nestingState);
+      delete form[key];
+    }
+  });
   return form;
 }
-__name(convertFormDataToBodyData, "convertFormDataToBodyData");
-var handleParsingAllValues = /* @__PURE__ */ __name((form, key, value) => {
+var handleParsingAllValues = (form, key, value) => {
   if (form[key] !== void 0) {
-    if (Array.isArray(form[key]))
-      form[key].push(value);
-    else
-      form[key] = [form[key], value];
-  } else if (!key.endsWith("[]"))
-    form[key] = value;
-  else
-    form[key] = [value];
-}, "handleParsingAllValues");
-var handleParsingNestedValues = /* @__PURE__ */ __name((form, key, value, state) => {
-  if (/(?:^|\.)(?:__proto__|constructor\.prototype)\./.test(key))
-    return;
+    if (Array.isArray(form[key])) form[key].push(value);
+    else form[key] = [form[key], value];
+  } else if (!key.endsWith("[]")) form[key] = value;
+  else form[key] = [value];
+};
+var handleParsingNestedValues = (form, key, value, state) => {
+  if (/(?:^|\.)(?:__proto__|constructor\.prototype)\./.test(key)) return;
   let nestedForm = form;
   const keys = key.split(".", 34);
-  if (keys.length > 33)
-    throwNestingLimitExceeded();
+  if (keys.length > 33) throwNestingLimitExceeded();
   keys.forEach((key2, index) => {
-    if (index === keys.length - 1)
-      nestedForm[key2] = value;
+    if (index === keys.length - 1) nestedForm[key2] = value;
     else {
       if (!nestedForm[key2] || typeof nestedForm[key2] !== "object" || Array.isArray(nestedForm[key2]) || nestedForm[key2] instanceof File) {
-        if (state.count++ >= MAX_NESTED_OBJECTS)
-          throwNestingLimitExceeded();
+        if (state.count++ >= MAX_NESTED_OBJECTS) throwNestingLimitExceeded();
         nestedForm[key2] = /* @__PURE__ */ Object.create(null);
       }
       nestedForm = nestedForm[key2];
     }
   });
-}, "handleParsingNestedValues");
-var throwNestingLimitExceeded = /* @__PURE__ */ __name(() => {
+};
+var throwNestingLimitExceeded = () => {
   throw new Error("Nesting limit exceeded");
-}, "throwNestingLimitExceeded");
+};
 
 // node_modules/hono/dist/utils/url.js
-var splitPath = /* @__PURE__ */ __name((path) => {
+var splitPath = (path) => {
   const paths = path.split("/");
-  if (paths[0] === "")
-    paths.shift();
+  if (paths[0] === "") paths.shift();
   return paths;
-}, "splitPath");
-var splitRoutingPath = /* @__PURE__ */ __name((routePath2) => {
+};
+var splitRoutingPath = (routePath2) => {
   const { groups, path } = extractGroupsFromPath(routePath2);
   const paths = splitPath(path);
   return replaceGroupMarks(paths, groups);
-}, "splitRoutingPath");
-var extractGroupsFromPath = /* @__PURE__ */ __name((path) => {
+};
+var extractGroupsFromPath = (path) => {
   const groups = [];
   path = path.replace(/\{[^}]+\}/g, (match2, index) => {
     const mark = `@${index}`;
@@ -142,52 +120,48 @@ var extractGroupsFromPath = /* @__PURE__ */ __name((path) => {
     groups,
     path
   };
-}, "extractGroupsFromPath");
-var replaceGroupMarks = /* @__PURE__ */ __name((paths, groups) => {
+};
+var replaceGroupMarks = (paths, groups) => {
   for (let i = groups.length - 1; i >= 0; i--) {
     const [mark] = groups[i];
-    for (let j = paths.length - 1; j >= 0; j--)
-      if (paths[j].includes(mark)) {
-        paths[j] = paths[j].replace(mark, groups[i][1]);
-        break;
-      }
+    for (let j = paths.length - 1; j >= 0; j--) if (paths[j].includes(mark)) {
+      paths[j] = paths[j].replace(mark, groups[i][1]);
+      break;
+    }
   }
   return paths;
-}, "replaceGroupMarks");
+};
 var patternCache = {};
-var getPattern = /* @__PURE__ */ __name((label, next) => {
-  if (label === "*")
-    return "*";
+var getPattern = (label, next) => {
+  if (label === "*") return "*";
   const match2 = label.match(/^\:([^\{\}]+)(?:\{(.+)\})?$/);
   if (match2) {
     const cacheKey = `${label}#${next}`;
     if (!patternCache[cacheKey]) {
-      if (match2[2])
-        patternCache[cacheKey] = next === "" ? [
-          cacheKey,
-          match2[1],
-          new RegExp(`^(?:${match2[2]})(?=/$)`)
-        ] : next && next[0] !== ":" && next[0] !== "*" ? [
-          cacheKey,
-          match2[1],
-          new RegExp(`^(?:${match2[2]})(?=/${next})`)
-        ] : [
-          label,
-          match2[1],
-          new RegExp(`^(?:${match2[2]})$`)
-        ];
-      else
-        patternCache[cacheKey] = [
-          label,
-          match2[1],
-          true
-        ];
+      if (match2[2]) patternCache[cacheKey] = next === "" ? [
+        cacheKey,
+        match2[1],
+        new RegExp(`^(?:${match2[2]})(?=/$)`)
+      ] : next && next[0] !== ":" && next[0] !== "*" ? [
+        cacheKey,
+        match2[1],
+        new RegExp(`^(?:${match2[2]})(?=/${next})`)
+      ] : [
+        label,
+        match2[1],
+        new RegExp(`^(?:${match2[2]})$`)
+      ];
+      else patternCache[cacheKey] = [
+        label,
+        match2[1],
+        true
+      ];
     }
     return patternCache[cacheKey];
   }
   return null;
-}, "getPattern");
-var tryDecode = /* @__PURE__ */ __name((str, decoder) => {
+};
+var tryDecode = (str, decoder) => {
   try {
     return decoder(str);
   } catch {
@@ -199,9 +173,9 @@ var tryDecode = /* @__PURE__ */ __name((str, decoder) => {
       }
     });
   }
-}, "tryDecode");
-var decodeURIWithPreservedPercent = /* @__PURE__ */ __name((value) => decodeURI(value.includes("%25") ? value.replace(/%25/g, "%2525") : value), "decodeURIWithPreservedPercent");
-var getPath = /* @__PURE__ */ __name((request) => {
+};
+var decodeURIWithPreservedPercent = (value) => decodeURI(value.includes("%25") ? value.replace(/%25/g, "%2525") : value);
+var getPath = (request) => {
   const url = request.url;
   const start = url.charCodeAt(0) === 47 ? 0 : url.indexOf("/", url.indexOf(":") + 4);
   let i = start;
@@ -216,71 +190,58 @@ var getPath = /* @__PURE__ */ __name((request) => {
       if (/%(?![0-9A-Fa-f]{2})/.test(path)) {
         const rewritten = new URL("http://localhost");
         rewritten.pathname = decoded.replace(/[\\\t\n\r]/g, encodeURIComponent);
-        if (tryDecode(rewritten.pathname, decodeURIWithPreservedPercent) !== decoded)
-          return tryDecode(path.replace(/%(?![0-9A-Fa-f]{2})/g, "%25"), decodeURIWithPreservedPercent);
+        if (tryDecode(rewritten.pathname, decodeURIWithPreservedPercent) !== decoded) return tryDecode(path.replace(/%(?![0-9A-Fa-f]{2})/g, "%25"), decodeURIWithPreservedPercent);
       }
       return decoded;
-    } else if (charCode === 63 || charCode === 35)
-      break;
+    } else if (charCode === 63 || charCode === 35) break;
   }
   return url.slice(start, i);
-}, "getPath");
-var getPathNoStrict = /* @__PURE__ */ __name((request) => {
+};
+var getPathNoStrict = (request) => {
   const result = getPath(request);
   return result.length > 1 && result.at(-1) === "/" ? result.slice(0, -1) : result;
-}, "getPathNoStrict");
-var mergePath = /* @__PURE__ */ __name((base, sub, ...rest) => {
-  if (rest.length)
-    sub = mergePath(sub, ...rest);
+};
+var mergePath = (base, sub, ...rest) => {
+  if (rest.length) sub = mergePath(sub, ...rest);
   return `${base?.[0] === "/" ? "" : "/"}${base}${sub === "/" ? "" : `${base?.at(-1) === "/" ? "" : "/"}${sub?.[0] === "/" ? sub.slice(1) : sub}`}`;
-}, "mergePath");
-var checkOptionalParameter = /* @__PURE__ */ __name((path) => {
-  if (path.charCodeAt(path.length - 1) !== 63 || !path.includes(":"))
-    return null;
+};
+var checkOptionalParameter = (path) => {
+  if (path.charCodeAt(path.length - 1) !== 63 || !path.includes(":")) return null;
   const segments = path.split("/");
   const results = [];
   let basePath = "";
   segments.forEach((segment) => {
-    if (segment !== "" && !/\:/.test(segment))
-      basePath += "/" + segment;
+    if (segment !== "" && !/\:/.test(segment)) basePath += "/" + segment;
     else if (/\:/.test(segment)) {
       if (segment.charCodeAt(segment.length - 1) === 63) {
-        if (results.length === 0 && basePath === "")
-          results.push("/");
-        else
-          results.push(basePath);
+        if (results.length === 0 && basePath === "") results.push("/");
+        else results.push(basePath);
         const optionalSegment = segment.slice(0, -1);
         basePath += "/" + optionalSegment;
         results.push(basePath);
-      } else
-        basePath += "/" + segment;
+      } else basePath += "/" + segment;
     }
   });
   return results.filter((v, i, a) => a.indexOf(v) === i);
-}, "checkOptionalParameter");
-var tryDecodeURIComponent = /* @__PURE__ */ __name((str) => str.indexOf("%") !== -1 ? tryDecode(str, decodeURIComponent_) : str, "tryDecodeURIComponent");
-var _decodeURI = /* @__PURE__ */ __name((value) => {
-  if (value.indexOf("+") !== -1)
-    value = value.replace(/\+/g, " ");
+};
+var tryDecodeURIComponent = (str) => str.indexOf("%") !== -1 ? tryDecode(str, decodeURIComponent_) : str;
+var _decodeURI = (value) => {
+  if (value.indexOf("+") !== -1) value = value.replace(/\+/g, " ");
   return tryDecodeURIComponent(value);
-}, "_decodeURI");
-var _getQueryParam = /* @__PURE__ */ __name((url, key, multiple) => {
+};
+var _getQueryParam = (url, key, multiple) => {
   const hashIndex = url.indexOf("#", 8);
-  if (hashIndex !== -1)
-    url = url.slice(0, hashIndex);
+  if (hashIndex !== -1) url = url.slice(0, hashIndex);
   let encoded;
   if (!multiple && key && !/[%+&=]/.test(key)) {
     const queryIndex = url.indexOf("?", 8);
     let keyIndex2 = queryIndex;
-    if (keyIndex2 === -1)
-      return;
-    if (!url.startsWith(key, keyIndex2 + 1))
-      keyIndex2 = url.indexOf(`&${key}`, keyIndex2 + 1);
+    if (keyIndex2 === -1) return;
+    if (!url.startsWith(key, keyIndex2 + 1)) keyIndex2 = url.indexOf(`&${key}`, keyIndex2 + 1);
     while (keyIndex2 !== -1) {
       const trailingKeyCode = url.charCodeAt(keyIndex2 + key.length + 1);
       if (trailingKeyCode === 61 || trailingKeyCode === 38 || isNaN(trailingKeyCode)) {
-        if (keyIndex2 > queryIndex && /(?:^|&)[^=&]*[%+]/.test(url.slice(queryIndex + 1, keyIndex2)))
-          break;
+        if (keyIndex2 > queryIndex && /(?:^|&)[^=&]*[%+]/.test(url.slice(queryIndex + 1, keyIndex2))) break;
         if (trailingKeyCode === 61) {
           const valueIndex = keyIndex2 + key.length + 2;
           const endIndex = url.indexOf("&", valueIndex);
@@ -291,8 +252,7 @@ var _getQueryParam = /* @__PURE__ */ __name((url, key, multiple) => {
       keyIndex2 = url.indexOf(`&${key}`, keyIndex2 + 1);
     }
     encoded = /[%+]/.test(url);
-    if (!encoded)
-      return;
+    if (!encoded) return;
   }
   const results = /* @__PURE__ */ Object.create(null);
   encoded ??= /[%+]/.test(url);
@@ -300,39 +260,32 @@ var _getQueryParam = /* @__PURE__ */ __name((url, key, multiple) => {
   while (keyIndex !== -1) {
     const nextKeyIndex = url.indexOf("&", keyIndex + 1);
     let valueIndex = url.indexOf("=", keyIndex);
-    if (valueIndex > nextKeyIndex && nextKeyIndex !== -1)
-      valueIndex = -1;
+    if (valueIndex > nextKeyIndex && nextKeyIndex !== -1) valueIndex = -1;
     let name = url.slice(keyIndex + 1, valueIndex === -1 ? nextKeyIndex === -1 ? void 0 : nextKeyIndex : valueIndex);
-    if (encoded)
-      name = _decodeURI(name);
+    if (encoded) name = _decodeURI(name);
     keyIndex = nextKeyIndex;
-    if (name === "")
-      continue;
+    if (name === "") continue;
     let value;
-    if (valueIndex === -1)
-      value = "";
+    if (valueIndex === -1) value = "";
     else {
       value = url.slice(valueIndex + 1, nextKeyIndex === -1 ? void 0 : nextKeyIndex);
-      if (encoded)
-        value = _decodeURI(value);
+      if (encoded) value = _decodeURI(value);
     }
     if (multiple) {
-      if (!(results[name] && Array.isArray(results[name])))
-        results[name] = [];
+      if (!(results[name] && Array.isArray(results[name]))) results[name] = [];
       results[name].push(value);
-    } else
-      results[name] ??= value;
+    } else results[name] ??= value;
   }
   return key ? results[key] : results;
-}, "_getQueryParam");
+};
 var getQueryParam = _getQueryParam;
-var getQueryParams = /* @__PURE__ */ __name((url, key) => {
+var getQueryParams = (url, key) => {
   return _getQueryParam(url, key, true);
-}, "getQueryParams");
+};
 var decodeURIComponent_ = decodeURIComponent;
 
 // node_modules/hono/dist/request.js
-var HonoRequest = /* @__PURE__ */ __name(class {
+var HonoRequest = class {
   /**
   * `.raw` can get the raw Request object.
   *
@@ -383,8 +336,7 @@ var HonoRequest = /* @__PURE__ */ __name(class {
     const keys = Object.keys(this.#matchResult[0][this.routeIndex]?.[1] ?? {});
     for (const key of keys) {
       const value = this.#getParamValue(this.#matchResult[0][this.routeIndex][1][key]);
-      if (value !== void 0)
-        decoded[key] = tryDecodeURIComponent(value);
+      if (value !== void 0) decoded[key] = tryDecodeURIComponent(value);
     }
     return decoded;
   }
@@ -398,8 +350,7 @@ var HonoRequest = /* @__PURE__ */ __name(class {
     return getQueryParams(this.url, key);
   }
   header(name) {
-    if (name)
-      return this.raw.headers.get(name) ?? void 0;
+    if (name) return this.raw.headers.get(name) ?? void 0;
     const headerData = /* @__PURE__ */ Object.create(null);
     this.raw.headers.forEach((value, key) => {
       headerData[key] = value;
@@ -412,15 +363,12 @@ var HonoRequest = /* @__PURE__ */ __name(class {
   #cachedBody = (key) => {
     const { bodyCache, raw: raw2 } = this;
     const cachedBody = bodyCache[key];
-    if (cachedBody)
-      return cachedBody;
-    for (const anyCachedKey in bodyCache)
-      return bodyCache[anyCachedKey].then((body) => {
-        if (anyCachedKey === "json")
-          body = JSON.stringify(body);
-        const contentType = anyCachedKey === "formData" ? void 0 : raw2.headers.get("content-type");
-        return new Response(body, { headers: contentType ? { "Content-Type": contentType } : void 0 })[key]();
-      });
+    if (cachedBody) return cachedBody;
+    for (const anyCachedKey in bodyCache) return bodyCache[anyCachedKey].then((body) => {
+      if (anyCachedKey === "json") body = JSON.stringify(body);
+      const contentType = anyCachedKey === "formData" ? void 0 : raw2.headers.get("content-type");
+      return new Response(body, { headers: contentType ? { "Content-Type": contentType } : void 0 })[key]();
+    });
     return bodyCache[key] = raw2[key]();
   };
   /**
@@ -604,7 +552,7 @@ var HonoRequest = /* @__PURE__ */ __name(class {
   get routePath() {
     return this.#matchResult[0].map(([[, route]]) => route)[this.routeIndex].path;
   }
-}, "HonoRequest");
+};
 
 // node_modules/hono/dist/utils/html.js
 var HtmlEscapedCallbackPhase = {
@@ -612,47 +560,40 @@ var HtmlEscapedCallbackPhase = {
   BeforeStream: 2,
   Stream: 3
 };
-var raw = /* @__PURE__ */ __name((value, callbacks) => {
+var raw = (value, callbacks) => {
   const escapedString = new String(value);
   escapedString.isEscaped = true;
   escapedString.callbacks = callbacks;
   return escapedString;
-}, "raw");
-var resolveCallback = /* @__PURE__ */ __name(async (str, phase, preserveCallbacks, context, buffer) => {
+};
+var resolveCallback = async (str, phase, preserveCallbacks, context, buffer) => {
   if (typeof str === "object" && !(str instanceof String)) {
-    if (!(str instanceof Promise))
-      str = str.toString();
-    if (str instanceof Promise)
-      str = await str;
+    if (!(str instanceof Promise)) str = str.toString();
+    if (str instanceof Promise) str = await str;
   }
   const callbacks = str.callbacks;
-  if (!callbacks?.length)
-    return Promise.resolve(str);
-  if (buffer)
-    buffer[0] += str;
-  else
-    buffer = [str];
+  if (!callbacks?.length) return Promise.resolve(str);
+  if (buffer) buffer[0] += str;
+  else buffer = [str];
   const resStr = Promise.all(callbacks.map((c) => c({
     phase,
     buffer,
     context
   }))).then((res) => Promise.all(res.filter(Boolean).map((str2) => resolveCallback(str2, phase, false, context, buffer))).then(() => buffer[0]));
-  if (preserveCallbacks)
-    return raw(await resStr, callbacks);
-  else
-    return resStr;
-}, "resolveCallback");
+  if (preserveCallbacks) return raw(await resStr, callbacks);
+  else return resStr;
+};
 
 // node_modules/hono/dist/context.js
 var TEXT_PLAIN = "text/plain; charset=UTF-8";
-var setDefaultContentType = /* @__PURE__ */ __name((contentType, headers) => {
+var setDefaultContentType = (contentType, headers) => {
   return {
     "Content-Type": contentType,
     ...headers
   };
-}, "setDefaultContentType");
-var createResponseInstance = /* @__PURE__ */ __name((body, init) => new Response(body, init), "createResponseInstance");
-var Context = /* @__PURE__ */ __name(class {
+};
+var createResponseInstance = (body, init) => new Response(body, init);
+var Context = class {
   #rawRequest;
   #req;
   /**
@@ -726,10 +667,8 @@ var Context = /* @__PURE__ */ __name(class {
   * @throws Will throw an error if the context does not have a FetchEvent.
   */
   get event() {
-    if (this.#executionCtx && "respondWith" in this.#executionCtx)
-      return this.#executionCtx;
-    else
-      throw Error("This context has no FetchEvent");
+    if (this.#executionCtx && "respondWith" in this.#executionCtx) return this.#executionCtx;
+    else throw Error("This context has no FetchEvent");
   }
   /**
   * @see {@link https://hono.dev/docs/api/context#executionctx}
@@ -738,10 +677,8 @@ var Context = /* @__PURE__ */ __name(class {
   * @throws Will throw an error if the context does not have an ExecutionContext.
   */
   get executionCtx() {
-    if (this.#executionCtx)
-      return this.#executionCtx;
-    else
-      throw Error("This context has no ExecutionContext");
+    if (this.#executionCtx) return this.#executionCtx;
+    else throw Error("This context has no ExecutionContext");
   }
   /**
   * @see {@link https://hono.dev/docs/api/context#res}
@@ -759,15 +696,12 @@ var Context = /* @__PURE__ */ __name(class {
     if (this.#res && _res) {
       _res = createResponseInstance(_res.body, _res);
       for (const [k, v] of this.#res.headers.entries()) {
-        if (k === "content-type")
-          continue;
+        if (k === "content-type") continue;
         if (k === "set-cookie") {
           const cookies = this.#res.headers.getSetCookie();
           _res.headers.delete("set-cookie");
-          for (const cookie of cookies)
-            _res.headers.append("set-cookie", cookie);
-        } else
-          _res.headers.set(k, v);
+          for (const cookie of cookies) _res.headers.append("set-cookie", cookie);
+        } else _res.headers.set(k, v);
       }
     }
     this.#res = _res;
@@ -847,15 +781,11 @@ var Context = /* @__PURE__ */ __name(class {
   * ```
   */
   header = (name, value, options) => {
-    if (this.finalized && !this.#res.bodyUsed)
-      this.#res = createResponseInstance(this.#res.body, this.#res);
+    if (this.finalized && !this.#res.bodyUsed) this.#res = createResponseInstance(this.#res.body, this.#res);
     const headers = this.#res ? this.#res.headers : this.#preparedHeaders ??= new Headers();
-    if (value === void 0)
-      headers.delete(name);
-    else if (options?.append)
-      headers.append(name, value);
-    else
-      headers.set(name, value);
+    if (value === void 0) headers.delete(name);
+    else if (options?.append) headers.append(name, value);
+    else headers.set(name, value);
   };
   status = (status) => {
     this.#status = status;
@@ -904,40 +834,32 @@ var Context = /* @__PURE__ */ __name(class {
   * ```
   */
   get var() {
-    if (!this.#var)
-      return {};
+    if (!this.#var) return {};
     return Object.fromEntries(this.#var);
   }
   #newResponse(data, arg, headers) {
     let responseHeaders = this.#res ? new Headers(this.#res.headers) : this.#preparedHeaders;
     if (typeof arg === "object" && arg.headers) {
       responseHeaders ??= new Headers();
-      for (const [key, value] of new Headers(arg.headers))
-        if (key === "set-cookie")
-          responseHeaders.append(key, value);
-        else
-          responseHeaders.set(key, value);
+      for (const [key, value] of new Headers(arg.headers)) if (key === "set-cookie") responseHeaders.append(key, value);
+      else responseHeaders.set(key, value);
     }
     if (headers) {
       if (!responseHeaders) {
         let count = 0;
-        for (const k in headers)
-          if (++count > 1 || typeof headers[k] !== "string") {
-            responseHeaders = new Headers();
-            break;
-          }
-      }
-      if (responseHeaders)
-        for (const k in headers) {
-          const v = headers[k];
-          if (typeof v === "string")
-            responseHeaders.set(k, v);
-          else {
-            responseHeaders.delete(k);
-            for (const v2 of v)
-              responseHeaders.append(k, v2);
-          }
+        for (const k in headers) if (++count > 1 || typeof headers[k] !== "string") {
+          responseHeaders = new Headers();
+          break;
         }
+      }
+      if (responseHeaders) for (const k in headers) {
+        const v = headers[k];
+        if (typeof v === "string") responseHeaders.set(k, v);
+        else {
+          responseHeaders.delete(k);
+          for (const v2 of v) responseHeaders.append(k, v2);
+        }
+      }
     }
     const status = typeof arg === "number" ? arg : arg?.status ?? this.#status;
     return createResponseInstance(data, {
@@ -999,7 +921,7 @@ var Context = /* @__PURE__ */ __name(class {
     return this.#newResponse(JSON.stringify(object), arg, setDefaultContentType("application/json", headers));
   };
   html = (html, arg, headers) => {
-    const res = /* @__PURE__ */ __name((html2) => this.#newResponse(html2, arg, setDefaultContentType("text/html; charset=UTF-8", headers)), "res");
+    const res = (html2) => this.#newResponse(html2, arg, setDefaultContentType("text/html; charset=UTF-8", headers));
     return typeof html === "object" ? resolveCallback(html, HtmlEscapedCallbackPhase.Stringify, false, {}).then(res) : res(html);
   };
   /**
@@ -1038,16 +960,15 @@ var Context = /* @__PURE__ */ __name(class {
     this.#notFoundHandler ??= () => createResponseInstance();
     return this.#notFoundHandler(this);
   };
-}, "Context");
+};
 
 // node_modules/hono/dist/compose.js
-var compose = /* @__PURE__ */ __name((middleware, onError, onNotFound) => {
+var compose = (middleware, onError, onNotFound) => {
   return (context, next) => {
     let index = -1;
     return dispatch(0);
     async function dispatch(i) {
-      if (i <= index)
-        throw new Error("next() called multiple times");
+      if (i <= index) throw new Error("next() called multiple times");
       index = i;
       let res;
       let isError = false;
@@ -1055,32 +976,26 @@ var compose = /* @__PURE__ */ __name((middleware, onError, onNotFound) => {
       if (middleware[i]) {
         handler = middleware[i][0][0];
         context.req.routeIndex = i;
-      } else
-        handler = i === middleware.length && next || void 0;
-      if (handler)
-        try {
-          res = await handler(context, () => dispatch(i + 1));
-        } catch (err) {
-          if (err instanceof Error && onError) {
-            context.error = err;
-            res = await onError(err, context);
-            isError = true;
-          } else
-            throw err;
-        }
-      else if (context.finalized === false && onNotFound)
-        res = await onNotFound(context);
-      if (res && (context.finalized === false || isError))
-        context.res = res;
+      } else handler = i === middleware.length && next || void 0;
+      if (handler) try {
+        res = await handler(context, () => dispatch(i + 1));
+      } catch (err) {
+        if (err instanceof Error && onError) {
+          context.error = err;
+          res = await onError(err, context);
+          isError = true;
+        } else throw err;
+      }
+      else if (context.finalized === false && onNotFound) res = await onNotFound(context);
+      if (res && (context.finalized === false || isError)) context.res = res;
       return context;
     }
-    __name(dispatch, "dispatch");
   };
-}, "compose");
+};
 
 // node_modules/hono/dist/helper/route/index.js
-var matchedRoutes = /* @__PURE__ */ __name((c) => c.req[GET_MATCH_RESULT][0].map(([[, route]]) => route), "matchedRoutes");
-var routePath = /* @__PURE__ */ __name((c, index) => matchedRoutes(c).at(index ?? c.req.routeIndex)?.path ?? "", "routePath");
+var matchedRoutes = (c) => c.req[GET_MATCH_RESULT][0].map(([[, route]]) => route);
+var routePath = (c, index) => matchedRoutes(c).at(index ?? c.req.routeIndex)?.path ?? "";
 
 // node_modules/hono/dist/router.js
 var METHODS = [
@@ -1093,34 +1008,30 @@ var METHODS = [
   "query"
 ];
 var MESSAGE_MATCHER_IS_ALREADY_BUILT = "Can not add a route since the matcher is already built.";
-var UnsupportedPathError = /* @__PURE__ */ __name(class extends Error {
-}, "UnsupportedPathError");
+var UnsupportedPathError = class extends Error {
+};
 
 // node_modules/hono/dist/utils/constants.js
 var COMPOSED_HANDLER = "__COMPOSED_HANDLER";
 
 // node_modules/hono/dist/utils/mount.js
-var countTrailingSlashes = /* @__PURE__ */ __name((path) => {
+var countTrailingSlashes = (path) => {
   let index = path.length;
-  while (index > 0 && path.charCodeAt(index - 1) === 47)
-    index--;
+  while (index > 0 && path.charCodeAt(index - 1) === 47) index--;
   return path.length - index;
-}, "countTrailingSlashes");
-var getPathPrefixLength = /* @__PURE__ */ __name((c, pathPrefix, routePath2) => {
-  if (!/[:*]/.test(pathPrefix))
-    return pathPrefix.length;
+};
+var getPathPrefixLength = (c, pathPrefix, routePath2) => {
+  if (!/[:*]/.test(pathPrefix)) return pathPrefix.length;
   const path = c.req.path;
   const matchResult = c.req[GET_MATCH_RESULT];
   const paramNames = /* @__PURE__ */ new Set();
   let length = 0;
   for (const part of splitRoutingPath(pathPrefix)) {
-    if (part[0] === ":" && part.endsWith("}?"))
-      throw new Error(`mount(): Optional regular expression parameters are not supported in "${routePath2}".`);
+    if (part[0] === ":" && part.endsWith("}?")) throw new Error(`mount(): Optional regular expression parameters are not supported in "${routePath2}".`);
     const pattern = getPattern(part);
     if (pattern && pattern !== "*") {
       const name = pattern[1];
-      if (paramNames.has(name))
-        throw new Error(`mount(): Duplicate path parameter "${name}" in "${routePath2}".`);
+      if (paramNames.has(name)) throw new Error(`mount(): Duplicate path parameter "${name}" in "${routePath2}".`);
       paramNames.add(name);
     }
     if (pattern && pattern !== "*" && pattern[2] !== true) {
@@ -1129,25 +1040,20 @@ var getPathPrefixLength = /* @__PURE__ */ __name((c, pathPrefix, routePath2) => 
     } else if (pattern || part.endsWith("*")) {
       const end = path.indexOf("/", length + 1);
       length = end === -1 ? path.length : end;
-    } else
-      length += part.length + 1;
+    } else length += part.length + 1;
   }
   return length;
-}, "getPathPrefixLength");
-var createMountedRequest = /* @__PURE__ */ __name((c, pathPrefix, routePath2) => {
-  if (/[^/]\*$/.test(routePath2))
-    throw new Error(`mount(): Wildcard must follow "/" in "${routePath2}".`);
+};
+var createMountedRequest = (c, pathPrefix, routePath2) => {
+  if (/[^/]\*$/.test(routePath2)) throw new Error(`mount(): Wildcard must follow "/" in "${routePath2}".`);
   const prefixLength = getPathPrefixLength(c, pathPrefix, routePath2);
   const path = c.req.path.slice(prefixLength) || "/";
-  if (prefixLength > c.req.path.length || path[0] !== "/" || /\/(?:\.|%2e){1,2}(?:\/|$)/i.test(path))
-    throw new HTTPException(400, { message: "Invalid mounted path" });
+  if (prefixLength > c.req.path.length || path[0] !== "/" || /\/(?:\.|%2e){1,2}(?:\/|$)/i.test(path)) throw new HTTPException(400, { message: "Invalid mounted path" });
   const rawUrl = c.req.raw.url;
-  if (/^[^/?#]*\/\/[^/?#\\]*[?#\\]/.test(rawUrl))
-    throw new HTTPException(400, { message: "Invalid mounted path" });
+  if (/^[^/?#]*\/\/[^/?#\\]*[?#\\]/.test(rawUrl)) throw new HTTPException(400, { message: "Invalid mounted path" });
   const rawPathEnd = rawUrl.search(/[?#]/);
   const rawTrailingSlashes = countTrailingSlashes(rawPathEnd === -1 ? rawUrl : rawUrl.slice(0, rawPathEnd));
-  if (rawTrailingSlashes > 1 && countTrailingSlashes(c.req.path) === rawTrailingSlashes - 1)
-    throw new HTTPException(400, { message: "Invalid mounted path" });
+  if (rawTrailingSlashes > 1 && countTrailingSlashes(c.req.path) === rawTrailingSlashes - 1) throw new HTTPException(400, { message: "Invalid mounted path" });
   const url = new URL(rawUrl);
   url.pathname = path.replace(/[\\\t\n\r]/g, encodeURIComponent);
   if (path.includes("%")) {
@@ -1157,26 +1063,25 @@ var createMountedRequest = /* @__PURE__ */ __name((c, pathPrefix, routePath2) =>
     } catch {
     }
     if (decoded === void 0) {
-      if (tryDecode(url.pathname, (value) => decodeURI(value.replace(/%25/g, "%2525"))) !== path)
-        throw new HTTPException(400, { message: "Invalid mounted path" });
+      if (tryDecode(url.pathname, (value) => decodeURI(value.replace(/%25/g, "%2525"))) !== path) throw new HTTPException(400, { message: "Invalid mounted path" });
     }
   }
   return new Request(url, c.req.raw);
-}, "createMountedRequest");
+};
 
 // node_modules/hono/dist/hono-base.js
-var notFoundHandler = /* @__PURE__ */ __name((c) => {
+var notFoundHandler = (c) => {
   return c.text("404 Not Found", 404);
-}, "notFoundHandler");
-var errorHandler = /* @__PURE__ */ __name((err, c) => {
+};
+var errorHandler = (err, c) => {
   if ("getResponse" in err) {
     const res = err.getResponse();
     return c.newResponse(res.body, res);
   }
   console.error(err);
   return c.text("Internal Server Error", 500);
-}, "errorHandler");
-var Hono = /* @__PURE__ */ __name(class Hono2 {
+};
+var Hono = class Hono2 {
   get;
   post;
   put;
@@ -1196,10 +1101,8 @@ var Hono = /* @__PURE__ */ __name(class Hono2 {
     [...METHODS, "all"].forEach((method) => {
       this[method] = (args1, ...args) => {
         const methodName = method.toUpperCase();
-        if (typeof args1 === "string")
-          this.#path = args1;
-        else
-          this.#addRoute(methodName, this.#path, args1);
+        if (typeof args1 === "string") this.#path = args1;
+        else this.#addRoute(methodName, this.#path, args1);
         args.forEach((handler) => {
           this.#addRoute(methodName, this.#path, handler);
         });
@@ -1211,15 +1114,13 @@ var Hono = /* @__PURE__ */ __name(class Hono2 {
         this.#path = p;
         for (const m of [method].flat()) {
           const methodName = m.toUpperCase();
-          for (const handler of handlers)
-            this.#addRoute(methodName, this.#path, handler);
+          for (const handler of handlers) this.#addRoute(methodName, this.#path, handler);
         }
       }
       return this;
     };
     this.use = (arg1, ...handlers) => {
-      if (typeof arg1 === "string")
-        this.#path = arg1;
+      if (typeof arg1 === "string") this.#path = arg1;
       else {
         this.#path = "*";
         handlers.unshift(arg1);
@@ -1267,10 +1168,9 @@ var Hono = /* @__PURE__ */ __name(class Hono2 {
     const subApp = this.basePath(path);
     app2.routes.map((r) => {
       let handler;
-      if (app2.errorHandler === errorHandler)
-        handler = r.handler;
+      if (app2.errorHandler === errorHandler) handler = r.handler;
       else {
-        handler = /* @__PURE__ */ __name(async (c, next) => (await compose([], app2.errorHandler)(c, () => r.handler(c, next))).res, "handler");
+        handler = async (c, next) => (await compose([], app2.errorHandler)(c, () => r.handler(c, next))).res;
         handler[COMPOSED_HANDLER] = r.handler;
       }
       subApp.#addRoute(r.method, r.path, handler, r.basePath);
@@ -1374,14 +1274,11 @@ var Hono = /* @__PURE__ */ __name(class Hono2 {
     let replaceRequest;
     let optionHandler;
     if (options) {
-      if (typeof options === "function")
-        optionHandler = options;
+      if (typeof options === "function") optionHandler = options;
       else {
         optionHandler = options.optionHandler;
-        if (options.replaceRequest === false)
-          replaceRequest = /* @__PURE__ */ __name((request) => request, "replaceRequest");
-        else
-          replaceRequest = options.replaceRequest;
+        if (options.replaceRequest === false) replaceRequest = (request) => request;
+        else replaceRequest = options.replaceRequest;
       }
     }
     const getOptions = optionHandler ? (c) => {
@@ -1395,16 +1292,15 @@ var Hono = /* @__PURE__ */ __name(class Hono2 {
       }
       return [c.env, executionContext];
     };
-    const defaultReplaceRequest = /* @__PURE__ */ __name((c) => {
+    const defaultReplaceRequest = (c) => {
       const mountedRoutePath = routePath(c);
       return createMountedRequest(c, mountedRoutePath.replace(/\/?\*$/, ""), mountedRoutePath);
-    }, "defaultReplaceRequest");
-    const handler = /* @__PURE__ */ __name(async (c, next) => {
+    };
+    const handler = async (c, next) => {
       const res = await applicationHandler(replaceRequest ? replaceRequest(c.req.raw) : defaultReplaceRequest(c), ...getOptions(c));
-      if (res)
-        return res;
+      if (res) return res;
       await next();
-    }, "handler");
+    };
     this.#addRoute("ALL", /(?:^|\/)\*$/.test(path) ? path : mergePath(path, "*"), handler);
     return this;
   }
@@ -1420,19 +1316,17 @@ var Hono = /* @__PURE__ */ __name(class Hono2 {
     this.routes.push(r);
   }
   #handleError(err, c) {
-    if (err instanceof Error)
-      return this.errorHandler(err, c);
+    if (err instanceof Error) return this.errorHandler(err, c);
     throw err;
   }
   #dispatch(request, executionCtx, env, method) {
-    if (method === "HEAD")
-      return (async () => {
-        const res = await this.#dispatch(request, executionCtx, env, "GET");
-        const headRes = new Response(null, res);
-        res.body?.cancel().catch(() => {
-        });
-        return headRes;
-      })();
+    if (method === "HEAD") return (async () => {
+      const res = await this.#dispatch(request, executionCtx, env, "GET");
+      const headRes = new Response(null, res);
+      res.body?.cancel().catch(() => {
+      });
+      return headRes;
+    })();
     const path = this.getPath(request, { env });
     const matchResult = this.router.match(method, path);
     const c = new Context(request, {
@@ -1457,8 +1351,7 @@ var Hono = /* @__PURE__ */ __name(class Hono2 {
     return (async () => {
       try {
         const context = await composed(c);
-        if (!context.finalized)
-          throw new Error("Context is not finalized. Did you forget to return a Response object or `await next()`?");
+        if (!context.finalized) throw new Error("Context is not finalized. Did you forget to return a Response object or `await next()`?");
         return context.res;
       } catch (err) {
         return this.#handleError(err, c);
@@ -1492,8 +1385,7 @@ var Hono = /* @__PURE__ */ __name(class Hono2 {
   * @see https://hono.dev/docs/api/hono#request
   */
   request = (input, requestInit, Env, executionCtx) => {
-    if (input instanceof Request)
-      return this.fetch(requestInit ? new Request(input, requestInit) : input, Env, executionCtx);
+    if (input instanceof Request) return this.fetch(requestInit ? new Request(input, requestInit) : input, Env, executionCtx);
     input = input.toString();
     return this.fetch(new Request(/^https?:\/\//.test(input) ? input : `http://localhost${mergePath("/", input)}`, requestInit), Env, executionCtx);
   };
@@ -1519,54 +1411,44 @@ var Hono = /* @__PURE__ */ __name(class Hono2 {
       event.respondWith(this.#dispatch(event.request, event, void 0, event.request.method));
     });
   };
-}, "Hono");
+};
 
 // node_modules/hono/dist/router/utils.js
-var createNullObject = /* @__PURE__ */ __name(() => /* @__PURE__ */ Object.create(null), "createNullObject");
+var createNullObject = () => /* @__PURE__ */ Object.create(null);
 
 // node_modules/hono/dist/router/reg-exp-router/matcher.js
 var emptyParam = [];
 function match(method, path) {
   const matchers = this.buildAllMatchers();
-  const match2 = /* @__PURE__ */ __name((method2, path2) => {
+  const match2 = ((method2, path2) => {
     const matcher = matchers[method2] || matchers["ALL"];
     const staticMatch = matcher[2][path2];
-    if (staticMatch)
-      return staticMatch;
+    if (staticMatch) return staticMatch;
     const match3 = path2.match(matcher[0]);
-    if (!match3)
-      return [[], emptyParam];
+    if (!match3) return [[], emptyParam];
     const index = match3.indexOf("", 1);
     return [matcher[1][index], match3];
-  }, "match");
+  });
   this.match = match2;
   return match2(method, path);
 }
-__name(match, "match");
 
 // node_modules/hono/dist/router/reg-exp-router/node.js
 var LABEL_REG_EXP_STR = "[^/]+";
 var ONLY_WILDCARD_REG_EXP_STR = "[^]*";
 var TAIL_WILDCARD_REG_EXP_STR = "(?:|/[^]*)";
-var PATH_ERROR = Symbol();
+var PATH_ERROR = /* @__PURE__ */ Symbol();
 var regExpMetaChars = /* @__PURE__ */ new Set(".\\+*[^]$()");
 function compareKey(a, b) {
-  if (a.length === 1)
-    return b.length === 1 ? a < b ? -1 : 1 : -1;
-  if (b.length === 1)
-    return 1;
-  if (a === "[^]*" || a === "(?:|/[^]*)")
-    return b === "[^]*" ? -1 : 1;
-  else if (b === "[^]*" || b === "(?:|/[^]*)")
-    return -1;
-  if (a === "[^/]+")
-    return 1;
-  else if (b === "[^/]+")
-    return -1;
+  if (a.length === 1) return b.length === 1 ? a < b ? -1 : 1 : -1;
+  if (b.length === 1) return 1;
+  if (a === "[^]*" || a === "(?:|/[^]*)") return b === "[^]*" ? -1 : 1;
+  else if (b === "[^]*" || b === "(?:|/[^]*)") return -1;
+  if (a === "[^/]+") return 1;
+  else if (b === "[^/]+") return -1;
   return a.length === b.length ? a < b ? -1 : 1 : b.length - a.length;
 }
-__name(compareKey, "compareKey");
-var Node = /* @__PURE__ */ __name(class Node2 {
+var Node = class Node2 {
   #index;
   #varIndex;
   #children = createNullObject();
@@ -1592,21 +1474,16 @@ var Node = /* @__PURE__ */ __name(class Node2 {
         const name = pattern[1];
         let regexpStr = pattern[2] || "[^/]+";
         if (name && pattern[2]) {
-          if (new RegExp(regexpStr).test(""))
-            throw PATH_ERROR;
+          if (new RegExp(regexpStr).test("")) throw PATH_ERROR;
           regexpStr = regexpStr.replace(/^\((?!\?:)(?=[^)]+\)$)/, "(?:");
-          if (/\((?!\?:)/.test(regexpStr))
-            throw PATH_ERROR;
-          if (regexpStr.length === 1 && regExpMetaChars.has(regexpStr))
-            throw PATH_ERROR;
+          if (/\((?!\?:)/.test(regexpStr)) throw PATH_ERROR;
+          if (regexpStr.length === 1 && regExpMetaChars.has(regexpStr)) throw PATH_ERROR;
         }
         keys.push(regexpStr);
         nextNode = node.#children[regexpStr];
         if (!nextNode) {
           if (regexpStr !== "[^]*" && regexpStr !== "(?:|/[^]*)") {
-            for (const k in node.#children)
-              if ((regexpStr.length > 1 || k.length > 1) && k !== "[^]*" && k !== "(?:|/[^]*)")
-                throw PATH_ERROR;
+            for (const k in node.#children) if ((regexpStr.length > 1 || k.length > 1) && k !== "[^]*" && k !== "(?:|/[^]*)") throw PATH_ERROR;
           }
           nextNode = node.#children[regexpStr] = new Node2();
         }
@@ -1618,16 +1495,13 @@ var Node = /* @__PURE__ */ __name(class Node2 {
         keys.push(token);
         nextNode = node.#children[token];
         if (!nextNode) {
-          for (const k in node.#children)
-            if (k.length > 1 && k !== "[^]*" && k !== "(?:|/[^]*)")
-              throw PATH_ERROR;
+          for (const k in node.#children) if (k.length > 1 && k !== "[^]*" && k !== "(?:|/[^]*)") throw PATH_ERROR;
           nextNode = node.#children[token] = new Node2();
         }
       }
       node = nextNode;
     }
-    if (node.#index !== void 0)
-      throw PATH_ERROR;
+    if (node.#index !== void 0) throw PATH_ERROR;
     node.#index = index;
   }
   buildRegExpStr() {
@@ -1636,18 +1510,15 @@ var Node = /* @__PURE__ */ __name(class Node2 {
       const childStr = c.buildRegExpStr();
       return childStr === "" ? "" : (typeof c.#varIndex === "number" ? `(${k})@${c.#varIndex}` : regExpMetaChars.has(k) ? `\\${k}` : k) + childStr;
     }).filter(Boolean);
-    if (typeof this.#index === "number" && this.#index !== -1)
-      strList.unshift(`#${this.#index}`);
-    if (strList.length === 0)
-      return "";
-    if (strList.length === 1)
-      return strList[0];
+    if (typeof this.#index === "number" && this.#index !== -1) strList.unshift(`#${this.#index}`);
+    if (strList.length === 0) return "";
+    if (strList.length === 1) return strList[0];
     return "(?:" + strList.join("|") + ")";
   }
-}, "Node");
+};
 
 // node_modules/hono/dist/router/reg-exp-router/trie.js
-var Trie = /* @__PURE__ */ __name(class {
+var Trie = class {
   #context = { varIndex: 0 };
   #root = new Node();
   #index = 0;
@@ -1675,17 +1546,15 @@ var Trie = /* @__PURE__ */ __name(class {
         replaced = true;
         return mark;
       });
-      if (!replaced)
-        break;
+      if (!replaced) break;
     }
     const tokens = markedPath.match(/(?::[^\/]+)|(?:\/\*$)|./gs) || [];
     for (let i = groups.length - 1; i >= 0; i--) {
       const [mark] = groups[i];
-      for (let j = tokens.length - 1; j >= 0; j--)
-        if (tokens[j].indexOf(mark) !== -1) {
-          tokens[j] = tokens[j].replace(mark, groups[i][1]);
-          break;
-        }
+      for (let j = tokens.length - 1; j >= 0; j--) if (tokens[j].indexOf(mark) !== -1) {
+        tokens[j] = tokens[j].replace(mark, groups[i][1]);
+        break;
+      }
     }
     this.#root.insert(tokens, this.#index, paramAssoc, this.#context, keys);
     this.paths[path] = [
@@ -1696,12 +1565,11 @@ var Trie = /* @__PURE__ */ __name(class {
   }
   buildRegExp() {
     let regexp = this.#root.buildRegExpStr();
-    if (regexp === "")
-      return [
-        /^$/,
-        [],
-        []
-      ];
+    if (regexp === "") return [
+      /^$/,
+      [],
+      []
+    ];
     let captureIndex = 0;
     const indexReplacementMap = [];
     const paramReplacementMap = [];
@@ -1722,23 +1590,19 @@ var Trie = /* @__PURE__ */ __name(class {
       paramReplacementMap
     ];
   }
-}, "Trie");
+};
 
 // node_modules/hono/dist/router/reg-exp-router/router.js
 function endsWithWildcard(keys) {
   const tail = keys[keys.length - 1];
   return tail === "[^]*" || tail === "(?:|/[^]*)";
 }
-__name(endsWithWildcard, "endsWithWildcard");
 function covers(wildcard, target) {
   const last = wildcard.length - 1;
-  for (let i = 0; i < last; i++)
-    if (wildcard[i] !== target[i])
-      return false;
+  for (let i = 0; i < last; i++) if (wildcard[i] !== target[i]) return false;
   return wildcard[last] === "[^]*" || target.length === last || target[last] === "/";
 }
-__name(covers, "covers");
-var RegExpRouter = /* @__PURE__ */ __name(class {
+var RegExpRouter = class {
   name = "RegExpRouter";
   #handlers;
   #tries;
@@ -1755,31 +1619,25 @@ var RegExpRouter = /* @__PURE__ */ __name(class {
   }
   add(method, path, handler) {
     const handlers = this.#handlers;
-    if (!handlers)
-      throw new Error(MESSAGE_MATCHER_IS_ALREADY_BUILT);
+    if (!handlers) throw new Error(MESSAGE_MATCHER_IS_ALREADY_BUILT);
     const tries = this.#tries;
     if (!handlers[method]) {
       tries[method] = new Trie();
       handlers[method] = [...handlers["ALL"]];
-      for (const p in tries["ALL"].paths)
-        this.#insertPath(method, p);
+      for (const p in tries["ALL"].paths) this.#insertPath(method, p);
     }
-    if (path === "/*")
-      path = "*";
+    if (path === "/*") path = "*";
     const methods = method === "ALL" ? Object.keys(handlers) : [method];
     const paths = checkOptionalParameter(path) || [path];
-    for (const path2 of paths)
-      for (const m of methods) {
-        if (!tries[m].paths[path2])
-          this.#insertPath(m, path2);
-        handlers[m].push([handler, path2]);
-      }
+    for (const path2 of paths) for (const m of methods) {
+      if (!tries[m].paths[path2]) this.#insertPath(m, path2);
+      handlers[m].push([handler, path2]);
+    }
   }
   match = match;
   buildAllMatchers() {
     const matchers = createNullObject();
-    for (const method of Object.keys(this.#handlers))
-      matchers[method] = this.#buildMatcher(method);
+    for (const method of Object.keys(this.#handlers)) matchers[method] = this.#buildMatcher(method);
     this.#handlers = this.#tries = void 0;
     return matchers;
   }
@@ -1801,15 +1659,12 @@ var RegExpRouter = /* @__PURE__ */ __name(class {
     for (const path in trie.paths) {
       const [index, , keys] = trie.paths[path];
       const indexes = [...own[path]];
-      for (const p of wildcards)
-        if (p !== path && covers(trie.paths[p][2], keys))
-          indexes.push(...own[p]);
+      for (const p of wildcards) if (p !== path && covers(trie.paths[p][2], keys)) indexes.push(...own[p]);
       const data = indexes.sort((a, b) => a - b).map((i) => entries[i]);
       if (index === -1) {
         const last = Math.max(-1, ...data.flatMap(([, map]) => Object.values(map)));
         staticMap[path] = [data, last === -1 ? emptyParam : path.match(regexp).slice(0, last + 1)];
-      } else
-        handlerData[index] = data;
+      } else handlerData[index] = data;
     }
     return [
       regexp,
@@ -1817,10 +1672,10 @@ var RegExpRouter = /* @__PURE__ */ __name(class {
       staticMap
     ];
   }
-}, "RegExpRouter");
+};
 
 // node_modules/hono/dist/router/smart-router/router.js
-var SmartRouter = /* @__PURE__ */ __name(class {
+var SmartRouter = class {
   name = "SmartRouter";
   #routers = [];
   #routes = [];
@@ -1828,8 +1683,7 @@ var SmartRouter = /* @__PURE__ */ __name(class {
     this.#routers = init.routers;
   }
   add(method, path, handler) {
-    if (!this.#routes)
-      throw new Error(MESSAGE_MATCHER_IS_ALREADY_BUILT);
+    if (!this.#routes) throw new Error(MESSAGE_MATCHER_IS_ALREADY_BUILT);
     this.#routes.push([
       method,
       path,
@@ -1837,8 +1691,7 @@ var SmartRouter = /* @__PURE__ */ __name(class {
     ]);
   }
   match(method, path) {
-    if (!this.#routes)
-      throw new Error("Fatal error");
+    if (!this.#routes) throw new Error("Fatal error");
     const routers = this.#routers;
     const routes = this.#routes;
     const len = routers.length;
@@ -1847,12 +1700,10 @@ var SmartRouter = /* @__PURE__ */ __name(class {
     for (; i < len; i++) {
       const router = routers[i];
       try {
-        for (let i2 = 0, len2 = routes.length; i2 < len2; i2++)
-          router.add(...routes[i2]);
+        for (let i2 = 0, len2 = routes.length; i2 < len2; i2++) router.add(...routes[i2]);
         res = router.match(method, path);
       } catch (e) {
-        if (e instanceof UnsupportedPathError)
-          continue;
+        if (e instanceof UnsupportedPathError) continue;
         throw e;
       }
       this.match = router.match.bind(router);
@@ -1860,22 +1711,20 @@ var SmartRouter = /* @__PURE__ */ __name(class {
       this.#routes = void 0;
       break;
     }
-    if (i === len)
-      throw new Error("Fatal error");
+    if (i === len) throw new Error("Fatal error");
     this.name = `SmartRouter + ${this.activeRouter.name}`;
     return res;
   }
   get activeRouter() {
-    if (this.#routes || this.#routers.length !== 1)
-      throw new Error("No active router has been determined yet.");
+    if (this.#routes || this.#routers.length !== 1) throw new Error("No active router has been determined yet.");
     return this.#routers[0];
   }
-}, "SmartRouter");
+};
 
 // node_modules/hono/dist/router/trie-router/node.js
 var emptyParams = createNullObject();
 var order = 0;
-var Node3 = /* @__PURE__ */ __name(class Node4 {
+var Node3 = class Node4 {
   #methods = [];
   #children = createNullObject();
   #patterns = [];
@@ -1897,8 +1746,7 @@ var Node3 = /* @__PURE__ */ __name(class Node4 {
         curNode.#patterns.push(child);
       }
       curNode = child;
-      if (isParam)
-        possibleKeys.add(pattern[1]);
+      if (isParam) possibleKeys.add(pattern[1]);
     }
     const methodMap = createNullObject();
     methodMap[method] = {
@@ -1940,11 +1788,9 @@ var Node3 = /* @__PURE__ */ __name(class Node4 {
         if (nextNode) {
           nextNode.#params = node.#params;
           if (isLast) {
-            if (nextNode.#children["*"])
-              this.#pushHandlerSets(handlerSets, nextNode.#children["*"], method, node.#params);
+            if (nextNode.#children["*"]) this.#pushHandlerSets(handlerSets, nextNode.#children["*"], method, node.#params);
             this.#pushHandlerSets(handlerSets, nextNode, method, node.#params);
-          } else
-            tempNodes.push(nextNode);
+          } else tempNodes.push(nextNode);
         }
         for (const child of node.#patterns) {
           const pattern = child.#pattern;
@@ -1960,8 +1806,7 @@ var Node3 = /* @__PURE__ */ __name(class Node4 {
             continue;
           }
           const [, name, matcher] = pattern;
-          if (!part && matcher === true)
-            continue;
+          if (!part && matcher === true) continue;
           if (matcher !== true) {
             if (!partOffsets) {
               partOffsets = [];
@@ -1974,11 +1819,9 @@ var Node3 = /* @__PURE__ */ __name(class Node4 {
             const restPathString = path.slice(partOffsets[i]);
             const m = matcher.exec(restPathString);
             if (m) {
-              if (!Object.hasOwn(params, name))
-                params[name] = m[0];
+              if (!Object.hasOwn(params, name)) params[name] = m[0];
               this.#pushHandlerSets(handlerSets, child, method, node.#params, params);
-              if (m[0].length === restPathString.length && child.#children["*"])
-                this.#pushHandlerSets(handlerSets, child.#children["*"], method, node.#params, params);
+              if (m[0].length === restPathString.length && child.#children["*"]) this.#pushHandlerSets(handlerSets, child.#children["*"], method, node.#params, params);
               for (const _ in child.#children) {
                 child.#params = params;
                 const componentCount = m[0].match(/\//g)?.length ?? 0;
@@ -1989,12 +1832,10 @@ var Node3 = /* @__PURE__ */ __name(class Node4 {
             }
           }
           if (matcher === true || matcher.test(part)) {
-            if (!Object.hasOwn(params, name))
-              params[name] = part;
+            if (!Object.hasOwn(params, name)) params[name] = part;
             if (isLast) {
               this.#pushHandlerSets(handlerSets, child, method, params, node.#params);
-              if (child.#children["*"])
-                this.#pushHandlerSets(handlerSets, child.#children["*"], method, params, node.#params);
+              if (child.#children["*"]) this.#pushHandlerSets(handlerSets, child.#children["*"], method, params, node.#params);
             } else {
               child.#params = params;
               tempNodes.push(child);
@@ -2005,29 +1846,27 @@ var Node3 = /* @__PURE__ */ __name(class Node4 {
       const shifted = curNodesQueue.shift();
       curNodes = shifted ? tempNodes.concat(shifted) : tempNodes;
     }
-    if (handlerSets[1])
-      handlerSets.sort((a, b) => {
-        return a.score - b.score;
-      });
+    if (handlerSets[1]) handlerSets.sort((a, b) => {
+      return a.score - b.score;
+    });
     return [handlerSets.map(({ handler, params }) => [handler, params])];
   }
-}, "Node");
+};
 
 // node_modules/hono/dist/router/trie-router/router.js
-var TrieRouter = /* @__PURE__ */ __name(class {
+var TrieRouter = class {
   name = "TrieRouter";
   #node = new Node3();
   add(method, path, handler) {
-    for (const result of checkOptionalParameter(path) || [path])
-      this.#node.insert(method, result, handler);
+    for (const result of checkOptionalParameter(path) || [path]) this.#node.insert(method, result, handler);
   }
   match(method, path) {
     return this.#node.search(method, path);
   }
-}, "TrieRouter");
+};
 
 // node_modules/hono/dist/hono.js
-var Hono3 = /* @__PURE__ */ __name(class extends Hono {
+var Hono3 = class extends Hono {
   /**
   * Creates an instance of the Hono class.
   *
@@ -2037,7 +1876,7 @@ var Hono3 = /* @__PURE__ */ __name(class extends Hono {
     super(options);
     this.router = options.router ?? new SmartRouter({ routers: [new RegExpRouter(), new TrieRouter()] });
   }
-}, "Hono");
+};
 
 // src/seo/engine.ts
 var CATEGORIES = [
@@ -2056,21 +1895,16 @@ var CATEGORIES = [
 function categoryBySlug(slug) {
   return CATEGORIES.find((c) => c.slug === slug) ?? CATEGORIES[CATEGORIES.length - 1];
 }
-__name(categoryBySlug, "categoryBySlug");
 function slugify(input) {
   return input.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "channel";
 }
-__name(slugify, "slugify");
 function normalizeTagSlug(tag) {
   return tag.replace(/-20\d\d$/, "");
 }
-__name(normalizeTagSlug, "normalizeTagSlug");
 function channelSlug(username, chatId) {
-  if (username)
-    return slugify(username);
+  if (username) return slugify(username);
   return `c-${Math.abs(chatId)}`;
 }
-__name(channelSlug, "channelSlug");
 function categorize(title, username, description) {
   const haystack = ` ${title} ${username ?? ""} ${description} `.toLowerCase();
   let best = "community";
@@ -2079,8 +1913,7 @@ function categorize(title, username, description) {
     let score = 0;
     for (const kw of cat.keywords) {
       const re = new RegExp(`(?<![a-z0-9])${kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z0-9])`);
-      if (re.test(haystack))
-        score += kw.includes(" ") ? 3 : kw.length <= 3 ? 1 : 2;
+      if (re.test(haystack)) score += kw.includes(" ") ? 3 : kw.length <= 3 ? 1 : 2;
     }
     if (score > bestScore) {
       bestScore = score;
@@ -2089,7 +1922,6 @@ function categorize(title, username, description) {
   }
   return best;
 }
-__name(categorize, "categorize");
 var NICHE_TERMS = {
   entertainment: "entertainment",
   "videos-media": "video",
@@ -2108,8 +1940,7 @@ function extractKeywords(title, username, description, category) {
   const cat = categoryBySlug(category);
   const words = `${title} ${description}`.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length >= 3 && !STOPWORDS.has(w) && !BLOCKED_TAG_TERMS.includes(w) && !/^20\d\d$/.test(w));
   const freq = /* @__PURE__ */ new Map();
-  for (const w of words)
-    freq.set(w, (freq.get(w) ?? 0) + 1);
+  for (const w of words) freq.set(w, (freq.get(w) ?? 0) + 1);
   const topWords = [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([w]) => w);
   const phrases = [];
   const cleanTitle = title.replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\b20\d\d\b/g, "").replace(/\s+/g, " ").trim();
@@ -2145,48 +1976,37 @@ function extractKeywords(title, username, description, category) {
       `top ${niche} telegram channels`
     );
   }
-  for (const w of topWords)
-    phrases.push(`${w} telegram channel`);
+  for (const w of topWords) phrases.push(`${w} telegram channel`);
   const seen = /* @__PURE__ */ new Set();
   const tags = [];
   for (const p of phrases) {
-    if (BLOCKED_TAG_TERMS.some((t) => new RegExp(`(?<![a-z0-9])${t}(?![a-z0-9])`).test(p.toLowerCase())))
-      continue;
+    if (BLOCKED_TAG_TERMS.some((t) => new RegExp(`(?<![a-z0-9])${t}(?![a-z0-9])`).test(p.toLowerCase()))) continue;
     const s = slugify(p);
     if (s && !seen.has(s)) {
       seen.add(s);
       tags.push(s);
     }
-    if (tags.length >= 12)
-      break;
+    if (tags.length >= 12) break;
   }
   return tags.slice(0, Math.max(8, Math.min(12, tags.length)));
 }
-__name(extractKeywords, "extractKeywords");
 function tagLabel(tagSlug) {
   return tagSlug.split("-").map((w) => w === "t" ? "t" : w).join(" ").replace(/\b\w/g, (c) => c.toUpperCase()).replace(/T\.me/i, "t.me");
 }
-__name(tagLabel, "tagLabel");
 function formatCount(n) {
-  if (n >= 1e6)
-    return `${trimZero(n / 1e6)}M`;
-  if (n >= 1e3)
-    return `${trimZero(n / 1e3)}K`;
+  if (n >= 1e6) return `${trimZero(n / 1e6)}M`;
+  if (n >= 1e3) return `${trimZero(n / 1e3)}K`;
   return String(n);
 }
-__name(formatCount, "formatCount");
 function trimZero(v) {
   return v.toFixed(1).replace(/\.0$/, "");
 }
-__name(trimZero, "trimZero");
 function clamp(text, max) {
-  if (text.length <= max)
-    return text;
+  if (text.length <= max) return text;
   const cut = text.slice(0, max - 1);
   const lastSpace = cut.lastIndexOf(" ");
   return (lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trim() + "\u2026";
 }
-__name(clamp, "clamp");
 function channelSeo(input) {
   const cat = categoryBySlug(input.category);
   const isAdult = input.isAdult ?? input.category === "adult";
@@ -2206,12 +2026,9 @@ function channelSeo(input) {
   if (description.length > 155) {
     description = `${input.title} (${handle}): ${membersExact} subscribers${rankText ? `, ranked ${rankText} in ${cat.name}` : ` in ${cat.name}`}. Stats, rank${isAdult ? " and official 18+ join link" : ", recent posts and official join link"} on ${input.siteName}.`;
   }
-  if (description.length < 140)
-    description += " Join free on Telegram today.";
-  if (description.length > 155)
-    description = clamp(description, 155);
-  if (description.length < 140)
-    description = clamp(description + " Updated automatically as the channel posts and its subscriber count changes over time.", 155);
+  if (description.length < 140) description += " Join free on Telegram today.";
+  if (description.length > 155) description = clamp(description, 155);
+  if (description.length < 140) description = clamp(description + " Updated automatically as the channel posts and its subscriber count changes over time.", 155);
   const verifiedText = input.lastVerifiedAt ? ` Last verified on ${input.lastVerifiedAt}.` : "";
   const localeText = [
     input.countryName ? `listed for a ${input.countryName} audience` : "",
@@ -2245,7 +2062,6 @@ function channelSeo(input) {
   ];
   return { title, description, h1, summary, about, faqs };
 }
-__name(channelSeo, "channelSeo");
 
 // src/db.ts
 var COLS = "id, chat_id, username, slug, title, description, invite_link, member_count, photo_file_id, category, tags, status, clicks, last_active_at, last_refreshed_at, is_nsfw, verified, lang, last_verified_at, country_code, posts_synced_at, added_by_tg_id, created_at, updated_at";
@@ -2312,36 +2128,31 @@ async function upsertChannel(db, input, nowIso) {
     ).run();
   }
   const row = await getChannelByChatId(db, input.chat_id);
-  if (!row)
-    throw new Error("upsert failed");
+  if (!row) throw new Error("upsert failed");
   return row;
 }
-__name(upsertChannel, "upsertChannel");
 var SEED_PLACEHOLDER_BASE = -9e11;
 var SEED_BATCH_CHUNK = 50;
 var SEED_IN_CHUNK = 90;
 async function seedChannelsBatch(db, inputs, nowIso) {
-  if (inputs.length === 0)
-    return { inserted: 0, updated: 0 };
+  if (inputs.length === 0) return { inserted: 0, updated: 0 };
   const slugs = [...new Set(inputs.map((i) => i.username.toLowerCase()))];
   const existingBySlug = /* @__PURE__ */ new Map();
   for (let i = 0; i < slugs.length; i += SEED_IN_CHUNK) {
     const chunk = slugs.slice(i, i + SEED_IN_CHUNK);
     const { results } = await db.prepare(`SELECT id, slug, lang FROM channels WHERE slug IN (${chunk.map(() => "?").join(",")})`).bind(...chunk).all();
-    for (const r of results)
-      existingBySlug.set(r.slug, { id: r.id, lang: r.lang });
+    for (const r of results) existingBySlug.set(r.slug, { id: r.id, lang: r.lang });
   }
   const { results: placeholderRows } = await db.prepare(`SELECT chat_id FROM channels WHERE chat_id <= ?`).bind(SEED_PLACEHOLDER_BASE).all();
   const usedChatIds = new Set(placeholderRows.map((r) => r.chat_id));
   let nextPlaceholder = SEED_PLACEHOLDER_BASE;
-  const allocPlaceholder = /* @__PURE__ */ __name(() => {
-    while (usedChatIds.has(nextPlaceholder))
-      nextPlaceholder -= 1;
+  const allocPlaceholder = () => {
+    while (usedChatIds.has(nextPlaceholder)) nextPlaceholder -= 1;
     const id = nextPlaceholder;
     usedChatIds.add(id);
     nextPlaceholder -= 1;
     return id;
-  }, "allocPlaceholder");
+  };
   const statements = [];
   const seenInPayload = /* @__PURE__ */ new Set();
   let inserted = 0;
@@ -2413,23 +2224,18 @@ async function seedChannelsBatch(db, inputs, nowIso) {
   }
   return { inserted, updated };
 }
-__name(seedChannelsBatch, "seedChannelsBatch");
 async function getChannelByChatId(db, chatId) {
   return db.prepare(`SELECT ${COLS} FROM channels WHERE chat_id = ?`).bind(chatId).first();
 }
-__name(getChannelByChatId, "getChannelByChatId");
 async function getChannelBySlug(db, slug) {
   return db.prepare(`SELECT ${COLS} FROM channels WHERE slug = ?`).bind(slug).first();
 }
-__name(getChannelBySlug, "getChannelBySlug");
 async function getChannelByUsername(db, username) {
   return db.prepare(`SELECT ${COLS} FROM channels WHERE lower(username) = lower(?)`).bind(username.replace(/^@/, "")).first();
 }
-__name(getChannelByUsername, "getChannelByUsername");
 async function setChannelStatus(db, chatId, status, nowIso) {
   await db.prepare(`UPDATE channels SET status = ?, updated_at = ? WHERE chat_id = ?`).bind(status, nowIso, chatId).run();
 }
-__name(setChannelStatus, "setChannelStatus");
 async function setChannelCategory(db, channelId, category, tags, nowIso) {
   await db.prepare(
     `UPDATE channels SET category = ?, tags = ?, is_nsfw = ?,
@@ -2440,7 +2246,6 @@ async function setChannelCategory(db, channelId, category, tags, nowIso) {
     await db.prepare(`DELETE FROM channel_posts WHERE channel_id = ?`).bind(channelId).run();
   }
 }
-__name(setChannelCategory, "setChannelCategory");
 async function listAdminChannels(db) {
   const { results } = await db.prepare(
     `SELECT username, title, category, member_count AS members, status
@@ -2448,7 +2253,6 @@ async function listAdminChannels(db) {
   ).all();
   return results;
 }
-__name(listAdminChannels, "listAdminChannels");
 async function removeChannelsByUsernames(db, usernames, nowIso) {
   const removed = [];
   const notFound = [];
@@ -2467,20 +2271,16 @@ async function removeChannelsByUsernames(db, usernames, nowIso) {
   }
   return { removed, not_found: notFound, posts_deleted: postsDeleted };
 }
-__name(removeChannelsByUsernames, "removeChannelsByUsernames");
 async function touchChannelActivity(db, chatId, nowIso) {
   await db.prepare(`UPDATE channels SET last_active_at = ?, updated_at = ? WHERE chat_id = ?`).bind(nowIso, nowIso, chatId).run();
 }
-__name(touchChannelActivity, "touchChannelActivity");
 async function incrementClicks(db, slug) {
   await db.prepare(`UPDATE channels SET clicks = clicks + 1 WHERE slug = ?`).bind(slug).run();
 }
-__name(incrementClicks, "incrementClicks");
 async function listTrending(db, limit) {
   const { results } = await db.prepare(`SELECT ${COLS} FROM channels WHERE status = 'active' ORDER BY member_count DESC, clicks DESC LIMIT ?`).bind(limit).all();
   return results;
 }
-__name(listTrending, "listTrending");
 async function listFastestGrowing(db, limit) {
   const cols = COLS.split(", ").map((col) => `c.${col}`).join(", ");
   const { results } = await db.prepare(
@@ -2503,43 +2303,36 @@ async function listFastestGrowing(db, limit) {
   ).bind(limit).all();
   return results;
 }
-__name(listFastestGrowing, "listFastestGrowing");
 async function listNewest(db, limit) {
   const { results } = await db.prepare(`SELECT ${COLS} FROM channels WHERE status = 'active' ORDER BY created_at DESC, id DESC LIMIT ?`).bind(limit).all();
   return results;
 }
-__name(listNewest, "listNewest");
 async function listByCategory(db, category, limit, offset) {
   const { results } = await db.prepare(
     `SELECT ${COLS} FROM channels WHERE status = 'active' AND category = ? ORDER BY member_count DESC LIMIT ? OFFSET ?`
   ).bind(category, limit, offset).all();
   return results;
 }
-__name(listByCategory, "listByCategory");
 async function countByCategory(db, category) {
   const row = await db.prepare(`SELECT COUNT(*) AS n FROM channels WHERE status = 'active' AND category = ?`).bind(category).first();
   return row?.n ?? 0;
 }
-__name(countByCategory, "countByCategory");
 async function listByTag(db, tag, limit, offset) {
   const { results } = await db.prepare(
     `SELECT ${COLS} FROM channels WHERE status = 'active' AND (tags LIKE ? OR tags LIKE ?) ORDER BY member_count DESC LIMIT ? OFFSET ?`
   ).bind(`%"${tag}"%`, `%"${tag}-20__"%`, limit, offset).all();
   return results;
 }
-__name(listByTag, "listByTag");
 async function countByTag(db, tag) {
   const row = await db.prepare(`SELECT COUNT(*) AS n FROM channels WHERE status = 'active' AND (tags LIKE ? OR tags LIKE ?)`).bind(`%"${tag}"%`, `%"${tag}-20__"%`).first();
   return row?.n ?? 0;
 }
-__name(countByTag, "countByTag");
 async function listRelated(db, category, excludeChatId, limit) {
   const { results } = await db.prepare(
     `SELECT ${COLS} FROM channels WHERE status = 'active' AND category = ? AND chat_id != ? ORDER BY member_count DESC LIMIT ?`
   ).bind(category, excludeChatId, limit).all();
   return results;
 }
-__name(listRelated, "listRelated");
 async function searchChannels(db, query, limit) {
   const like = `%${query.replace(/[%_]/g, "")}%`;
   const { results } = await db.prepare(
@@ -2549,7 +2342,6 @@ async function searchChannels(db, query, limit) {
   ).bind(like, like, like, like, limit).all();
   return results;
 }
-__name(searchChannels, "searchChannels");
 async function siteStats(db) {
   const row = await db.prepare(
     `SELECT COUNT(*) AS channels, COALESCE(SUM(member_count), 0) AS subscribers, COALESCE(SUM(clicks), 0) AS clicks
@@ -2557,12 +2349,10 @@ async function siteStats(db) {
   ).first();
   return row ?? { channels: 0, subscribers: 0, clicks: 0 };
 }
-__name(siteStats, "siteStats");
 async function categoryCounts(db) {
   const { results } = await db.prepare(`SELECT category, COUNT(*) AS n FROM channels WHERE status = 'active' GROUP BY category`).all();
   return new Map(results.map((r) => [r.category, r.n]));
 }
-__name(categoryCounts, "categoryCounts");
 async function sitemapChannels(db, limit, offset) {
   const { results } = await db.prepare(
     `SELECT c.slug AS slug,
@@ -2571,17 +2361,14 @@ async function sitemapChannels(db, limit, offset) {
   ).bind(limit, offset).all();
   return results;
 }
-__name(sitemapChannels, "sitemapChannels");
 async function countActive(db) {
   const row = await db.prepare(`SELECT COUNT(*) AS n FROM channels WHERE status = 'active'`).first();
   return row?.n ?? 0;
 }
-__name(countActive, "countActive");
 async function maxChannelUpdatedAt(db) {
   const row = await db.prepare(`SELECT MAX(updated_at) AS lastmod FROM channels WHERE status = 'active'`).first();
   return row?.lastmod ?? null;
 }
-__name(maxChannelUpdatedAt, "maxChannelUpdatedAt");
 async function categoryLastmods(db) {
   const { results } = await db.prepare(
     `SELECT category, MAX(updated_at) AS lastmod FROM channels
@@ -2591,7 +2378,6 @@ async function categoryLastmods(db) {
     results.filter((r) => r.lastmod).map((r) => [r.category, r.lastmod])
   );
 }
-__name(categoryLastmods, "categoryLastmods");
 async function countryLastmods(db) {
   const { results } = await db.prepare(
     `SELECT lower(country_code) AS code, MAX(updated_at) AS lastmod FROM channels
@@ -2602,7 +2388,6 @@ async function countryLastmods(db) {
     results.filter((r) => r.lastmod).map((r) => [r.code, r.lastmod])
   );
 }
-__name(countryLastmods, "countryLastmods");
 async function tagSitemapStats(db) {
   const { results } = await db.prepare(`SELECT tags, updated_at FROM channels WHERE status = 'active'`).all();
   const stats = /* @__PURE__ */ new Map();
@@ -2621,7 +2406,6 @@ async function tagSitemapStats(db) {
   }
   return stats;
 }
-__name(tagSitemapStats, "tagSitemapStats");
 async function sitemapChannelPageLastmod(db, limit, offset) {
   const row = await db.prepare(
     `SELECT MAX(lastmod) AS lastmod FROM (
@@ -2632,7 +2416,6 @@ async function sitemapChannelPageLastmod(db, limit, offset) {
   ).bind(limit, offset).first();
   return row?.lastmod ?? null;
 }
-__name(sitemapChannelPageLastmod, "sitemapChannelPageLastmod");
 async function categoryRank(db, channel) {
   const row = await db.prepare(
     `SELECT COUNT(*) AS ahead FROM channels
@@ -2654,14 +2437,12 @@ async function categoryRank(db, channel) {
   ).first();
   return (row?.ahead ?? 0) + 1;
 }
-__name(categoryRank, "categoryRank");
 async function memberGrowth(db, channelId) {
   const { results } = await db.prepare(
     `SELECT member_count, captured_at FROM channel_snapshots
        WHERE channel_id = ? ORDER BY captured_at DESC, id DESC LIMIT 2`
   ).bind(channelId).all();
-  if (results.length < 2)
-    return null;
+  if (results.length < 2) return null;
   const [latest, previous] = results;
   return {
     delta: latest.member_count - previous.member_count,
@@ -2671,7 +2452,6 @@ async function memberGrowth(db, channelId) {
     until: latest.captured_at
   };
 }
-__name(memberGrowth, "memberGrowth");
 async function listChannelsForRefresh(db, limit) {
   const { results } = await db.prepare(
     `SELECT ${COLS} FROM channels
@@ -2681,7 +2461,6 @@ async function listChannelsForRefresh(db, limit) {
   ).bind(limit).all();
   return results;
 }
-__name(listChannelsForRefresh, "listChannelsForRefresh");
 async function recordMemberCount(db, channel, memberCount, nowIso) {
   await db.prepare(
     `UPDATE channels SET member_count = ?, last_verified_at = ?, last_refreshed_at = ?, updated_at = ?
@@ -2689,11 +2468,9 @@ async function recordMemberCount(db, channel, memberCount, nowIso) {
   ).bind(memberCount, nowIso, nowIso, nowIso, channel.id).run();
   await db.prepare(`INSERT INTO channel_snapshots (channel_id, slug, member_count, captured_at) VALUES (?, ?, ?, ?)`).bind(channel.id, channel.slug, memberCount, nowIso).run();
 }
-__name(recordMemberCount, "recordMemberCount");
 async function touchRefreshAttempt(db, channelId, nowIso) {
   await db.prepare(`UPDATE channels SET last_verified_at = ?, last_refreshed_at = ? WHERE id = ?`).bind(nowIso, nowIso, channelId).run();
 }
-__name(touchRefreshAttempt, "touchRefreshAttempt");
 var POST_COLS = "p.id, p.channel_id, p.slug, p.tg_msg_id, p.excerpt, p.views, p.published_at";
 var NON_ADULT_JOIN = "JOIN channels c ON c.id = p.channel_id AND c.status = 'active' AND c.is_nsfw = 0 AND c.category != 'adult'";
 async function upsertPost(db, input) {
@@ -2707,7 +2484,6 @@ async function upsertPost(db, input) {
          published_at = excluded.published_at`
   ).bind(input.channel_id, input.slug, input.tg_msg_id, input.excerpt, input.views, input.published_at).run();
 }
-__name(upsertPost, "upsertPost");
 async function prunePosts(db, channelId, keep) {
   await db.prepare(
     `DELETE FROM channel_posts WHERE channel_id = ? AND id NOT IN (
@@ -2716,7 +2492,6 @@ async function prunePosts(db, channelId, keep) {
        )`
   ).bind(channelId, channelId, keep).run();
 }
-__name(prunePosts, "prunePosts");
 async function listPostsForChannel(db, channelId, limit) {
   const { results } = await db.prepare(
     `SELECT ${POST_COLS} FROM channel_posts p ${NON_ADULT_JOIN}
@@ -2724,7 +2499,6 @@ async function listPostsForChannel(db, channelId, limit) {
   ).bind(channelId, limit).all();
   return results;
 }
-__name(listPostsForChannel, "listPostsForChannel");
 async function listLatestPosts(db, limit) {
   const { results } = await db.prepare(
     `SELECT ${POST_COLS}, c.title AS channel_title, c.username AS channel_username,
@@ -2734,7 +2508,6 @@ async function listLatestPosts(db, limit) {
   ).bind(limit).all();
   return results;
 }
-__name(listLatestPosts, "listLatestPosts");
 async function listChannelsForPostSync(db, limit) {
   const { results } = await db.prepare(
     `SELECT ${COLS} FROM channels
@@ -2745,11 +2518,9 @@ async function listChannelsForPostSync(db, limit) {
   ).bind(limit).all();
   return results;
 }
-__name(listChannelsForPostSync, "listChannelsForPostSync");
 async function touchPostsSynced(db, channelId, nowIso) {
   await db.prepare(`UPDATE channels SET posts_synced_at = ? WHERE id = ?`).bind(nowIso, channelId).run();
 }
-__name(touchPostsSynced, "touchPostsSynced");
 async function listByCountry(db, countryCode, limit, offset) {
   const { results } = await db.prepare(
     `SELECT ${COLS} FROM channels
@@ -2758,14 +2529,12 @@ async function listByCountry(db, countryCode, limit, offset) {
   ).bind(countryCode, limit, offset).all();
   return results;
 }
-__name(listByCountry, "listByCountry");
 async function countByCountry(db, countryCode) {
   const row = await db.prepare(
     `SELECT COUNT(*) AS n FROM channels WHERE status = 'active' AND lower(country_code) = lower(?)`
   ).bind(countryCode).first();
   return row?.n ?? 0;
 }
-__name(countByCountry, "countByCountry");
 async function countryCounts(db) {
   const { results } = await db.prepare(
     `SELECT lower(country_code) AS code, COUNT(*) AS n FROM channels
@@ -2774,14 +2543,12 @@ async function countryCounts(db) {
   ).all();
   return new Map(results.map((r) => [r.code, r.n]));
 }
-__name(countryCounts, "countryCounts");
 async function channelSnapshots(db, channelId, limit = 7) {
   const { results } = await db.prepare(
     `SELECT member_count, captured_at FROM channel_snapshots WHERE channel_id = ? ORDER BY captured_at DESC, id DESC LIMIT ?`
   ).bind(channelId, limit).all();
   return results;
 }
-__name(channelSnapshots, "channelSnapshots");
 async function channelPostStats(db, channelId, sinceIso) {
   const row = await db.prepare(
     `SELECT SUM(CASE WHEN published_at >= ? THEN 1 ELSE 0 END) AS posts_last_7d,
@@ -2790,7 +2557,6 @@ async function channelPostStats(db, channelId, sinceIso) {
   ).bind(sinceIso, channelId).first();
   return { posts_last_7d: row?.posts_last_7d ?? 0, last_post_at: row?.last_post_at ?? null };
 }
-__name(channelPostStats, "channelPostStats");
 
 // src/posts.ts
 var POST_EXCERPT_MAX = 350;
@@ -2854,7 +2620,6 @@ var BLOCKED_DOMAINS = [
 function escapeRegExp(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
-__name(escapeRegExp, "escapeRegExp");
 var BLOCKED_WORD_RE = new RegExp(
   `\\b(${BLOCKED_WORDS.map(escapeRegExp).join("|")})\\b`,
   "i"
@@ -2864,32 +2629,24 @@ var BLOCKED_DOMAIN_RE = new RegExp(
   "i"
 );
 function isPostTextAllowed(text) {
-  if (!text.trim())
-    return false;
-  if (BLOCKED_WORD_RE.test(text))
-    return false;
-  if (BLOCKED_DOMAIN_RE.test(text))
-    return false;
+  if (!text.trim()) return false;
+  if (BLOCKED_WORD_RE.test(text)) return false;
+  if (BLOCKED_DOMAIN_RE.test(text)) return false;
   return true;
 }
-__name(isPostTextAllowed, "isPostTextAllowed");
 function sanitizePostExcerpt(raw2, max = POST_EXCERPT_MAX) {
   const text = raw2.replace(/https?:\/\/\S+/gi, " ").replace(/\bwww\.\S+/gi, " ").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim();
-  if (text.length <= max)
-    return text;
+  if (text.length <= max) return text;
   const cut = text.slice(0, max - 1);
   const lastSpace = cut.lastIndexOf(" ");
   return `${(lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd()}\u2026`;
 }
-__name(sanitizePostExcerpt, "sanitizePostExcerpt");
 function truncateForDisplay(excerpt, max = POST_DISPLAY_MAX) {
-  if (excerpt.length <= max)
-    return excerpt;
+  if (excerpt.length <= max) return excerpt;
   const cut = excerpt.slice(0, max - 1);
   const lastSpace = cut.lastIndexOf(" ");
   return `${(lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd()}\u2026`;
 }
-__name(truncateForDisplay, "truncateForDisplay");
 var NAMED_ENTITIES = {
   amp: "&",
   lt: "<",
@@ -2914,18 +2671,14 @@ function decodeHtmlEntities(s) {
     return Number.isFinite(n) && n > 0 && n <= 1114111 ? String.fromCodePoint(n) : " ";
   }).replace(/&([a-zA-Z]+);/g, (whole, name) => NAMED_ENTITIES[name.toLowerCase()] ?? whole);
 }
-__name(decodeHtmlEntities, "decodeHtmlEntities");
 function parseViews(raw2) {
   const m = raw2.trim().replace(/,/g, "").match(/^([\d.]+)\s*([KMB])?$/i);
-  if (!m)
-    return 0;
+  if (!m) return 0;
   const base = parseFloat(m[1]);
-  if (!Number.isFinite(base))
-    return 0;
+  if (!Number.isFinite(base)) return 0;
   const mult = { K: 1e3, M: 1e6, B: 1e9 }[(m[2] ?? "").toUpperCase()] ?? 1;
   return Math.round(base * mult);
 }
-__name(parseViews, "parseViews");
 function parseTmePreview(html, username) {
   const posts = [];
   const blockRe = /data-post="([^"/]+)\/(\d+)"/g;
@@ -2937,22 +2690,18 @@ function parseTmePreview(html, username) {
   const wanted = username.replace(/^@/, "").toLowerCase();
   for (let i = 0; i < starts.length; i++) {
     const start = starts[i];
-    if (start.user.toLowerCase() !== wanted)
-      continue;
+    if (start.user.toLowerCase() !== wanted) continue;
     const segment = html.slice(start.index, starts[i + 1]?.index ?? html.length);
     const textMatch = segment.match(
       /<div class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]*?)<\/div>\s*(?:<div class="tgme_widget_message_(?:footer|reply|forwarded)|<div class="tgme_widget_message_info|<\/div>)/
     ) ?? segment.match(/<div class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]*?)<\/div>/);
-    if (!textMatch)
-      continue;
+    if (!textMatch) continue;
     const rawText = decodeHtmlEntities(
       textMatch[1].replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, " ")
     );
-    if (!isPostTextAllowed(rawText))
-      continue;
+    if (!isPostTextAllowed(rawText)) continue;
     const excerpt = sanitizePostExcerpt(rawText);
-    if (!excerpt)
-      continue;
+    if (!excerpt) continue;
     const viewsMatch = segment.match(/<span class="tgme_widget_message_views">([^<]+)<\/span>/);
     const timeMatch = segment.match(/<time[^>]+datetime="([^"]+)"/);
     const published = timeMatch ? new Date(timeMatch[1]) : null;
@@ -2965,17 +2714,14 @@ function parseTmePreview(html, username) {
   }
   return posts;
 }
-__name(parseTmePreview, "parseTmePreview");
 
 // src/seo/googleIndexing.ts
 function base64Url(data) {
   const bytes = typeof data === "string" ? new TextEncoder().encode(data) : new Uint8Array(data);
   let bin = "";
-  for (const b of bytes)
-    bin += String.fromCharCode(b);
+  for (const b of bytes) bin += String.fromCharCode(b);
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
-__name(base64Url, "base64Url");
 async function getAccessToken(sa, fetchFn) {
   const now = Math.floor(Date.now() / 1e3);
   const header = base64Url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
@@ -3008,22 +2754,17 @@ async function getAccessToken(sa, fetchFn) {
       assertion: jwt
     })
   });
-  if (!res.ok)
-    return null;
+  if (!res.ok) return null;
   const json = await res.json();
   return json.access_token ?? null;
 }
-__name(getAccessToken, "getAccessToken");
 async function notifyGoogleIndexing(saJson, urls, fetchFn = fetch) {
-  if (!saJson || urls.length === 0)
-    return false;
+  if (!saJson || urls.length === 0) return false;
   try {
     const sa = JSON.parse(saJson);
-    if (!sa.client_email || !sa.private_key)
-      return false;
+    if (!sa.client_email || !sa.private_key) return false;
     const token = await getAccessToken(sa, fetchFn);
-    if (!token)
-      return false;
+    if (!token) return false;
     for (const url of urls.slice(0, 10)) {
       await fetchFn("https://indexing.googleapis.com/v3/urlNotifications:publish", {
         method: "POST",
@@ -3036,7 +2777,6 @@ async function notifyGoogleIndexing(saJson, urls, fetchFn = fetch) {
     return false;
   }
 }
-__name(notifyGoogleIndexing, "notifyGoogleIndexing");
 
 // src/telegram.ts
 function createTelegramClient(token, fetchFn = fetch) {
@@ -3052,7 +2792,6 @@ function createTelegramClient(token, fetchFn = fetch) {
     }
     return json.result;
   }
-  __name(call, "call");
   return {
     getChat: (chatId) => call("getChat", { chat_id: chatId }),
     getChatMemberCount: (chatId) => call("getChatMemberCount", { chat_id: chatId }),
@@ -3072,11 +2811,9 @@ function createTelegramClient(token, fetchFn = fetch) {
     }
   };
 }
-__name(createTelegramClient, "createTelegramClient");
 function scrubToken(text, token) {
   return token ? text.split(token).join("[redacted]") : text;
 }
-__name(scrubToken, "scrubToken");
 async function botApiCall(token, method, params, fetchFn) {
   let res;
   try {
@@ -3098,7 +2835,6 @@ async function botApiCall(token, method, params, fetchFn) {
   }
   return json.result;
 }
-__name(botApiCall, "botApiCall");
 function sanitizeWebhookInfo(info) {
   let host = null;
   let path = null;
@@ -3121,11 +2857,9 @@ function sanitizeWebhookInfo(info) {
     allowed_updates: info.allowed_updates ?? null
   };
 }
-__name(sanitizeWebhookInfo, "sanitizeWebhookInfo");
 async function getWebhookInfoSanitized(token, fetchFn = fetch) {
   return sanitizeWebhookInfo(await botApiCall(token, "getWebhookInfo", {}, fetchFn));
 }
-__name(getWebhookInfoSanitized, "getWebhookInfoSanitized");
 var WEBHOOK_ALLOWED_UPDATES = [
   "my_chat_member",
   "channel_post",
@@ -3155,20 +2889,16 @@ async function setupWebhook(token, webhookUrl, secretToken, fetchFn = fetch) {
   }
   return { before, after, verified };
 }
-__name(setupWebhook, "setupWebhook");
 function siteOrigin(env) {
   const domain = (env.SITE_DOMAIN ?? "localhost").replace(/\/$/, "");
   return domain.startsWith("http") ? domain : `https://${domain}`;
 }
-__name(siteOrigin, "siteOrigin");
 function isIndexableDomain(env) {
   const d = env.SITE_DOMAIN ?? "";
   return d.includes(".") && !d.includes("localhost") && !d.includes("example");
 }
-__name(isIndexableDomain, "isIndexableDomain");
 async function pingIndexers(env, urls, fetchFn) {
-  if (!isIndexableDomain(env) || urls.length === 0)
-    return;
+  if (!isIndexableDomain(env) || urls.length === 0) return;
   const origin = siteOrigin(env);
   const host = origin.replace(/^https?:\/\//, "");
   const jobs = [];
@@ -3199,7 +2929,6 @@ async function pingIndexers(env, urls, fetchFn) {
   jobs.push(notifyGoogleIndexing(env.GOOGLE_SA_JSON, urls, fetchFn).catch(() => false));
   await Promise.allSettled(jobs);
 }
-__name(pingIndexers, "pingIndexers");
 async function forwardUpdateToParceria(url, rawBody, fetchFn) {
   try {
     const res = await fetchFn(url, {
@@ -3215,15 +2944,13 @@ async function forwardUpdateToParceria(url, rawBody, fetchFn) {
     console.error("PARCERIA fan-out error", err);
   }
 }
-__name(forwardUpdateToParceria, "forwardUpdateToParceria");
 async function syncChannel(env, client, chatRef, fallbackChat, now, fetchFn, ping = true, addedByTgId) {
   let chat;
   let memberCount = 0;
   try {
     chat = await client.getChat(chatRef);
   } catch {
-    if (!fallbackChat)
-      throw new Error(`getChat failed for ${chatRef}`);
+    if (!fallbackChat) throw new Error(`getChat failed for ${chatRef}`);
     chat = fallbackChat;
   }
   if (!chat.username) {
@@ -3270,23 +2997,18 @@ async function syncChannel(env, client, chatRef, fallbackChat, now, fetchFn, pin
   }
   return row;
 }
-__name(syncChannel, "syncChannel");
 var REFRESH_THROTTLE_MS = 6 * 60 * 60 * 1e3;
 function adminIds(env) {
   return new Set(
     (env.ADMIN_TELEGRAM_IDS ?? "").split(",").map((s) => Number(s.trim())).filter((n) => Number.isFinite(n) && n !== 0)
   );
 }
-__name(adminIds, "adminIds");
 async function storeChannelPost(env, channel, post, now) {
-  if (channel.is_nsfw === 1 || channel.category === "adult")
-    return false;
+  if (channel.is_nsfw === 1 || channel.category === "adult") return false;
   const raw2 = post.text ?? post.caption ?? "";
-  if (!isPostTextAllowed(raw2))
-    return false;
+  if (!isPostTextAllowed(raw2)) return false;
   const excerpt = sanitizePostExcerpt(raw2);
-  if (!excerpt)
-    return false;
+  if (!excerpt) return false;
   const published = post.date && Number.isFinite(post.date) ? new Date(post.date * 1e3) : now;
   await upsertPost(env.DB, {
     channel_id: channel.id,
@@ -3300,7 +3022,6 @@ async function storeChannelPost(env, channel, post, now) {
   await prunePosts(env.DB, channel.id, POSTS_PER_CHANNEL_KEEP);
   return true;
 }
-__name(storeChannelPost, "storeChannelPost");
 var PICKER_CATEGORY_SLUGS = [
   "crypto-trading",
   "tech-ai",
@@ -3322,14 +3043,12 @@ function categoryPickerKeyboard(channel) {
   });
   const rows = [];
   const main = buttons.slice(0, -1);
-  for (let i = 0; i < main.length; i += 2)
-    rows.push(main.slice(i, i + 2));
+  for (let i = 0; i < main.length; i += 2) rows.push(main.slice(i, i + 2));
   rows.push([buttons[buttons.length - 1]]);
   return { inline_keyboard: rows };
 }
-__name(categoryPickerKeyboard, "categoryPickerKeyboard");
 async function sendCategoryPicker(env, client, channel, adderId) {
-  const text = `Channel added to ${env.SITE_NAME ?? "TGIndex"}: ${channel.title}${channel.username ? ` (@${channel.username})` : ""}.
+  const text = `Channel added to ${env.SITE_NAME ?? "TGRank"}: ${channel.title}${channel.username ? ` (@${channel.username})` : ""}.
 Choose its category:`;
   const keyboard = categoryPickerKeyboard(channel);
   const ownerId = [...adminIds(env)][0];
@@ -3344,17 +3063,14 @@ Choose its category:`;
     }
   }
 }
-__name(sendCategoryPicker, "sendCategoryPicker");
 async function handleUpdate(env, client, update, now, fetchFn) {
   const botUsername = (env.BOT_USERNAME ?? "Alisaxsbot").toLowerCase();
   if (update.my_chat_member) {
     const { chat, new_chat_member, from } = update.my_chat_member;
-    if (chat.type !== "channel" && chat.type !== "supergroup")
-      return { action: "ignored-non-channel" };
+    if (chat.type !== "channel" && chat.type !== "supergroup") return { action: "ignored-non-channel" };
     if (new_chat_member.status === "administrator" || new_chat_member.status === "member") {
       const row = await syncChannel(env, client, chat.id, chat, now, fetchFn, true, from?.id);
-      if (!row)
-        return { action: "ignored-private" };
+      if (!row) return { action: "ignored-private" };
       await sendCategoryPicker(env, client, row, from?.id);
       return { action: `indexed:${row.slug}` };
     }
@@ -3369,8 +3085,7 @@ async function handleUpdate(env, client, update, now, fetchFn) {
     const existing = await getChannelByChatId(env.DB, chat.id);
     if (!existing) {
       const row = await syncChannel(env, client, chat.id, chat, now, fetchFn);
-      if (!row)
-        return { action: "ignored-private" };
+      if (!row) return { action: "ignored-private" };
       await storeChannelPost(env, row, update.channel_post, now);
       return { action: `auto-registered:${row.slug}` };
     }
@@ -3378,8 +3093,7 @@ async function handleUpdate(env, client, update, now, fetchFn) {
     const lastRefresh = existing.last_refreshed_at ? Date.parse(existing.last_refreshed_at) : 0;
     if (now.getTime() - lastRefresh >= REFRESH_THROTTLE_MS) {
       const row = await syncChannel(env, client, chat.id, chat, now, fetchFn);
-      if (!row)
-        return { action: "ignored-private" };
+      if (!row) return { action: "ignored-private" };
       await storeChannelPost(env, row, update.channel_post, now);
       return { action: `refreshed:${row.slug}` };
     }
@@ -3389,8 +3103,7 @@ async function handleUpdate(env, client, update, now, fetchFn) {
   if (update.callback_query) {
     const cb = update.callback_query;
     const data = cb.data ?? "";
-    if (!data.startsWith("tgi:cat:"))
-      return { action: "ignored-callback" };
+    if (!data.startsWith("tgi:cat:")) return { action: "ignored-callback" };
     const [, , target, categorySlug] = data.split(":");
     const def = CATEGORIES.find((c) => c.slug === categorySlug);
     if (!def || !target) {
@@ -3432,32 +3145,27 @@ ${link}`
     if (forwardedChat && (forwardedChat.type === "channel" || forwardedChat.type === "supergroup")) {
       const row = await syncChannel(env, client, forwardedChat.id, forwardedChat, now, fetchFn);
       if (!row) {
-        if (isAdmin)
-          await client.sendMessage(msg.chat.id, "\u23ED Skipped: private channel (no public username).").catch(() => void 0);
+        if (isAdmin) await client.sendMessage(msg.chat.id, "\u23ED Skipped: private channel (no public username).").catch(() => void 0);
         return { action: "ignored-private" };
       }
-      if (isAdmin)
-        await client.sendMessage(msg.chat.id, `\u2705 Indexed: ${row.title} \u2192 ${siteOrigin(env)}/channel/${row.slug}`).catch(() => void 0);
+      if (isAdmin) await client.sendMessage(msg.chat.id, `\u2705 Indexed: ${row.title} \u2192 ${siteOrigin(env)}/channel/${row.slug}`).catch(() => void 0);
       return { action: `forward-indexed:${row.slug}` };
     }
     const text = (msg.text ?? "").trim();
-    if (!text.startsWith("/"))
-      return { action: "ignored-message" };
+    if (!text.startsWith("/")) return { action: "ignored-message" };
     const [rawCmd, ...args] = text.split(/\s+/);
     const cmd = rawCmd.toLowerCase().replace(`@${botUsername}`, "");
     if (cmd === "/start" || cmd === "/help") {
-      if (env.PARCERIA_WEBHOOK_URL)
-        return { action: "help-suppressed" };
+      if (env.PARCERIA_WEBHOOK_URL) return { action: "help-suppressed" };
       await client.sendMessage(
         msg.chat.id,
-        `\u{1F44B} ${env.SITE_NAME ?? "TGIndex"} directory bot.
+        `\u{1F44B} ${env.SITE_NAME ?? "TGRank"} directory bot.
 Add @${env.BOT_USERNAME ?? "Alisaxsbot"} as an admin to your channel and it will be listed automatically in seconds.
 Browse: ${siteOrigin(env)}`
       ).catch(() => void 0);
       return { action: "help" };
     }
-    if (!isAdmin)
-      return { action: "ignored-non-admin" };
+    if (!isAdmin) return { action: "ignored-non-admin" };
     if (cmd === "/add") {
       const usernames = args.map((a) => a.replace(/^@/, "")).filter(Boolean);
       const done = [];
@@ -3487,7 +3195,7 @@ Browse: ${siteOrigin(env)}`
       const stats = await siteStats(env.DB);
       await client.sendMessage(
         msg.chat.id,
-        `\u{1F4CA} ${env.SITE_NAME ?? "TGIndex"} stats
+        `\u{1F4CA} ${env.SITE_NAME ?? "TGRank"} stats
 Channels indexed: ${stats.channels}
 Total subscribers: ${stats.subscribers.toLocaleString("en-US")}
 Join clicks: ${stats.clicks}`
@@ -3498,22 +3206,17 @@ Join clicks: ${stats.clicks}`
   }
   return { action: "ignored" };
 }
-__name(handleUpdate, "handleUpdate");
 
 // src/render.ts
 function formatDateEn(iso) {
-  if (!iso)
-    return "";
+  if (!iso) return "";
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime()))
-    return iso.slice(0, 10);
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
-__name(formatDateEn, "formatDateEn");
 function esc(value) {
   return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
-__name(esc, "esc");
 var CSS = `
 :root{
 --page:#0B0E11;--surface:#12161C;--hover:#181E27;--border:rgba(255,255,255,.08);
@@ -3728,15 +3431,14 @@ color:var(--muted);font-size:13px}
 *,*::before,*::after{transition:none!important;animation:none!important}
 }
 `;
-var LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="TGIndex logo"><rect width="512" height="512" rx="112" fill="#229ED9"/><path fill="#ffffff" d="M430 92 356 402c-5 24-20 30-40 19l-108-80-52 50c-6 6-11 11-22 11l8-113 205-185c9-8 2-12-13-4L83 258 8 234c-29-9-30-29 6-43L411 41c25-9 46 6 19 51Z" transform="translate(28 18) scale(0.88)"/><rect x="118" y="428" width="276" height="26" rx="13" fill="#ffffff" opacity="0.92"/><rect x="158" y="466" width="196" height="18" rx="9" fill="#ffffff" opacity="0.55"/></svg>`;
+var LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="TGRank logo"><rect width="512" height="512" rx="112" fill="#229ED9"/><path fill="#ffffff" d="M430 92 356 402c-5 24-20 30-40 19l-108-80-52 50c-6 6-11 11-22 11l8-113 205-185c9-8 2-12-13-4L83 258 8 234c-29-9-30-29 6-43L411 41c25-9 46 6 19 51Z" transform="translate(28 18) scale(0.88)"/><rect x="118" y="428" width="276" height="26" rx="13" fill="#ffffff" opacity="0.92"/><rect x="158" y="466" width="196" height="18" rx="9" fill="#ffffff" opacity="0.55"/></svg>`;
 var FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#229ED9"/><path fill="#ffffff" d="M430 92 356 402c-5 24-20 30-40 19l-108-80-52 50c-6 6-11 11-22 11l8-113 205-185c9-8 2-12-13-4L83 258 8 234c-29-9-30-29 6-43L411 41c25-9 46 6 19 51Z" transform="translate(28 42) scale(0.88)"/></svg>`;
 function ogSvg(siteName) {
   const name = esc(siteName);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="#0B0E11"/><rect x="90" y="150" width="330" height="330" rx="72" fill="#229ED9"/><path fill="#ffffff" d="M430 92 356 402c-5 24-20 30-40 19l-108-80-52 50c-6 6-11 11-22 11l8-113 205-185c9-8 2-12-13-4L83 258 8 234c-29-9-30-29 6-43L411 41c25-9 46 6 19 51Z" transform="translate(118 178) scale(0.58)"/><text x="490" y="300" font-family="system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif" font-size="92" font-weight="700" fill="#E6EDF3">${name}</text><text x="494" y="372" font-family="system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif" font-size="40" fill="#8B949E">Telegram Channels Directory</text><text x="494" y="432" font-family="system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif" font-size="32" fill="#229ED9">Find &amp; join channels by category</text></svg>`;
 }
-__name(ogSvg, "ogSvg");
 function manifestJson(env) {
-  const siteName = env.SITE_NAME ?? "TGIndex";
+  const siteName = env.SITE_NAME ?? "TGRank";
   return JSON.stringify({
     name: `${siteName} \u2014 Telegram Channels Directory`,
     short_name: siteName,
@@ -3752,13 +3454,12 @@ function manifestJson(env) {
     ]
   });
 }
-__name(manifestJson, "manifestJson");
 function layout(env, meta, body) {
   const origin = siteOrigin(env);
-  const siteName = env.SITE_NAME ?? "TGIndex";
+  const siteName = env.SITE_NAME ?? "TGRank";
   const canonical = `${origin}${meta.path}`;
   const image = meta.image ?? `${origin}/og.svg`;
-  const jsonLd = (meta.jsonLd ?? []).map((obj) => `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, "\\u003c")}<\/script>`).join("\n");
+  const jsonLd = (meta.jsonLd ?? []).map((obj) => `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, "\\u003c")}</script>`).join("\n");
   const gsc = env.GOOGLE_SITE_VERIFICATION ? `<meta name="google-site-verification" content="${esc(env.GOOGLE_SITE_VERIFICATION)}">` : "";
   const wordmark = `<span class="wm">${esc(siteName.replace(/Index$/, ""))}<span>Index</span></span>`;
   return `<!doctype html>
@@ -3823,37 +3524,28 @@ ${body}
 <nav><a href="/about">About</a><a href="/reports/trending">Trending Report</a><a href="/privacy-policy">Privacy</a><a href="/terms">Terms</a><a href="/dmca">DMCA</a><a href="/contact">Contact</a><a href="/html-sitemap">HTML Sitemap</a><a href="/sitemap.xml">Sitemap</a><a href="/rss.xml">RSS</a></nav></div>
 <p class="foot-note">Channels are listed automatically when @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} is added as an administrator. Not affiliated with Telegram Messenger LLP.</p>
 </div></footer>
-<script>try{var t=localStorage.getItem('tg-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}<\/script>
+<script>try{var t=localStorage.getItem('tg-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 </body>
 </html>`;
 }
-__name(layout, "layout");
 function channelInitial(channel) {
   for (const source of [channel?.title, channel?.username]) {
-    if (typeof source !== "string")
-      continue;
+    if (typeof source !== "string") continue;
     for (const ch of source) {
-      if (/[\p{L}\p{N}]/u.test(ch))
-        return ch.toUpperCase();
+      if (/[\p{L}\p{N}]/u.test(ch)) return ch.toUpperCase();
     }
   }
   return "T";
 }
-__name(channelInitial, "channelInitial");
 function avatarUrl(channel) {
-  if (channel.is_nsfw === 1 || channel.category === "adult")
-    return avatarFallback(channel);
-  if (channel.photo_file_id)
-    return `/media/avatar/${encodeURIComponent(channel.photo_file_id)}`;
-  if (channel.username)
-    return `https://t.me/i/userpic/320/${encodeURIComponent(channel.username)}.jpg`;
+  if (channel.is_nsfw === 1 || channel.category === "adult") return avatarFallback(channel);
+  if (channel.photo_file_id) return `/media/avatar/${encodeURIComponent(channel.photo_file_id)}`;
+  if (channel.username) return `https://t.me/i/userpic/320/${encodeURIComponent(channel.username)}.jpg`;
   return avatarFallback(channel);
 }
-__name(avatarUrl, "avatarUrl");
 function avatarFallback(channel) {
   return `/media/avatar/fallback-${encodeURIComponent(channelInitial(channel))}.svg`;
 }
-__name(avatarFallback, "avatarFallback");
 function channelCard(channel, rank) {
   const cat = categoryBySlug(channel.category);
   const rankLabel = rank ? String(rank).padStart(2, "0") : "\xB7\xB7";
@@ -3867,7 +3559,6 @@ ${channel.description ? `<span class="desc">${esc(channel.description)}</span>` 
 <span class="members">${(channel.member_count ?? 0).toLocaleString("en-US")}<span>members</span></span>
 <span class="open-link">Open</span></a>`;
 }
-__name(channelCard, "channelCard");
 function channelGrid(channels, opts = {}) {
   if (channels.length === 0)
     return `<div class="rank-list"><p class="empty">No channels listed yet. <a href="/submit">Add the first one</a>.</p></div>`;
@@ -3875,23 +3566,19 @@ function channelGrid(channels, opts = {}) {
   const head = showRank ? `<div class="rank-head"><span class="r">#</span><span>Channel</span><span class="rank-cat">Category</span><span class="r">Members</span><span></span></div>` : "";
   return `${head}<div class="rank-list">${channels.map((ch, i) => channelCard(ch, showRank ? i + 1 : void 0)).join("\n")}</div>`;
 }
-__name(channelGrid, "channelGrid");
 function categorySidebar(counts) {
   return `<aside class="side"><h2>Categories</h2><nav>${CATEGORIES.map(
     (c) => `<a href="/category/${c.slug}">${esc(c.name)}${counts ? `<small>${(counts.get(c.slug) ?? 0).toLocaleString("en-US")}</small>` : ""}</a>`
   ).join("")}</nav><a class="side-submit" href="/submit">Submit a channel</a></aside>`;
 }
-__name(categorySidebar, "categorySidebar");
 function categoryPills(counts) {
   return `<div class="pills">${CATEGORIES.map(
     (c) => `<a class="pill" href="/category/${c.slug}">${esc(c.name)}${counts ? ` <small>${counts.get(c.slug) ?? 0}</small>` : ""}</a>`
   ).join("")}</div>`;
 }
-__name(categoryPills, "categoryPills");
 function tagPills(tags) {
   return `<div class="tags">${tags.map((t) => `<a class="pill" href="/tag/${esc(t)}">${esc(tagLabel(t))}</a>`).join("")}</div>`;
 }
-__name(tagPills, "tagPills");
 function breadcrumbJsonLd(env, items) {
   const origin = siteOrigin(env);
   return {
@@ -3906,7 +3593,6 @@ function breadcrumbJsonLd(env, items) {
     }))
   };
 }
-__name(breadcrumbJsonLd, "breadcrumbJsonLd");
 function itemListJsonLd(env, channels) {
   const origin = siteOrigin(env);
   return {
@@ -3921,18 +3607,14 @@ function itemListJsonLd(env, channels) {
     }))
   };
 }
-__name(itemListJsonLd, "itemListJsonLd");
 function pager(basePath, page, totalPages) {
-  if (totalPages <= 1)
-    return "";
+  if (totalPages <= 1) return "";
   const prev = page > 1 ? `<a class="pill" href="${basePath}?page=${page - 1}">\u2190 Previous</a>` : "";
   const next = page < totalPages ? `<a class="pill" href="${basePath}?page=${page + 1}">Next \u2192</a>` : "";
   return `<div class="pager">${prev}<span>Page ${page} of ${totalPages}</span>${next}</div>`;
 }
-__name(pager, "pager");
 function postList(posts, channel, opts = {}) {
-  if (posts.length === 0)
-    return "";
+  if (posts.length === 0) return "";
   const rows = posts.map((post) => {
     const withChan = post;
     const username = channel?.username ?? withChan.channel_username ?? null;
@@ -3948,7 +3630,6 @@ function postList(posts, channel, opts = {}) {
   });
   return `<div class="post-list">${rows.join("\n")}</div>`;
 }
-__name(postList, "postList");
 
 // src/app.ts
 var PAGE_SIZE = 24;
@@ -3979,28 +3660,22 @@ function parseTags(channel) {
     return [];
   }
 }
-__name(parseTags, "parseTags");
 function joinUrl(channel) {
-  if (channel.username)
-    return `https://t.me/${channel.username}`;
+  if (channel.username) return `https://t.me/${channel.username}`;
   return channel.invite_link ?? "https://telegram.org";
 }
-__name(joinUrl, "joinUrl");
 function apexDomain(env) {
   const raw2 = (env.SITE_DOMAIN ?? "").trim().toLowerCase();
-  if (!raw2)
-    return null;
+  if (!raw2) return null;
   const host = raw2.replace(/^https?:\/\//, "").split("/")[0].split(":")[0].replace(/\.$/, "").replace(/^www\./, "");
-  if (!host.includes(".") || host === "localhost" || host.endsWith(".localhost"))
-    return null;
+  if (!host.includes(".") || host === "localhost" || host.endsWith(".localhost")) return null;
   return host;
 }
-__name(apexDomain, "apexDomain");
 function createApp(deps = {}) {
   const app2 = new Hono3();
   const fetchFn = deps.fetchFn ?? fetch;
   const now = deps.now ?? (() => /* @__PURE__ */ new Date());
-  const clientFor = /* @__PURE__ */ __name((env) => deps.telegramClient ?? createTelegramClient(env.BOT_TOKEN ?? "", fetchFn), "clientFor");
+  const clientFor = (env) => deps.telegramClient ?? createTelegramClient(env.BOT_TOKEN ?? "", fetchFn);
   app2.use("*", async (c, next) => {
     await next();
     c.header("x-content-type-options", "nosniff");
@@ -4018,15 +3693,15 @@ function createApp(deps = {}) {
     }
     await next();
   });
-  app2.get("/healthz", (c) => c.json({ ok: true, service: c.env.SITE_NAME ?? "TGIndex" }));
+  app2.get("/healthz", (c) => c.json({ ok: true, service: c.env.SITE_NAME ?? "TGRank" }));
   const brandCache = { "cache-control": "public, max-age=86400, s-maxage=604800" };
-  const svgResponse = /* @__PURE__ */ __name((svg) => new Response(svg, { headers: { "content-type": "image/svg+xml; charset=utf-8", ...brandCache } }), "svgResponse");
+  const svgResponse = (svg) => new Response(svg, { headers: { "content-type": "image/svg+xml; charset=utf-8", ...brandCache } });
   app2.get("/logo.svg", () => svgResponse(LOGO_SVG));
   app2.get("/favicon.svg", () => svgResponse(FAVICON_SVG));
   app2.get("/favicon.ico", () => svgResponse(FAVICON_SVG));
   app2.get("/apple-touch-icon.png", () => svgResponse(LOGO_SVG));
   app2.get("/apple-touch-icon-precomposed.png", () => svgResponse(LOGO_SVG));
-  app2.get("/og.svg", (c) => svgResponse(ogSvg(c.env.SITE_NAME ?? "TGIndex")));
+  app2.get("/og.svg", (c) => svgResponse(ogSvg(c.env.SITE_NAME ?? "TGRank")));
   app2.get(
     "/manifest.webmanifest",
     (c) => new Response(manifestJson(c.env), {
@@ -4035,7 +3710,7 @@ function createApp(deps = {}) {
   );
   app2.get("/", async (c) => {
     const env = c.env;
-    const siteName = env.SITE_NAME ?? "TGIndex";
+    const siteName = env.SITE_NAME ?? "TGRank";
     const origin = siteOrigin(env);
     const [stats, trending, counts, latestPosts, recentlyAdded] = await Promise.all([
       siteStats(env.DB),
@@ -4107,12 +3782,11 @@ ${postList(latestPosts, void 0, { showChannel: true })}
   });
   app2.get("/channel/:slug", async (c) => {
     const env = c.env;
-    const siteName = env.SITE_NAME ?? "TGIndex";
+    const siteName = env.SITE_NAME ?? "TGRank";
     const origin = siteOrigin(env);
     const slug = c.req.param("slug");
     const channel = await getChannelBySlug(env.DB, slug.toLowerCase());
-    if (!channel || channel.status !== "active")
-      return c.notFound();
+    if (!channel || channel.status !== "active") return c.notFound();
     if (slug !== channel.slug) {
       return c.redirect(`/channel/${encodeURIComponent(channel.slug)}${new URL(c.req.url).search}`, 301);
     }
@@ -4267,8 +3941,7 @@ ${channel.verified ? `<section class="block prose">
   app2.get("/go/:slug", async (c) => {
     const slug = c.req.param("slug");
     const channel = await getChannelBySlug(c.env.DB, slug.toLowerCase());
-    if (!channel || channel.status !== "active")
-      return c.notFound();
+    if (!channel || channel.status !== "active") return c.notFound();
     if (slug !== channel.slug) {
       return c.redirect(`/go/${encodeURIComponent(channel.slug)}${new URL(c.req.url).search}`, 301);
     }
@@ -4277,10 +3950,9 @@ ${channel.verified ? `<section class="block prose">
   });
   app2.get("/category/:slug", async (c) => {
     const env = c.env;
-    const siteName = env.SITE_NAME ?? "TGIndex";
+    const siteName = env.SITE_NAME ?? "TGRank";
     const cat = CATEGORIES.find((x) => x.slug === c.req.param("slug"));
-    if (!cat)
-      return c.notFound();
+    if (!cat) return c.notFound();
     const page = Math.max(1, Number(c.req.query("page") ?? 1) || 1);
     const [channels, total] = await Promise.all([
       listByCategory(env.DB, cat.slug, PAGE_SIZE, (page - 1) * PAGE_SIZE),
@@ -4325,7 +3997,7 @@ ${pager(`/category/${cat.slug}`, page, totalPages)}`;
   });
   app2.get("/tag/:slug", async (c) => {
     const env = c.env;
-    const siteName = env.SITE_NAME ?? "TGIndex";
+    const siteName = env.SITE_NAME ?? "TGRank";
     const tag = c.req.param("slug");
     const normalizedTag = normalizeTagSlug(tag);
     if (normalizedTag !== tag) {
@@ -4338,8 +4010,7 @@ ${pager(`/category/${cat.slug}`, page, totalPages)}`;
       listByTag(env.DB, tag, PAGE_SIZE, (page - 1) * PAGE_SIZE),
       countByTag(env.DB, tag)
     ]);
-    if (total === 0)
-      return c.notFound();
+    if (total === 0) return c.notFound();
     const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
     const body = `
 <nav class="crumbs"><a href="/">Home</a> / Tags / ${esc(label)}</nav>
@@ -4378,7 +4049,7 @@ ${pager(`/tag/${tag}`, page, totalPages)}`;
   });
   app2.get("/feed", async (c) => {
     const env = c.env;
-    const siteName = env.SITE_NAME ?? "TGIndex";
+    const siteName = env.SITE_NAME ?? "TGRank";
     const posts = await listLatestPosts(env.DB, 30);
     const body = `
 <nav class="crumbs"><a href="/">Home</a> / Latest Posts</nav>
@@ -4400,11 +4071,10 @@ ${posts.length ? postList(posts, void 0, { showChannel: true }) : `<div class="r
   });
   app2.get("/country/:code", async (c) => {
     const env = c.env;
-    const siteName = env.SITE_NAME ?? "TGIndex";
+    const siteName = env.SITE_NAME ?? "TGRank";
     const code = c.req.param("code").toLowerCase();
     const country = COUNTRIES[code];
-    if (!country)
-      return c.notFound();
+    if (!country) return c.notFound();
     const page = Math.max(1, Number(c.req.query("page") ?? 1) || 1);
     const [channels, total] = await Promise.all([
       listByCountry(env.DB, code, PAGE_SIZE, (page - 1) * PAGE_SIZE),
@@ -4446,9 +4116,9 @@ ${pager(`/country/${code}`, page, totalPages)}`;
       )
     );
   });
-  const listPage = /* @__PURE__ */ __name((kind) => async (c) => {
+  const listPage = (kind) => async (c) => {
     const env = c.env;
-    const siteName = env.SITE_NAME ?? "TGIndex";
+    const siteName = env.SITE_NAME ?? "TGRank";
     const channels = kind === "trending" ? await listTrending(env.DB, 48) : await listNewest(env.DB, 48);
     const heading = kind === "trending" ? "Trending Telegram Channels" : "New Telegram Channels";
     const intro = kind === "trending" ? "The most-subscribed Telegram channels in the directory right now, ranked by live subscriber count." : `The newest Telegram channels auto-indexed by @${env.BOT_USERNAME ?? "Alisaxsbot"}, most recent first.`;
@@ -4473,12 +4143,12 @@ ${pager(`/country/${code}`, page, totalPages)}`;
         body
       )
     );
-  }, "listPage");
+  };
   app2.get("/trending", listPage("trending"));
   app2.get("/new", listPage("new"));
   app2.get("/reports/trending", async (c) => {
     const env = c.env;
-    const siteName = env.SITE_NAME ?? "TGIndex";
+    const siteName = env.SITE_NAME ?? "TGRank";
     const growing = await listFastestGrowing(env.DB, 50);
     const hasGrowth = growing.length > 0;
     const channels = hasGrowth ? growing : await listTrending(env.DB, 24);
@@ -4523,7 +4193,7 @@ ${rows}
   });
   app2.get("/search", async (c) => {
     const env = c.env;
-    const siteName = env.SITE_NAME ?? "TGIndex";
+    const siteName = env.SITE_NAME ?? "TGRank";
     const q = (c.req.query("q") ?? "").trim();
     const channels = q ? await searchChannels(env.DB, q.replace(/^@/, ""), 48) : [];
     const body = `
@@ -4549,7 +4219,7 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
   });
   app2.get("/html-sitemap", async (c) => {
     const env = c.env;
-    const siteName = env.SITE_NAME ?? "TGIndex";
+    const siteName = env.SITE_NAME ?? "TGRank";
     const [counts, countryCounts2, top] = await Promise.all([
       categoryCounts(env.DB),
       countryCounts(env.DB),
@@ -4606,7 +4276,7 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
   });
   app2.get("/submit", (c) => {
     const env = c.env;
-    const siteName = env.SITE_NAME ?? "TGIndex";
+    const siteName = env.SITE_NAME ?? "TGRank";
     const bot = env.BOT_USERNAME ?? "Alisaxsbot";
     const body = `
 <nav class="crumbs"><a href="/">Home</a> / Submit</nav>
@@ -4636,11 +4306,11 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
   const staticPages = {
     "/about": {
       title: "About",
-      description: "About TGIndex, the automatic Telegram channels directory.",
-      body: (env) => `<h1>About ${esc(env.SITE_NAME ?? "TGIndex")}</h1><section class="prose">
-<p>${esc(env.SITE_NAME ?? "TGIndex")} is an automatic directory of Telegram channels. When a channel owner adds @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} as an administrator, the channel is indexed instantly \u2014 title, description, avatar, subscriber count and category \u2014 and published as a search-engine-friendly page with an official join link.</p>
+      description: "About TGRank, the automatic Telegram channels directory.",
+      body: (env) => `<h1>About ${esc(env.SITE_NAME ?? "TGRank")}</h1><section class="prose">
+<p>${esc(env.SITE_NAME ?? "TGRank")} is an automatic directory of Telegram channels. When a channel owner adds @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} as an administrator, the channel is indexed instantly \u2014 title, description, avatar, subscriber count and category \u2014 and published as a search-engine-friendly page with an official join link.</p>
 <p>Our goal is simple: help people discover active, verified Telegram channels, and help channel owners get discovered on Google and other search engines without paying for listings.</p>
-<h2>How ${esc(env.SITE_NAME ?? "TGIndex")} ranks channels</h2>
+<h2>How ${esc(env.SITE_NAME ?? "TGRank")} ranks channels</h2>
 <p>Rankings are computed from directory data only \u2014 there are no paid placements. The homepage and <a href="/trending">trending list</a> sort active channels by member count, highest first; join clicks break ties. Each channel page also shows its rank inside its own category, computed the same way against the other active channels in that category.</p>
 <p>Member counts come from Telegram when a channel is indexed and are refreshed automatically over time. When at least two recorded member-count snapshots exist for a channel, its page shows the growth between the two most recent snapshots; with fewer than two snapshots, no growth figure is shown rather than estimated.</p>
 <p>Categories are assigned automatically from the channel title and description, and the admin who adds the bot can correct the category with one tap. <a href="/new">Recently added channels</a> are ordered by the date they were first indexed. Adult (18+) channels are labelled, carry adult rating metadata, and their posts are never shown on this site.</p>
@@ -4648,28 +4318,28 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
     },
     "/privacy-policy": {
       title: "Privacy Policy",
-      description: "Privacy policy for the TGIndex Telegram channels directory.",
+      description: "Privacy policy for the TGRank Telegram channels directory.",
       body: (env) => `<h1>Privacy Policy</h1><section class="prose">
-<p>${esc(env.SITE_NAME ?? "TGIndex")} stores only public Telegram channel metadata (title, username, description, avatar, subscriber count) provided by the Telegram Bot API when @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} is added as a channel administrator, plus anonymous join-click counts.</p>
+<p>${esc(env.SITE_NAME ?? "TGRank")} stores only public Telegram channel metadata (title, username, description, avatar, subscriber count) provided by the Telegram Bot API when @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} is added as a channel administrator, plus anonymous join-click counts.</p>
 <p>We do not collect visitor accounts, passwords or payment data. Standard server logs may include IP addresses for security and abuse prevention. Channel owners can remove their listing at any time by removing the bot from channel administrators, which deactivates the listing automatically.</p></section>`
     },
     "/terms": {
       title: "Terms of Service",
-      description: "Terms of service for the TGIndex Telegram channels directory.",
+      description: "Terms of service for the TGRank Telegram channels directory.",
       body: (env) => `<h1>Terms of Service</h1><section class="prose">
-<p>By using ${esc(env.SITE_NAME ?? "TGIndex")} you agree to use the directory lawfully. Channel listings are provided \u201Cas is\u201D from public Telegram metadata; we do not endorse listed channels and are not responsible for their content.</p>
-<p>Listings that violate applicable law or Telegram's Terms of Service may be removed without notice. ${esc(env.SITE_NAME ?? "TGIndex")} is not affiliated with Telegram Messenger LLP.</p></section>`
+<p>By using ${esc(env.SITE_NAME ?? "TGRank")} you agree to use the directory lawfully. Channel listings are provided \u201Cas is\u201D from public Telegram metadata; we do not endorse listed channels and are not responsible for their content.</p>
+<p>Listings that violate applicable law or Telegram's Terms of Service may be removed without notice. ${esc(env.SITE_NAME ?? "TGRank")} is not affiliated with Telegram Messenger LLP.</p></section>`
     },
     "/dmca": {
       title: "DMCA",
-      description: "DMCA and content removal policy for TGIndex.",
+      description: "DMCA and content removal policy for TGRank.",
       body: (env) => `<h1>DMCA & Content Removal</h1><section class="prose">
-<p>${esc(env.SITE_NAME ?? "TGIndex")} indexes only public channel metadata (title, description, avatar) and links to channels hosted on Telegram; we do not host channel content.</p>
+<p>${esc(env.SITE_NAME ?? "TGRank")} indexes only public channel metadata (title, description, avatar) and links to channels hosted on Telegram; we do not host channel content.</p>
 <p>If you are a rights holder or channel owner and want a listing removed, the fastest way is to remove @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} from the channel's administrators \u2014 the listing deactivates automatically. For other requests, contact us via the <a href="/contact">contact page</a> with the listing URL and proof of ownership.</p></section>`
     },
     "/contact": {
       title: "Contact",
-      description: "Contact the TGIndex team.",
+      description: "Contact the TGRank team.",
       body: (env) => `<h1>Contact</h1><section class="prose">
 <p>The fastest way to reach us is on Telegram: message <a href="https://t.me/${esc(env.BOT_USERNAME ?? "Alisaxsbot")}">@${esc(env.BOT_USERNAME ?? "Alisaxsbot")}</a>.</p>
 <p>Channel owners: to add, update or remove a listing, simply add or remove the bot as a channel administrator \u2014 everything else is automatic. See the <a href="/submit">submit guide</a>.</p></section>`
@@ -4682,7 +4352,7 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
         layout(
           c.env,
           {
-            title: `${page.title} | ${c.env.SITE_NAME ?? "TGIndex"}`,
+            title: `${page.title} | ${c.env.SITE_NAME ?? "TGRank"}`,
             description: page.description,
             path
           },
@@ -4705,8 +4375,7 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
       const client = clientFor(c.env);
       const { file_path } = await client.getFile(fileId);
       const upstream = await fetchFn(`https://api.telegram.org/file/bot${c.env.BOT_TOKEN ?? ""}/${file_path}`);
-      if (!upstream.ok || !upstream.body)
-        throw new Error("avatar fetch failed");
+      if (!upstream.ok || !upstream.body) throw new Error("avatar fetch failed");
       return new Response(upstream.body, {
         headers: {
           "content-type": upstream.headers.get("content-type") ?? "image/jpeg",
@@ -4717,8 +4386,8 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
       return c.redirect("/media/avatar/fallback-T.svg", 302);
     }
   });
-  const xml = /* @__PURE__ */ __name((body, contentType = "application/xml; charset=utf-8") => new Response(body, { headers: { "content-type": contentType, "cache-control": "public, max-age=300" } }), "xml");
-  const lastmod = /* @__PURE__ */ __name((iso) => iso ? `<lastmod>${esc(iso)}</lastmod>` : "", "lastmod");
+  const xml = (body, contentType = "application/xml; charset=utf-8") => new Response(body, { headers: { "content-type": contentType, "cache-control": "public, max-age=300" } });
+  const lastmod = (iso) => iso ? `<lastmod>${esc(iso)}</lastmod>` : "";
   app2.get("/sitemap.xml", async (c) => {
     const origin = siteOrigin(c.env);
     const [total, maxUpdated, catCounts, catLastmods, tagStats, countryCounts2, countryLastmods2] = await Promise.all([
@@ -4731,10 +4400,10 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
       countryLastmods(c.env.DB)
     ]);
     const channelFiles = Math.max(1, Math.ceil(total / SITEMAP_PAGE_SIZE));
-    const maxOf = /* @__PURE__ */ __name((values) => values.reduce(
+    const maxOf = (values) => values.reduce(
       (acc, v) => v && (!acc || v > acc) ? v : acc,
       null
-    ), "maxOf");
+    );
     const channelPageLastmods = await Promise.all(
       Array.from(
         { length: channelFiles },
@@ -4873,7 +4542,7 @@ ${rows.map((r) => `<url><loc>${origin}/channel/${esc(r.slug)}</loc><lastmod>${es
   app2.get("/rss.xml", async (c) => {
     const env = c.env;
     const origin = siteOrigin(env);
-    const siteName = env.SITE_NAME ?? "TGIndex";
+    const siteName = env.SITE_NAME ?? "TGRank";
     const channels = await listNewest(env.DB, 100);
     const items = channels.map(
       (ch) => `<item>
@@ -4905,7 +4574,7 @@ ${items}
   app2.get("/llms.txt", (c) => {
     const env = c.env;
     const origin = siteOrigin(env);
-    const siteName = env.SITE_NAME ?? "TGIndex";
+    const siteName = env.SITE_NAME ?? "TGRank";
     const bot = env.BOT_USERNAME ?? "Alisaxsbot";
     const lines = [
       `# ${siteName}`,
@@ -4951,21 +4620,18 @@ ${items}
     }
     return c.notFound();
   });
-  const adminAuth = /* @__PURE__ */ __name((c) => {
+  const adminAuth = (c) => {
     const secret = c.env.TELEGRAM_WEBHOOK_SECRET;
-    if (!secret)
-      return c.json({ ok: false, error: "admin secret not configured" }, 503);
+    if (!secret) return c.json({ ok: false, error: "admin secret not configured" }, 503);
     if (c.req.header("x-admin-secret") !== secret) {
       return c.json({ ok: false, error: "unauthorized" }, 401);
     }
-    if (!c.env.BOT_TOKEN)
-      return c.json({ ok: false, error: "bot token not configured" }, 503);
+    if (!c.env.BOT_TOKEN) return c.json({ ok: false, error: "bot token not configured" }, 503);
     return null;
-  }, "adminAuth");
+  };
   app2.get("/api/admin/webhook-info", async (c) => {
     const denied = adminAuth(c);
-    if (denied)
-      return denied;
+    if (denied) return denied;
     try {
       const webhook = await getWebhookInfoSanitized(c.env.BOT_TOKEN, fetchFn);
       return c.json({ ok: true, webhook });
@@ -4978,12 +4644,11 @@ ${items}
   });
   app2.post("/api/admin/setup-webhook", async (c) => {
     const denied = adminAuth(c);
-    if (denied)
-      return denied;
+    if (denied) return denied;
     try {
       const { before, after, verified } = await setupWebhook(
         c.env.BOT_TOKEN,
-        "https://tgindex.website/api/telegram/webhook",
+        "https://tgrank.xyz/api/telegram/webhook",
         c.env.TELEGRAM_WEBHOOK_SECRET,
         fetchFn
       );
@@ -4998,8 +4663,7 @@ ${items}
   app2.post("/api/admin/seed", async (c) => {
     const env = c.env;
     const secret = env.TELEGRAM_WEBHOOK_SECRET;
-    if (!secret)
-      return c.json({ ok: false, error: "admin secret not configured" }, 503);
+    if (!secret) return c.json({ ok: false, error: "admin secret not configured" }, 503);
     if (c.req.header("x-admin-secret") !== secret) {
       return c.json({ ok: false, error: "unauthorized" }, 401);
     }
@@ -5009,10 +4673,8 @@ ${items}
     } catch {
       return c.json({ ok: false, error: "invalid json" }, 400);
     }
-    if (!Array.isArray(body))
-      return c.json({ ok: false, error: "body must be a JSON array" }, 400);
-    if (body.length > 500)
-      return c.json({ ok: false, error: "max 500 channels per request" }, 400);
+    if (!Array.isArray(body)) return c.json({ ok: false, error: "body must be a JSON array" }, 400);
+    if (body.length > 500) return c.json({ ok: false, error: "max 500 channels per request" }, 400);
     const nowIso = now().toISOString();
     let skipped = 0;
     const inputs = [];
@@ -5047,26 +4709,23 @@ ${items}
     const { inserted, updated } = await seedChannelsBatch(env.DB, inputs, nowIso);
     return c.json({ ok: true, inserted, updated, skipped, total: inserted + updated });
   });
-  const adminSecretAuth = /* @__PURE__ */ __name((c) => {
+  const adminSecretAuth = (c) => {
     const secret = c.env.TELEGRAM_WEBHOOK_SECRET;
-    if (!secret)
-      return c.json({ ok: false, error: "admin secret not configured" }, 503);
+    if (!secret) return c.json({ ok: false, error: "admin secret not configured" }, 503);
     if (c.req.header("x-admin-secret") !== secret) {
       return c.json({ ok: false, error: "unauthorized" }, 401);
     }
     return null;
-  }, "adminSecretAuth");
+  };
   app2.get("/api/admin/channels", async (c) => {
     const denied = adminSecretAuth(c);
-    if (denied)
-      return denied;
+    if (denied) return denied;
     const channels = await listAdminChannels(c.env.DB);
     return c.json({ ok: true, count: channels.length, channels });
   });
   app2.post("/api/admin/remove", async (c) => {
     const denied = adminSecretAuth(c);
-    if (denied)
-      return denied;
+    if (denied) return denied;
     let body;
     try {
       body = await c.req.json();
@@ -5077,8 +4736,7 @@ ${items}
     if (!Array.isArray(usernames) || usernames.some((u) => typeof u !== "string")) {
       return c.json({ ok: false, error: "body must be {usernames: string[]}" }, 400);
     }
-    if (usernames.length > 500)
-      return c.json({ ok: false, error: "max 500 usernames per request" }, 400);
+    if (usernames.length > 500) return c.json({ ok: false, error: "max 500 usernames per request" }, 400);
     const cleaned = [...new Set(usernames.map((u) => u.replace(/^@/, "").trim()).filter(Boolean))];
     const { removed, not_found, posts_deleted } = await removeChannelsByUsernames(
       c.env.DB,
@@ -5090,8 +4748,7 @@ ${items}
   app2.post("/api/telegram/webhook", async (c) => {
     const env = c.env;
     const secret = env.TELEGRAM_WEBHOOK_SECRET;
-    if (!secret)
-      return c.json({ ok: false, error: "webhook secret not configured" }, 503);
+    if (!secret) return c.json({ ok: false, error: "webhook secret not configured" }, 503);
     if (c.req.header("x-telegram-bot-api-secret-token") !== secret) {
       return c.json({ ok: false, error: "unauthorized" }, 401);
     }
@@ -5137,7 +4794,7 @@ ${items}
       layout(
         c.env,
         {
-          title: `Page Not Found | ${c.env.SITE_NAME ?? "TGIndex"}`,
+          title: `Page Not Found | ${c.env.SITE_NAME ?? "TGRank"}`,
           description: "This page or channel was not found. Browse trending Telegram channels instead.",
           path: new URL(c.req.url).pathname,
           noindex: true
@@ -5157,7 +4814,6 @@ ${categoryPills()}`
   );
   return app2;
 }
-__name(createApp, "createApp");
 
 // src/cron.ts
 var CRON_BATCH_LIMIT = 50;
@@ -5180,7 +4836,6 @@ async function refreshMemberCounts(env, client, now = /* @__PURE__ */ new Date()
   }
   return { checked: queue.length, updated, failed };
 }
-__name(refreshMemberCounts, "refreshMemberCounts");
 async function syncChannelPosts(env, fetchFn, now = /* @__PURE__ */ new Date(), limit = POST_SYNC_BATCH_LIMIT) {
   const queue = await listChannelsForPostSync(env.DB, limit);
   const nowIso = now.toISOString();
@@ -5191,12 +4846,11 @@ async function syncChannelPosts(env, fetchFn, now = /* @__PURE__ */ new Date(), 
     try {
       const res = await fetchFn(`https://t.me/s/${encodeURIComponent(channel.username ?? "")}`, {
         headers: {
-          "user-agent": "Mozilla/5.0 (compatible; TGIndexBot/1.0; +https://tgindex.website)",
+          "user-agent": "Mozilla/5.0 (compatible; TGRankBot/1.0; +https://tgrank.xyz)",
           accept: "text/html"
         }
       });
-      if (!res.ok)
-        throw new Error(`t.me/s HTTP ${res.status}`);
+      if (!res.ok) throw new Error(`t.me/s HTTP ${res.status}`);
       const parsed = parseTmePreview(await res.text(), channel.username ?? "");
       for (const post of parsed) {
         await upsertPost(env.DB, {
@@ -5220,7 +4874,6 @@ async function syncChannelPosts(env, fetchFn, now = /* @__PURE__ */ new Date(), 
   }
   return { checked: queue.length, synced, posts, failed };
 }
-__name(syncChannelPosts, "syncChannelPosts");
 function createScheduledHandler(deps = {}) {
   return async (event, env, _ctx) => {
     const now = deps.now?.() ?? /* @__PURE__ */ new Date();
@@ -5246,12 +4899,11 @@ function createScheduledHandler(deps = {}) {
     return { posts, members };
   };
 }
-__name(createScheduledHandler, "createScheduledHandler");
 
 // src/index.ts
 var app = createApp();
 var scheduled = createScheduledHandler();
-var src_default = {
+var index_default = {
   fetch(request, env, ctx) {
     return Promise.resolve(app.fetch(request, env, ctx));
   },
@@ -5260,6 +4912,5 @@ var src_default = {
   }
 };
 export {
-  src_default as default
+  index_default as default
 };
-//# sourceMappingURL=index.js.map
