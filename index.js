@@ -2264,7 +2264,7 @@ __name(countActive, "countActive");
 
 // src/seo/engine.ts
 var CATEGORIES = [
-  { slug: "adult", name: "Adult 18+", keywords: ["adult", "18+", "hot", "nsfw", "sexy", "xxx", "porn", "erotic", "nude", "nudes", "onlyfans", "desi video", "hot video", "adult video", "18 plus", "\u{1F51E}"], intro: "Best adult Telegram channels and hot Telegram channel links for adults 18+ only. Browse the adult Telegram channels list, check subscriber counts and join with the official link." },
+  { slug: "adult", name: "Adult 18+", keywords: ["adult", "18+", "hot", "nsfw", "sexy", "xxx", "porn", "erotic", "nude", "nudes", "hot video", "adult video", "18 plus", "\u{1F51E}"], intro: "Best adult Telegram channels and hot Telegram channel links for adults 18+ only. Browse the adult Telegram channels list, check subscriber counts and join with the official link." },
   { slug: "entertainment", name: "Entertainment", keywords: ["entertainment", "fun", "memes", "meme", "comedy", "viral", "funny", "jokes", "movies", "movie", "series", "music", "songs", "celebrity"], intro: "The best entertainment Telegram channels for memes, comedy, movies, music and viral content, updated automatically as new channels join the directory." },
   { slug: "videos-media", name: "Videos & Media", keywords: ["video", "videos", "media", "clips", "reels", "shorts", "watch", "stream", "photos", "wallpaper", "anime", "drama"], intro: "Telegram channels sharing videos, clips, reels and media every day. Browse the most-subscribed video and media channels and join with one tap." },
   { slug: "crypto-trading", name: "Crypto & Trading", keywords: ["crypto", "bitcoin", "btc", "ethereum", "trading", "signals", "forex", "binance", "airdrop", "token", "defi", "nft", "pump", "solana"], intro: "Crypto and trading Telegram channels covering Bitcoin, altcoins, signals, airdrops and market analysis from active communities." },
@@ -2321,10 +2321,11 @@ var NICHE_TERMS = {
   lifestyle: "lifestyle",
   community: "community"
 };
+var BLOCKED_TAG_TERMS = ["leak", "leaks", "leaked", "onlyfans", "teen", "teens", "mega", "desi"];
 var STOPWORDS = /* @__PURE__ */ new Set(["the", "and", "for", "with", "official", "channel", "telegram", "join", "daily", "best", "free", "new", "all", "you", "your", "this", "that", "from", "https", "t.me"]);
 function extractKeywords(title, username, description, category) {
   const cat = categoryBySlug(category);
-  const words = `${title} ${description}`.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length >= 3 && !STOPWORDS.has(w));
+  const words = `${title} ${description}`.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length >= 3 && !STOPWORDS.has(w) && !BLOCKED_TAG_TERMS.includes(w));
   const freq = /* @__PURE__ */ new Map();
   for (const w of words)
     freq.set(w, (freq.get(w) ?? 0) + 1);
@@ -2368,6 +2369,8 @@ function extractKeywords(title, username, description, category) {
   const seen = /* @__PURE__ */ new Set();
   const tags = [];
   for (const p of phrases) {
+    if (BLOCKED_TAG_TERMS.some((t) => new RegExp(`(?<![a-z0-9])${t}(?![a-z0-9])`).test(p.toLowerCase())))
+      continue;
     const s = slugify(p);
     if (s && !seen.has(s)) {
       seen.add(s);
@@ -2738,6 +2741,15 @@ Join clicks: ${stats.clicks}`
 __name(handleUpdate, "handleUpdate");
 
 // src/render.ts
+function formatDateEn(iso) {
+  if (!iso)
+    return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime()))
+    return iso.slice(0, 10);
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+}
+__name(formatDateEn, "formatDateEn");
 function esc(value) {
   return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
@@ -2947,10 +2959,13 @@ function layout(env, meta, body) {
 <title>${esc(meta.title)}</title>
 <meta name="description" content="${esc(meta.description)}">
 ${meta.noindex ? '<meta name="robots" content="noindex, follow">' : '<meta name="robots" content="index, follow">'}
-${meta.adult ? '<meta name="rating" content="adult">' : ""}
+${meta.adult ? '<meta name="rating" content="adult">\n<meta name="rating" content="RTA-5042-1996-1400-1577-RTA">' : ""}
 <link rel="canonical" href="${esc(canonical)}">
+<link rel="alternate" hreflang="en" href="${esc(canonical)}">
+<link rel="alternate" hreflang="x-default" href="${esc(canonical)}">
 ${gsc}
 <meta property="og:type" content="website">
+<meta property="og:locale" content="en_US">
 <meta property="og:site_name" content="${esc(siteName)}">
 <meta property="og:title" content="${esc(meta.title)}">
 <meta property="og:description" content="${esc(meta.description)}">
@@ -2991,6 +3006,8 @@ ${body}
 }
 __name(layout, "layout");
 function avatarUrl(channel) {
+  if (channel.is_nsfw === 1 || channel.category === "adult")
+    return avatarFallback(channel);
   if (channel.photo_file_id)
     return `/media/avatar/${encodeURIComponent(channel.photo_file_id)}`;
   if (channel.username)
@@ -3045,6 +3062,7 @@ function breadcrumbJsonLd(env, items) {
   return {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
+    inLanguage: "en",
     itemListElement: items.map((item, i) => ({
       "@type": "ListItem",
       position: i + 1,
@@ -3059,6 +3077,7 @@ function itemListJsonLd(env, channels) {
   return {
     "@context": "https://schema.org",
     "@type": "ItemList",
+    inLanguage: "en",
     itemListElement: channels.map((ch, i) => ({
       "@type": "ListItem",
       position: i + 1,
@@ -3145,6 +3164,7 @@ ${channelGrid(trending)}
             {
               "@context": "https://schema.org",
               "@type": "WebSite",
+              inLanguage: "en",
               name: siteName,
               url: `${origin}/`,
               potentialAction: {
@@ -3153,7 +3173,13 @@ ${channelGrid(trending)}
                 "query-input": "required name=search_term_string"
               }
             },
-            { "@context": "https://schema.org", "@type": "Organization", name: siteName, url: `${origin}/` }
+            {
+              "@context": "https://schema.org",
+              "@type": "Organization",
+              inLanguage: "en",
+              name: siteName,
+              url: `${origin}/`
+            }
           ]
         },
         body
@@ -3171,7 +3197,7 @@ ${channelGrid(trending)}
     const seo = channelSeo({ ...channel, siteName });
     const tags = parseTags(channel);
     const related = await listRelated(env.DB, channel.category, channel.chat_id, 6);
-    const verified = (channel.last_refreshed_at ?? channel.updated_at).slice(0, 10);
+    const verified = formatDateEn(channel.last_verified_at ?? channel.last_refreshed_at ?? channel.updated_at);
     const body = `
 <nav class="crumbs"><a href="/">Home</a> / <a href="/category/${cat.slug}">${esc(cat.name)}</a> / ${esc(channel.title)}</nav>
 <div class="profile-head">
@@ -3188,7 +3214,7 @@ ${channelGrid(trending)}
 <div class="stat"><b>${esc(cat.name)}</b><span>Category</span></div>
 <div class="stat"><b>Active</b><span>Status</span></div>
 <div class="stat"><b class="mono">${esc(verified)}</b><span>Last verified</span></div>
-<div class="stat"><b class="mono">${esc(channel.created_at.slice(0, 10))}</b><span>Added</span></div>
+<div class="stat"><b class="mono">${esc(formatDateEn(channel.created_at))}</b><span>Added</span></div>
 </div>
 ${channel.description ? `<section class="block prose"><h2>Description</h2><p>${esc(channel.description)}</p></section>` : ""}
 <section class="block prose">
@@ -3229,6 +3255,7 @@ ${channelGrid(related)}
             {
               "@context": "https://schema.org",
               "@type": "WebPage",
+              inLanguage: "en",
               name: seo.title,
               description: seo.description,
               url: `${origin}/channel/${channel.slug}`,
@@ -3246,6 +3273,7 @@ ${channelGrid(related)}
             {
               "@context": "https://schema.org",
               "@type": "FAQPage",
+              inLanguage: "en",
               mainEntity: seo.faqs.map((f) => ({
                 "@type": "Question",
                 name: f.q,
@@ -3294,7 +3322,12 @@ ${pager(`/category/${cat.slug}`, page, totalPages)}`;
           noindex: total < SITEMAP_MIN_CHANNELS,
           adult: cat.slug === "adult",
           jsonLd: [
-            { "@context": "https://schema.org", "@type": "CollectionPage", name: `${cat.name} Telegram Channels` },
+            {
+              "@context": "https://schema.org",
+              "@type": "CollectionPage",
+              inLanguage: "en",
+              name: `${cat.name} Telegram Channels`
+            },
             itemListJsonLd(env, channels),
             breadcrumbJsonLd(env, [
               { name: "Home", path: "/" },
@@ -3335,7 +3368,12 @@ ${pager(`/tag/${tag}`, page, totalPages)}`;
           noindex: total < SITEMAP_MIN_CHANNELS,
           adult: ADULT_TAGS.has(tag) || channels.length > 0 && channels.every((ch) => ch.is_nsfw === 1 || ch.category === "adult"),
           jsonLd: [
-            { "@context": "https://schema.org", "@type": "CollectionPage", name: `${label} Telegram Channels` },
+            {
+              "@context": "https://schema.org",
+              "@type": "CollectionPage",
+              inLanguage: "en",
+              name: `${label} Telegram Channels`
+            },
             itemListJsonLd(env, channels),
             breadcrumbJsonLd(env, [
               { name: "Home", path: "/" },
@@ -3362,7 +3400,12 @@ ${pager(`/tag/${tag}`, page, totalPages)}`;
           description: `${intro} Official join links and subscriber counts on ${siteName}.`,
           path: `/${kind}`,
           jsonLd: [
-            { "@context": "https://schema.org", "@type": "CollectionPage", name: heading },
+            {
+              "@context": "https://schema.org",
+              "@type": "CollectionPage",
+              inLanguage: "en",
+              name: heading
+            },
             itemListJsonLd(env, channels)
           ]
         },
