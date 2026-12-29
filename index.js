@@ -3444,7 +3444,7 @@ function layout(env, meta, body) {
   const origin = siteOrigin(env);
   const siteName = env.SITE_NAME ?? "TGRank";
   const canonical = `${origin}${meta.path}`;
-  const image = meta.image ?? `${origin}/og.png`;
+  const image = meta.image ?? `${origin}/og.png?v=2`;
   const jsonLd = (meta.jsonLd ?? []).map((obj) => `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, "\\u003c")}</script>`).join("\n");
   const gsc = `<meta name="yandex-verification" content="60f231ca387a5b53"><meta name="p:domain_verify" content="635fea319921e2dc88076be5c68827ca"/>` + (env.GOOGLE_SITE_VERIFICATION ? `<meta name="google-site-verification" content="${esc(env.GOOGLE_SITE_VERIFICATION)}">` : "");
   const wordmark = `<span class="wm">TG<span>Rank</span></span>`;
