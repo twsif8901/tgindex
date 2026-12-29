@@ -3524,7 +3524,6 @@ function channelInitial(channel) {
   return "T";
 }
 function avatarUrl(channel) {
-  if (channel.is_nsfw === 1 || channel.category === "adult") return avatarFallback(channel);
   if (channel.photo_file_id) return `/media/avatar/${encodeURIComponent(channel.photo_file_id)}`;
   if (channel.username) return `https://t.me/i/userpic/320/${encodeURIComponent(channel.username)}.jpg`;
   return avatarFallback(channel);
