@@ -3696,6 +3696,7 @@ function createApp(deps = {}) {
       return c.html("<h1>TGRank</h1><p>Telegram Channels Directory. Back shortly.</p>", 200);
     }
   });
+  app2.onError((err, c) => c.html("<h1>TGRank</h1><p>Telegram Channels Directory. Back shortly.</p>", 200));
   app2.get("/healthz", (c) => c.json({ ok: true, service: c.env.SITE_NAME ?? "TGRank" }));
   const brandCache = { "cache-control": "public, max-age=86400, s-maxage=604800" };
   const svgResponse = (svg) => new Response(svg, { headers: { "content-type": "image/svg+xml; charset=utf-8", ...brandCache } });
