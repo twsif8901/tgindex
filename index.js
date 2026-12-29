@@ -3446,7 +3446,7 @@ function layout(env, meta, body) {
   const canonical = `${origin}${meta.path}`;
   const image = meta.image ?? `${origin}/og.svg`;
   const jsonLd = (meta.jsonLd ?? []).map((obj) => `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, "\\u003c")}</script>`).join("\n");
-  const gsc = env.GOOGLE_SITE_VERIFICATION ? `<meta name="google-site-verification" content="${esc(env.GOOGLE_SITE_VERIFICATION)}">` : "";
+  const gsc = `<meta name="yandex-verification" content="60f231ca387a5b53">` + (env.GOOGLE_SITE_VERIFICATION ? `<meta name="google-site-verification" content="${esc(env.GOOGLE_SITE_VERIFICATION)}">` : "");
   const wordmark = `<span class="wm">${esc(siteName.replace(/Index$/, ""))}<span>Index</span></span>`;
   return `<!doctype html>
 <html lang="en" data-theme="dark">
