@@ -4004,9 +4004,17 @@ function createApp(deps = {}) {
     if (c.req.method !== "GET" || c.req.path.startsWith("/api/"))
       return next();
     const cache = globalThis.caches?.default;
+    const reqUrl = new URL(c.req.url);
+    const keep = new URLSearchParams();
+    for (const k of ["page", "q"]) {
+      const v = reqUrl.searchParams.get(k);
+      if (v)
+        keep.set(k, v);
+    }
+    const cacheKey = new Request(`${reqUrl.origin}${reqUrl.pathname}${keep.toString() ? `?${keep}` : ""}`);
     if (cache) {
       try {
-        const hit = await cache.match(c.req.raw);
+        const hit = await cache.match(cacheKey);
         if (hit)
           return hit;
       } catch {
@@ -4017,8 +4025,8 @@ function createApp(deps = {}) {
     if (cache && c.res.status === 200 && !cc.includes("no-store") && !cc.includes("private")) {
       try {
         const clone = new Response(c.res.clone().body, c.res);
-        clone.headers.set("cache-control", "public, max-age=300, s-maxage=3600");
-        c.executionCtx.waitUntil(cache.put(c.req.raw, clone));
+        clone.headers.set("cache-control", "public, max-age=300, s-maxage=21600");
+        c.executionCtx.waitUntil(cache.put(cacheKey, clone));
       } catch {
       }
     }
@@ -5142,8 +5150,8 @@ ${categoryPills()}`
 __name(createApp, "createApp");
 
 // src/cron.ts
-var CRON_BATCH_LIMIT = 50;
-var POST_SYNC_BATCH_LIMIT = 20;
+var CRON_BATCH_LIMIT = 30;
+var POST_SYNC_BATCH_LIMIT = 8;
 async function refreshMemberCounts(env, client, now = /* @__PURE__ */ new Date(), limit = CRON_BATCH_LIMIT) {
   const queue = await listChannelsForRefresh(env.DB, limit);
   const nowIso = now.toISOString();
