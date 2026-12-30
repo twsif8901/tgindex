@@ -3129,15 +3129,19 @@ function parceriaUrl(env) {
   return env.PARCERIA_WEBHOOK_URL || env.PARCERIA_APPS_SCRIPT_URL || void 0;
 }
 __name(parceriaUrl, "parceriaUrl");
-async function ensureWebhook(token, webhookUrl, secretToken, fetchFn = fetch) {
+async function ensureWebhook(token, webhookUrl, secretToken, fetchFn = fetch, opts = {}) {
   const current = await getWebhookInfoSanitized(token, fetchFn);
   const want = new URL(webhookUrl);
   const urlOk = current.host === want.host && current.path === want.pathname;
   const updatesOk = current.allowed_updates !== null && WEBHOOK_ALLOWED_UPDATES.every((u) => current.allowed_updates?.includes(u));
-  if (urlOk && updatesOk)
-    return { changed: false, verified: true, after: current };
+  const forced = opts.force === true;
+  const hasError = current.last_error !== null && current.last_error !== "";
+  if (urlOk && updatesOk && !forced && !hasError) {
+    return { changed: false, verified: true, forced: false, reason: "none", after: current };
+  }
+  const reason = forced ? "force" : hasError && urlOk && updatesOk ? "last_error" : "url_or_updates";
   const { after, verified } = await setupWebhook(token, webhookUrl, secretToken, fetchFn);
-  return { changed: true, verified, after };
+  return { changed: true, verified, forced: forced || reason === "last_error", reason, after };
 }
 __name(ensureWebhook, "ensureWebhook");
 var WORKER_PRIVATE_COMMANDS = /* @__PURE__ */ new Set(["/start", "/help", "/add", "/remove", "/stats"]);
@@ -5319,7 +5323,7 @@ ${items}
         c.env.TELEGRAM_WEBHOOK_SECRET,
         fetchFn
       );
-      return c.json({ ok: true, before, after, verified });
+      return c.json({ ok: true, changed: true, forced: true, before, after, verified });
     } catch (err) {
       return c.json(
         { ok: false, error: err instanceof Error ? err.message : "setup-webhook failed" },
@@ -5331,14 +5335,17 @@ ${items}
     if (!c.env.BOT_TOKEN || !c.env.TELEGRAM_WEBHOOK_SECRET) {
       return c.json({ ok: false, error: "bot not configured" }, 503);
     }
+    const forceParam = c.req.query("force");
+    const force = forceParam === "1" || forceParam === "true";
     try {
-      const { changed, verified, after } = await ensureWebhook(
+      const { changed, verified, forced, reason, after } = await ensureWebhook(
         c.env.BOT_TOKEN,
         "https://tgrank.xyz/api/telegram/webhook",
         c.env.TELEGRAM_WEBHOOK_SECRET,
-        fetchFn
+        fetchFn,
+        { force }
       );
-      return c.json({ ok: true, changed, verified, webhook: after });
+      return c.json({ ok: true, changed, verified, forced, reason, webhook: after });
     } catch (err) {
       return c.json(
         { ok: false, error: err instanceof Error ? err.message : "setup-webhook failed" },
@@ -5584,9 +5591,9 @@ function createScheduledHandler(deps = {}) {
           env.TELEGRAM_WEBHOOK_SECRET,
           fetchFn
         );
-        webhook = { changed: r.changed, verified: r.verified };
+        webhook = { changed: r.changed, verified: r.verified, forced: r.forced, reason: r.reason };
         if (r.changed)
-          console.log("cron webhook healed back to Worker");
+          console.log(`cron webhook healed back to Worker (reason=${r.reason})`);
       } catch (err) {
         webhook = { skipped: `ensure failed: ${err instanceof Error ? err.message : String(err)}` };
         console.error("cron webhook ensure failed", err);
