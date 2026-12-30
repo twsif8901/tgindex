@@ -4752,7 +4752,7 @@ __name(ensureSeededFromLocal, "ensureSeededFromLocal");
 
 // src/adult-subcategories.ts
 var ADULT_SUBCATEGORIES = [
-  { slug: "best", name: "Best Adult", focus: "the highest-ranked adult channels overall, sorted by real subscriber count", keywords: ["adult", "18", "hot", "nsfw"] },
+  { slug: "best", name: "Adult", focus: "the highest-ranked adult channels overall, sorted by real subscriber count", keywords: ["adult", "18", "hot", "nsfw"] },
   { slug: "onlyfans", name: "OnlyFans", focus: "creator-run channels and official creator links \u2014 never leaked or pirated content", keywords: ["only", "fans", "creator", "latina", "mika", "carolina", "sisbela"] },
   { slug: "hot", name: "Hot", focus: "hot adult channels with the biggest audiences", keywords: ["hot", "thot", "sexy", "\u{1F525}"] },
   { slug: "nsfw", name: "NSFW", focus: "NSFW channels for adults 18 and over", keywords: ["nsfw", "18", "adult"] },
@@ -5244,13 +5244,30 @@ function createApp(deps = {}) {
       if (v)
         keep.set(k, v);
     }
-    const cacheKey = new Request(`${reqUrl.origin}${reqUrl.pathname}${keep.toString() ? `?${keep}` : ""}`);
+    keep.set("__cv", "2");
+    const cacheKey = new Request(`${reqUrl.origin}${reqUrl.pathname}?${keep}`);
+    const usable = /* @__PURE__ */ __name(async (r) => {
+      if (!r || r.status !== 200)
+        return null;
+      try {
+        const text = await r.clone().text();
+        if (text.includes("Back shortly"))
+          return null;
+      } catch {
+        return null;
+      }
+      return r;
+    }, "usable");
     let stale = null;
     if (cache) {
       try {
-        const hit = await cache.match(cacheKey);
+        const hit = await usable(await cache.match(cacheKey));
         if (hit)
           return hit;
+        try {
+          await cache.delete(cacheKey);
+        } catch {
+        }
       } catch {
       }
     }
@@ -5259,7 +5276,7 @@ function createApp(deps = {}) {
     } catch (err) {
       if (cache) {
         try {
-          stale = await cache.match(cacheKey, { ignoreMethod: true });
+          stale = await usable(await cache.match(cacheKey, { ignoreMethod: true }));
         } catch {
         }
       }
@@ -5269,7 +5286,7 @@ function createApp(deps = {}) {
     }
     if (c.res.status >= 500 && cache) {
       try {
-        stale = await cache.match(cacheKey, { ignoreMethod: true });
+        stale = await usable(await cache.match(cacheKey, { ignoreMethod: true }));
       } catch {
       }
       if (stale)
@@ -5594,12 +5611,24 @@ ${saved.length ? channelGrid(saved) : `<p>No saved channels yet. Browse <a href=
     const env = c.env;
     const siteName = env.SITE_NAME ?? "TGRank";
     const origin = siteOrigin(env);
+    const safe = /* @__PURE__ */ __name(async (fn, fallback) => {
+      try {
+        return await fn();
+      } catch {
+        try {
+          return await fn();
+        } catch (e) {
+          console.error("home section failed", e);
+          return fallback;
+        }
+      }
+    }, "safe");
     const [stats, trending, counts, latestPosts, recentlyAdded] = await Promise.all([
-      siteStats(env.DB),
-      listTrending(env.DB, 24),
-      categoryCounts(env.DB),
-      listLatestPosts(env.DB, 10),
-      listNewest(env.DB, 10)
+      safe(() => siteStats(env.DB), { channels: 0, subscribers: 0, clicks: 0 }),
+      safe(() => listTrending(env.DB, 24), []),
+      safe(() => categoryCounts(env.DB), {}),
+      safe(() => listLatestPosts(env.DB, 10), []),
+      safe(() => listNewest(env.DB, 10), [])
     ]);
     const body = `
 <h1>Telegram channels</h1>
