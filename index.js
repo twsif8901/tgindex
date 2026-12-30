@@ -3125,6 +3125,35 @@ var WEBHOOK_ALLOWED_UPDATES = [
   "message",
   "callback_query"
 ];
+function parceriaUrl(env) {
+  return env.PARCERIA_WEBHOOK_URL || env.PARCERIA_APPS_SCRIPT_URL || void 0;
+}
+__name(parceriaUrl, "parceriaUrl");
+async function ensureWebhook(token, webhookUrl, secretToken, fetchFn = fetch) {
+  const current = await getWebhookInfoSanitized(token, fetchFn);
+  const want = new URL(webhookUrl);
+  const urlOk = current.host === want.host && current.path === want.pathname;
+  const updatesOk = current.allowed_updates !== null && WEBHOOK_ALLOWED_UPDATES.every((u) => current.allowed_updates?.includes(u));
+  if (urlOk && updatesOk)
+    return { changed: false, verified: true, after: current };
+  const { after, verified } = await setupWebhook(token, webhookUrl, secretToken, fetchFn);
+  return { changed: true, verified, after };
+}
+__name(ensureWebhook, "ensureWebhook");
+var WORKER_PRIVATE_COMMANDS = /* @__PURE__ */ new Set(["/start", "/help", "/add", "/remove", "/stats"]);
+function isWorkerHandledUpdate(update, botUsername = "Alisaxsbot") {
+  if ((update.callback_query?.data ?? "").startsWith("tgi:"))
+    return true;
+  const msg = update.message;
+  if (!msg || msg.chat.type !== "private")
+    return false;
+  const text = (msg.text ?? "").trim();
+  if (!text.startsWith("/"))
+    return false;
+  const cmd = text.split(/\s+/)[0].toLowerCase().replace(`@${botUsername.toLowerCase()}`, "");
+  return WORKER_PRIVATE_COMMANDS.has(cmd);
+}
+__name(isWorkerHandledUpdate, "isWorkerHandledUpdate");
 async function setupWebhook(token, webhookUrl, secretToken, fetchFn = fetch) {
   const before = await getWebhookInfoSanitized(token, fetchFn);
   await botApiCall(
@@ -3257,7 +3286,7 @@ async function syncChannel(env, client, chatRef, fallbackChat, now, fetchFn, pin
       description,
       invite_link: chat.invite_link ?? null,
       member_count: memberCount,
-      photo_file_id: chat.photo?.small_file_id ?? chat.photo?.big_file_id ?? null,
+      photo_file_id: chat.photo?.big_file_id ?? chat.photo?.small_file_id ?? null,
       category,
       tags,
       status: "active",
@@ -3447,31 +3476,55 @@ ${link}`
     const [rawCmd, ...args] = text.split(/\s+/);
     const cmd = rawCmd.toLowerCase().replace(`@${botUsername}`, "");
     if (cmd === "/start" || cmd === "/help") {
-      if (env.PARCERIA_WEBHOOK_URL)
-        return { action: "help-suppressed" };
+      const origin = siteOrigin(env);
       await client.sendMessage(
         msg.chat.id,
-        `\u{1F44B} ${env.SITE_NAME ?? "TGRank"} directory bot.
-Add @${env.BOT_USERNAME ?? "Alisaxsbot"} as an admin to your channel and it will be listed automatically in seconds.
-Browse: ${siteOrigin(env)}`
+        `\u{1F44B} Welcome to ${env.SITE_NAME ?? "TGRank"} \u2014 Telegram Channels Directory.
+
+\u2022 Add @${env.BOT_USERNAME ?? "Alisaxsbot"} as an admin to your channel \u2014 it gets listed automatically in seconds, then pick its category here.
+\u2022 Or send /add @channel to list a public channel now.
+\u2022 Browse trending channels: ${origin}/trending`,
+        {
+          inline_keyboard: [
+            [{ text: "\u{1F310} Browse TGRank", url: origin }],
+            [{ text: "\u2795 How to add your channel", url: `${origin}/submit` }]
+          ]
+        }
       ).catch(() => void 0);
       return { action: "help" };
     }
-    if (!isAdmin)
-      return { action: "ignored-non-admin" };
     if (cmd === "/add") {
-      const usernames = args.map((a) => a.replace(/^@/, "")).filter(Boolean);
+      const usernames = args.map((a) => a.replace(/^https?:\/\/(?:t\.me|telegram\.me)\//i, "").replace(/^@/, "").replace(/\/.*$/, "")).filter((u) => /^[A-Za-z0-9_]{3,32}$/.test(u)).slice(0, 5);
+      if (usernames.length === 0) {
+        await client.sendMessage(msg.chat.id, "Usage: /add @channel\nExample: /add @WatcherGuru").catch(() => void 0);
+        return { action: "bulk-add:0" };
+      }
       const done = [];
+      const added = [];
       for (const u of usernames) {
         try {
-          const row = await syncChannel(env, client, `@${u}`, void 0, now, fetchFn);
-          done.push(row ? `\u2705 @${u} \u2192 /channel/${row.slug}` : `\u23ED @${u} (private, no public username)`);
+          const row = await syncChannel(env, client, `@${u}`, void 0, now, fetchFn, true, fromId);
+          if (row)
+            added.push(row);
+          done.push(
+            row ? `\u2705 @${u} listed \u2192 ${siteOrigin(env)}/channel/${row.slug}` : `\u23ED @${u} (private, no public username)`
+          );
         } catch {
           done.push(`\u274C @${u} (not found or bot has no access)`);
         }
       }
-      await client.sendMessage(msg.chat.id, done.join("\n") || "Usage: /add @channel1 @channel2").catch(() => void 0);
+      await client.sendMessage(msg.chat.id, done.join("\n")).catch(() => void 0);
+      if (isAdmin) {
+        for (const row of added)
+          await sendCategoryPicker(env, client, row, fromId);
+      }
       return { action: `bulk-add:${usernames.length}` };
+    }
+    if (!isAdmin) {
+      if (cmd === "/remove" || cmd === "/stats") {
+        await client.sendMessage(msg.chat.id, "\u{1F512} This command is for the bot owner only.").catch(() => void 0);
+      }
+      return { action: "ignored-non-admin" };
     }
     if (cmd === "/remove") {
       const target = (args[0] ?? "").replace(/^@/, "");
@@ -3749,7 +3802,7 @@ function manifestJson(env) {
     theme_color: "#0B0E11",
     icons: [
       { src: "/logo.svg", sizes: "any", type: "image/png", purpose: "any" },
-      { src: "/favicon.svg", sizes: "any", type: "image/png", purpose: "maskable" }
+      { src: "/favicon.svg", sizes: "any", type: "image/svg+xml", purpose: "maskable" }
     ]
   });
 }
@@ -3771,7 +3824,7 @@ function layout(env, meta, body) {
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0B0E11">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F7F8FA">
 <link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="icon" type="image/png" href="/favicon.svg">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <title>${esc(meta.title)}</title>
@@ -3844,9 +3897,9 @@ __name(channelInitial, "channelInitial");
 function avatarUrl(channel) {
   const nsfw = channel.is_nsfw === 1 || channel.category === "adult";
   if (channel.photo_file_id)
-    return `${nsfw ? "/media/avatar-nsfw" : "/media/avatar"}/${encodeURIComponent(channel.photo_file_id)}`;
+    return `${nsfw ? "/media/avatar-nsfw" : "/media/avatar"}/${encodeURIComponent(channel.photo_file_id)}?v=2`;
   if (channel.username)
-    return `${nsfw ? "/media/avatar-nsfw-user" : "/media/avatar-user"}/${encodeURIComponent(channel.username)}.jpg`;
+    return `${nsfw ? "/media/avatar-nsfw-user" : "/media/avatar-user"}/${encodeURIComponent(channel.username)}.jpg?v=2`;
   return avatarFallback(channel);
 }
 __name(avatarUrl, "avatarUrl");
@@ -4921,9 +4974,11 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
     "cache-control": "public, max-age=604800, s-maxage=604800, immutable",
     ...nsfw ? { "x-robots-tag": "noindex, noimageindex" } : {}
   }), "avatarCacheHeaders");
-  const fallbackSvg = /* @__PURE__ */ __name((initial) => new Response(
+  const fallbackSvg = /* @__PURE__ */ __name((initial, nsfw = false) => new Response(
     `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><rect width="160" height="160" rx="80" fill="#229ED9"/><text x="50%" y="54%" font-family="system-ui,sans-serif" font-size="72" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="middle">${esc(initial)}</text></svg>`,
-    { headers: { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400, s-maxage=604800" } }
+    // Short cache only: a monogram must never stick for 7 days after the
+    // real photo becomes reachable (adult blank-avatar bug, 2026-12-30).
+    { headers: { "content-type": "image/svg+xml", "cache-control": "public, max-age=300, s-maxage=300", ...nsfw ? { "x-robots-tag": "noindex, noimageindex" } : {} } }
   ), "fallbackSvg");
   const cachePut = /* @__PURE__ */ __name(async (c, response) => {
     try {
@@ -4942,7 +4997,12 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
     }
   }, "cacheMatch");
   const serveAvatarBytes = /* @__PURE__ */ __name(async (c, upstream, nsfw) => {
+    const type = upstream.headers.get("content-type") ?? "";
+    if (!type.startsWith("image/"))
+      throw new Error(`avatar upstream not image: ${type}`);
     const body = await upstream.arrayBuffer();
+    if (body.byteLength === 0)
+      throw new Error("avatar upstream empty");
     const res = new Response(body, {
       headers: { "content-type": upstream.headers.get("content-type") ?? "image/jpeg", ...avatarCacheHeaders(nsfw) }
     });
@@ -4951,7 +5011,7 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
   }, "serveAvatarBytes");
   const avatarByFileId = /* @__PURE__ */ __name(async (c, fileId, nsfw) => {
     if (fileId.startsWith("fallback-")) {
-      return fallbackSvg(fileId.replace("fallback-", "").replace(/\.svg$/, "").slice(0, 2).toUpperCase() || "T");
+      return fallbackSvg(fileId.replace("fallback-", "").replace(/\.svg$/, "").slice(0, 2).toUpperCase() || "T", nsfw);
     }
     const hit = await cacheMatch(c);
     if (hit)
@@ -4962,9 +5022,9 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
       const upstream = await fetchFn(`https://api.telegram.org/file/bot${c.env.BOT_TOKEN ?? ""}/${file_path}`);
       if (!upstream.ok || !upstream.body)
         throw new Error("avatar fetch failed");
-      return serveAvatarBytes(c, upstream, nsfw);
+      return await serveAvatarBytes(c, upstream, nsfw);
     } catch {
-      return c.redirect("/media/avatar/fallback-T.svg", 302);
+      return fallbackSvg("T", nsfw);
     }
   }, "avatarByFileId");
   const avatarByUsername = /* @__PURE__ */ __name(async (c, raw2, nsfw) => {
@@ -4977,28 +5037,34 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
     try {
       const client = clientFor(c.env);
       const chat = await client.getChat(`@${username}`);
-      const fileId = chat.photo?.small_file_id ?? chat.photo?.big_file_id;
+      const fileId = chat.photo?.big_file_id ?? chat.photo?.small_file_id;
       if (fileId) {
         const { file_path } = await client.getFile(fileId);
         const upstream = await fetchFn(`https://api.telegram.org/file/bot${c.env.BOT_TOKEN ?? ""}/${file_path}`);
         if (upstream.ok && upstream.body)
-          return serveAvatarBytes(c, upstream, nsfw);
+          return await serveAvatarBytes(c, upstream, nsfw);
       }
     } catch {
     }
-    try {
-      const page = await fetchFn(`https://t.me/${username}`, { headers: { "user-agent": "Mozilla/5.0 (compatible; TGRankBot/1.0)" } });
-      const html = await page.text();
-      const m = html.match(/<meta property="og:image" content="([^"]+)"/);
-      if (m && m[1].startsWith("https://")) {
-        const upstream = await fetchFn(m[1]);
-        const type = upstream.headers.get("content-type") ?? "";
-        if (upstream.ok && upstream.body && type.startsWith("image/"))
-          return serveAvatarBytes(c, upstream, nsfw);
+    for (const pageUrl of [`https://t.me/${username}`, `https://t.me/s/${username}`]) {
+      try {
+        const page = await fetchFn(pageUrl, {
+          headers: { "user-agent": "Mozilla/5.0 (compatible; TGRankBot/1.0; +https://tgrank.xyz)", accept: "text/html" }
+        });
+        if (!page.ok)
+          continue;
+        const html = await page.text();
+        const m = html.match(/<meta property="og:image" content="([^"]+)"/) ?? html.match(/<meta content="([^"]+)" property="og:image"/) ?? html.match(/class="tgme_page_photo_image"[^>]*src="([^"]+)"/) ?? html.match(/<img[^>]*class="[^"]*tgme_page_photo_image[^"]*"[^>]*src="([^"]+)"/);
+        const imgUrl = m?.[1]?.replace(/&amp;/g, "&");
+        if (imgUrl?.startsWith("https://") && !imgUrl.includes("telegram.org/img/")) {
+          const upstream = await fetchFn(imgUrl);
+          if (upstream.ok && upstream.body)
+            return await serveAvatarBytes(c, upstream, nsfw);
+        }
+      } catch {
       }
-    } catch {
     }
-    return fallbackSvg(username.slice(0, 1).toUpperCase());
+    return fallbackSvg(username.slice(0, 1).toUpperCase(), nsfw);
   }, "avatarByUsername");
   app2.get("/media/avatar/:fileId", (c) => avatarByFileId(c, decodeURIComponent(c.req.param("fileId")), false));
   app2.get("/media/avatar-nsfw/:fileId", (c) => avatarByFileId(c, decodeURIComponent(c.req.param("fileId")), true));
@@ -5261,6 +5327,25 @@ ${items}
       );
     }
   });
+  app2.get("/api/admin/setup-webhook", async (c) => {
+    if (!c.env.BOT_TOKEN || !c.env.TELEGRAM_WEBHOOK_SECRET) {
+      return c.json({ ok: false, error: "bot not configured" }, 503);
+    }
+    try {
+      const { changed, verified, after } = await ensureWebhook(
+        c.env.BOT_TOKEN,
+        "https://tgrank.xyz/api/telegram/webhook",
+        c.env.TELEGRAM_WEBHOOK_SECRET,
+        fetchFn
+      );
+      return c.json({ ok: true, changed, verified, webhook: after });
+    } catch (err) {
+      return c.json(
+        { ok: false, error: err instanceof Error ? err.message : "setup-webhook failed" },
+        502
+      );
+    }
+  });
   app2.post("/api/admin/seed", async (c) => {
     const env = c.env;
     const secret = env.TELEGRAM_WEBHOOK_SECRET;
@@ -5353,9 +5438,13 @@ ${items}
     );
     return c.json({ ok: true, removed_count: removed.length, removed, not_found, posts_deleted });
   });
+  app2.get("/api/telegram/webhook", (c) => c.json({ ok: true, service: "tgrank-bot-webhook" }));
   app2.post("/api/telegram/webhook", async (c) => {
     const env = c.env;
     const secret = env.TELEGRAM_WEBHOOK_SECRET;
+    if (secret && c.req.header("x-telegram-bot-api-secret-token") !== secret) {
+      return c.json({ ok: false, error: "unauthorized" }, 401);
+    }
     const rawBody = await c.req.text();
     let update;
     try {
@@ -5364,10 +5453,10 @@ ${items}
       return c.json({ ok: false, error: "invalid json" }, 400);
     }
     const jobs = [];
-    const isCategoryCallback = (update.callback_query?.data ?? "").startsWith("tgi:");
-    const forwarded = Boolean(env.PARCERIA_WEBHOOK_URL) && !isCategoryCallback;
-    if (forwarded && env.PARCERIA_WEBHOOK_URL) {
-      jobs.push(forwardUpdateToParceria(env.PARCERIA_WEBHOOK_URL, rawBody, fetchFn, env.BOT_TOKEN));
+    const pUrl = parceriaUrl(env);
+    const forwarded = Boolean(pUrl) && !isWorkerHandledUpdate(update, env.BOT_USERNAME ?? "Alisaxsbot");
+    if (forwarded && pUrl) {
+      jobs.push(forwardUpdateToParceria(pUrl, rawBody, fetchFn, env.BOT_TOKEN));
     }
     let action = "queued";
     const processUpdate = (async () => {
@@ -5486,6 +5575,23 @@ function createScheduledHandler(deps = {}) {
   return async (event, env, _ctx) => {
     const now = deps.now?.() ?? /* @__PURE__ */ new Date();
     const fetchFn = deps.fetchFn ?? fetch;
+    let webhook = { skipped: "BOT_TOKEN/secret not set" };
+    if (env.BOT_TOKEN && env.TELEGRAM_WEBHOOK_SECRET) {
+      try {
+        const r = await ensureWebhook(
+          env.BOT_TOKEN,
+          `${siteOrigin(env)}/api/telegram/webhook`,
+          env.TELEGRAM_WEBHOOK_SECRET,
+          fetchFn
+        );
+        webhook = { changed: r.changed, verified: r.verified };
+        if (r.changed)
+          console.log("cron webhook healed back to Worker");
+      } catch (err) {
+        webhook = { skipped: `ensure failed: ${err instanceof Error ? err.message : String(err)}` };
+        console.error("cron webhook ensure failed", err);
+      }
+    }
     const posts = await syncChannelPosts(env, fetchFn, now);
     console.log(
       `cron post sync done: checked=${posts.checked} synced=${posts.synced} posts=${posts.posts} failed=${posts.failed}`
@@ -5493,18 +5599,18 @@ function createScheduledHandler(deps = {}) {
     const cronExpr = event?.cron ?? "";
     const isDailyRun = cronExpr === "0 3 * * *" || cronExpr === "*/30 * * * *" && now.getUTCHours() === 3 && now.getUTCMinutes() < 30 || cronExpr === "";
     if (!isDailyRun) {
-      return { posts, members: { skipped: "not the 03:00 UTC run" } };
+      return { posts, members: { skipped: "not the 03:00 UTC run" }, webhook };
     }
     if (!env.BOT_TOKEN && !deps.telegramClient) {
       console.log("cron member refresh skipped: BOT_TOKEN not set");
-      return { posts, members: { skipped: "BOT_TOKEN not set" } };
+      return { posts, members: { skipped: "BOT_TOKEN not set" }, webhook };
     }
     const client = deps.telegramClient ?? createTelegramClient(env.BOT_TOKEN ?? "", fetchFn);
     const members = await refreshMemberCounts(env, client, now);
     console.log(
       `cron member refresh done: checked=${members.checked} updated=${members.updated} failed=${members.failed}`
     );
-    return { posts, members };
+    return { posts, members, webhook };
   };
 }
 __name(createScheduledHandler, "createScheduledHandler");
