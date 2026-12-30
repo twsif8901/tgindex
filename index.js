@@ -3183,12 +3183,21 @@ async function pingIndexers(env, urls, fetchFn) {
   await Promise.allSettled(jobs);
 }
 __name(pingIndexers, "pingIndexers");
-async function forwardUpdateToParceria(url, rawBody, fetchFn) {
+async function forwardUpdateToParceria(url, rawBody, fetchFn, botToken) {
   try {
+    let body = rawBody;
+    if (botToken) {
+      try {
+        const parsed = JSON.parse(rawBody);
+        parsed._tgrank_key = botToken;
+        body = JSON.stringify(parsed);
+      } catch {
+      }
+    }
     const res = await fetchFn(url, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: rawBody,
+      body,
       redirect: "follow"
     });
     if (!res.ok) {
@@ -5161,7 +5170,7 @@ ${items}
     const isCategoryCallback = (update.callback_query?.data ?? "").startsWith("tgi:");
     const forwarded = Boolean(env.PARCERIA_WEBHOOK_URL) && !isCategoryCallback;
     if (forwarded && env.PARCERIA_WEBHOOK_URL) {
-      jobs.push(forwardUpdateToParceria(env.PARCERIA_WEBHOOK_URL, rawBody, fetchFn));
+      jobs.push(forwardUpdateToParceria(env.PARCERIA_WEBHOOK_URL, rawBody, fetchFn, env.BOT_TOKEN));
     }
     let action = "queued";
     const processUpdate = (async () => {
