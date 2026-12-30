@@ -3834,7 +3834,6 @@ function layout(env, meta, body) {
 <title>${esc(meta.title)}</title>
 <meta name="description" content="${esc(meta.description)}">
 ${meta.noindex ? '<meta name="robots" content="noindex, follow">' : '<meta name="robots" content="index, follow">'}
-${meta.adult ? '<meta name="rating" content="adult">\n<meta name="rating" content="RTA-5042-1996-1400-1577-RTA">' : ""}
 <link rel="canonical" href="${esc(canonical)}">
 <link rel="alternate" hreflang="en" href="${esc(canonical)}">
 <link rel="alternate" hreflang="x-default" href="${esc(canonical)}">
@@ -3899,11 +3898,10 @@ function channelInitial(channel) {
 }
 __name(channelInitial, "channelInitial");
 function avatarUrl(channel) {
-  const nsfw = channel.is_nsfw === 1 || channel.category === "adult";
   if (channel.photo_file_id)
-    return `${nsfw ? "/media/avatar-nsfw" : "/media/avatar"}/${encodeURIComponent(channel.photo_file_id)}?v=2`;
+    return `/media/avatar/${encodeURIComponent(channel.photo_file_id)}?v=3`;
   if (channel.username)
-    return `${nsfw ? "/media/avatar-nsfw-user" : "/media/avatar-user"}/${encodeURIComponent(channel.username)}.jpg?v=2`;
+    return `/media/avatar-user/${encodeURIComponent(channel.username)}.jpg?v=3`;
   return avatarFallback(channel);
 }
 __name(avatarUrl, "avatarUrl");
@@ -4007,22 +4005,52 @@ function postList(posts, channel, opts = {}) {
 }
 __name(postList, "postList");
 
+// src/adult-subcategories.ts
+var ADULT_SUBCATEGORIES = [
+  { slug: "best", name: "Best Adult", focus: "the highest-ranked adult channels overall, sorted by real subscriber count", keywords: ["adult", "18", "hot", "nsfw"] },
+  { slug: "onlyfans", name: "OnlyFans", focus: "creator-run channels and official creator links \u2014 never leaked or pirated content", keywords: ["only", "fans", "creator", "latina", "mika", "carolina", "sisbela"] },
+  { slug: "hot", name: "Hot", focus: "hot adult channels with the biggest audiences", keywords: ["hot", "thot", "sexy", "\u{1F525}"] },
+  { slug: "nsfw", name: "NSFW", focus: "NSFW channels for adults 18 and over", keywords: ["nsfw", "18", "adult"] },
+  { slug: "xxx", name: "XXX", focus: "XXX adult channels and official join links", keywords: ["xxx", "porn", "xvideo", "sex"] },
+  { slug: "18-plus", name: "18+", focus: "18+ channels restricted to adult users", keywords: ["18", "adult"] },
+  { slug: "adult-videos", name: "Adult Videos", focus: "adult video channels, from live feeds to homemade clips", keywords: ["video", "xvideo", "live", "homemade"] },
+  { slug: "porn", name: "Porn", focus: "porn channels ranked by subscribers", keywords: ["porn", "xvideo"] },
+  { slug: "free", name: "Free Adult", focus: "free adult channels you can join without paying", keywords: ["free", "hentai", "adult"] },
+  { slug: "cosplay", name: "Cosplay", focus: "adult cosplay channels and creator collections", keywords: ["cosplay", "shirogane", "demon", "collection"] },
+  { slug: "hentai", name: "Hentai", focus: "hentai and ACG adult channels", keywords: ["hentai", "acg", "futanari"] },
+  { slug: "anime-nsfw", name: "Anime NSFW", focus: "anime and ACG NSFW channels", keywords: ["acg", "hentai", "anime", "cosplay"] },
+  { slug: "asmr", name: "ASMR", focus: "adult ASMR and audio channels", keywords: ["asmr", "singing", "audio"] },
+  { slug: "latina", name: "Latina", focus: "Latina creator and adult channels", keywords: ["latina", "carolina", "sanchez"] },
+  { slug: "gay", name: "Gay Adult", focus: "gay adult channels", keywords: ["gay"] },
+  { slug: "live", name: "Adult Live", focus: "adult live channels and live-show updates", keywords: ["live", "hotlive"] },
+  { slug: "adult-games", name: "Adult Games", focus: "adult games channels and game guides", keywords: ["game", "summertime"] },
+  { slug: "amateur", name: "Amateur", focus: "amateur adult creator channels", keywords: ["amateur", "homemade", "sisbela"] },
+  { slug: "homemade", name: "Homemade", focus: "homemade adult video channels", keywords: ["homemade", "amateur"] },
+  { slug: "ai-girls", name: "AI Girls", focus: "AI girl and virtual creator channels", keywords: ["ai", "sexygirl"] },
+  { slug: "models", name: "Adult Models", focus: "adult model and creator channels", keywords: ["carolina", "sisbela", "mika", "latina", "thot", "model"] },
+  { slug: "gallery", name: "Adult Gallery", focus: "adult gallery and photo collection channels", keywords: ["gallery", "collection", "photo"] },
+  { slug: "sexy-girls", name: "Sexy Girls", focus: "sexy girl creator channels", keywords: ["sexy", "girl", "thot", "latina", "carolina"] },
+  { slug: "erotic", name: "Erotic", focus: "erotic adult channels for 18+ users", keywords: ["erotic", "sexy", "hot"] }
+];
+function adultSubcategoryBySlug(slug) {
+  return ADULT_SUBCATEGORIES.find((s) => s.slug === slug);
+}
+__name(adultSubcategoryBySlug, "adultSubcategoryBySlug");
+function matchAdultSubcategory(sub, channels) {
+  const matched = [];
+  const related = [];
+  for (const ch of channels) {
+    const hay = `${ch.title} ${ch.username ?? ""} ${ch.description ?? ""} ${ch.tags ?? ""}`.toLowerCase();
+    (sub.keywords.some((k) => hay.includes(k)) ? matched : related).push(ch);
+  }
+  return { matched, related };
+}
+__name(matchAdultSubcategory, "matchAdultSubcategory");
+
 // src/app.ts
 var PAGE_SIZE = 24;
 var SITEMAP_PAGE_SIZE = 5e4;
 var SITEMAP_MIN_CHANNELS = 5;
-var ADULT_TAGS = /* @__PURE__ */ new Set([
-  "adult-telegram-channel",
-  "hot-telegram-channel",
-  "best-adult-telegram-channels",
-  "18-telegram-channel-link",
-  "hot-telegram-group-link",
-  "adult-telegram-group",
-  "telegram-adult-channels-list",
-  "join-adult-telegram-channel",
-  "best-hot-telegram-channels",
-  "adult-telegram-channel-link"
-]);
 var COUNTRIES = {
   us: { name: "United States", lang: "en", intro: "Telegram channels for a United States audience \u2014 news, sports, AI, crypto and deals." },
   gb: { name: "United Kingdom", lang: "en", intro: "Telegram channels for a United Kingdom audience \u2014 UK news, Premier League, deals and more." },
@@ -4349,8 +4377,7 @@ ${channelGrid(related)}
           path: `/channel/${channel.slug}`,
           narrow: true,
           ogType: "profile",
-          image: channel.is_nsfw === 1 || channel.category === "adult" ? `${origin}/og.png` : `${origin}${avatarUrl(channel)}`,
-          adult: channel.is_nsfw === 1 || channel.category === "adult",
+          image: `${origin}${avatarUrl(channel)}`,
           jsonLd: [
             {
               "@context": "https://schema.org",
@@ -4425,7 +4452,7 @@ ${channelGrid(related)}
       ["How often are counts updated?", "Counts refresh from Telegram and rankings move as channels grow."]
     ] : cat.slug === "adult" ? [
       [`Does ${siteName} host adult content?`, "No. This page shows listings, profile pictures and official join links only \u2014 never adult posts or previews."],
-      ["Why are there no post previews?", "By design, for safety and SafeSearch. Content stays inside Telegram, where each channel's own rules apply."],
+      ["Why are there no post previews?", "By design, for safety. Content stays inside Telegram, where each channel's own rules apply."],
       ["How do I report a channel?", "Use the report and DMCA page. Illegal or non-consensual content is removed."]
     ] : [
       [`Are ${cat.name.toLowerCase()} Telegram channels free to join?`, `Most public ${cat.name.toLowerCase()} channels listed on ${siteName} are free to join with a Telegram account. Always check a channel's own description before paying for anything, and never share your Telegram login code with a channel admin.`],
@@ -4444,7 +4471,7 @@ ${cat.slug === "crypto-trading" ? `<p>New here? Compare <a href="/channel/watche
 <tr><td>Large transfers</td><td>Whale alerts</td><td>Whale Alert</td></tr>
 <tr><td>Listings and notices</td><td>Exchange official</td><td>Binance Announcements</td></tr>
 </tbody></table>` : ""}
-${cat.slug === "adult" ? `<table class="snap-table"><thead><tr><th scope="col">Check</th><th scope="col">Why</th></tr></thead><tbody>
+${cat.slug === "adult" ? `<h2>Adult subcategories</h2><p>${ADULT_SUBCATEGORIES.map((s) => `<a href="/category/adult/${s.slug}">Best ${esc(s.name)} Telegram Channels</a>`).join(" \xB7 ")}</p><table class="snap-table"><thead><tr><th scope="col">Check</th><th scope="col">Why</th></tr></thead><tbody>
 <tr><td>Exact @username</td><td>Copycats reuse names and logos</td></tr>
 <tr><td>Subscriber count</td><td>Size, not quality or safety</td></tr>
 <tr><td>Category tag</td><td>Match your interest</td></tr>
@@ -4468,13 +4495,12 @@ ${pager(`/category/${cat.slug}`, page, totalPages)}${guide}`;
       layout(
         env,
         {
-          title: cat.slug === "crypto-trading" ? "Best Crypto Telegram Channels \u2014 News, Trading & Whale Alerts" : cat.slug === "adult" ? "Adult 18+ Telegram Channels \u2014 Verified List & Join Links" : `Best ${cat.name} Telegram Channels | ${siteName}`,
+          title: cat.slug === "crypto-trading" ? "Best Crypto Telegram Channels \u2014 News, Trading & Whale Alerts" : cat.slug === "adult" ? "Best Adult Telegram Channels | TGRank" : `Best ${cat.name} Telegram Channels | ${siteName}`,
           description: cat.slug === "crypto-trading" ? "Compare the best crypto Telegram channels by subscribers and rank: breaking news, trading, whale alerts and official exchange announcements, updated daily." : cat.slug === "adult" ? "Browse adult 18+ Telegram channels with subscriber counts and official join links. Adults only; TGRank shows listings only, never adult posts or previews." : `Join the best ${cat.name.toLowerCase()} Telegram channels \u2014 ${total.toLocaleString("en-US")} verified channels with official join links and live subscriber counts on ${siteName}.`,
           path: `/category/${cat.slug}${page > 1 ? `?page=${page}` : ""}`,
           prevPath: page > 1 ? `/category/${cat.slug}${page > 2 ? `?page=${page - 1}` : ""}` : void 0,
           nextPath: page < totalPages ? `/category/${cat.slug}?page=${page + 1}` : void 0,
           noindex: total < SITEMAP_MIN_CHANNELS,
-          adult: cat.slug === "adult",
           jsonLd: [
             {
               "@context": "https://schema.org",
@@ -4488,6 +4514,65 @@ ${pager(`/category/${cat.slug}`, page, totalPages)}${guide}`;
               { name: cat.name, path: `/category/${cat.slug}` }
             ]),
             ...page === 1 ? [{ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) }] : []
+          ]
+        },
+        body
+      )
+    );
+  });
+  app2.get("/category/adult/:sub", async (c) => {
+    const env = c.env;
+    const siteName = env.SITE_NAME ?? "TGRank";
+    const sub = adultSubcategoryBySlug(c.req.param("sub"));
+    if (!sub)
+      return c.notFound();
+    const all = await listByCategory(env.DB, "adult", 100, 0);
+    const { matched, related } = matchAdultSubcategory(sub, all);
+    const shown = matched.length ? matched : all.slice(0, 12);
+    const fillers = matched.length && matched.length < 8 ? related.slice(0, 8 - matched.length) : [];
+    const siblings = ADULT_SUBCATEGORIES.filter((s) => s.slug !== sub.slug);
+    const faq = [
+      [`What are the best ${sub.name.toLowerCase()} Telegram channels?`, `The channels above are ranked by real subscriber count on ${siteName}. Open a listing to check the exact @username and official join link before subscribing.`],
+      [`Does ${siteName} host adult content?`, "No. This page shows listings, profile pictures and official join links only \u2014 never adult posts or previews. Content stays inside Telegram."],
+      ["How do I report a channel?", "Use the report and DMCA page. Illegal or non-consensual content is removed."]
+    ];
+    const body = `
+<nav class="crumbs"><a href="/">Home</a> / <a href="/category/adult">Adult 18+</a> / ${esc(sub.name)}</nav>
+<h1>Best ${esc(sub.name)} Telegram Channels</h1>
+<p class="page-sub">Adults only (18+). Browse ${esc(sub.focus)}, ranked by subscriber count with official join links and profile pictures. ${matched.length.toLocaleString("en-US")} matching channels are currently listed on ${esc(siteName)}, sorted by members. Leave now if you are under 18 or adult content is illegal where you live.</p>
+${categoryPills()}
+${channelGrid(shown)}
+${fillers.length ? `<section class="block"><h2>More adult channels</h2>${channelGrid(fillers, { showRank: false })}</section>` : ""}
+<section class="block prose">
+<h2>Choosing a ${esc(sub.name.toLowerCase())} channel safely</h2>
+<p>Check the exact @username before joining \u2014 copycat channels reuse names and logos. Prefer channels with a clear name and a public @username, never share your Telegram login code, and report illegal or non-consensual content via <a href="/dmca">DMCA &amp; content removal</a>. See all <a href="/category/adult">best adult Telegram channels</a> or browse <a href="/trending">trending channels</a>.</p>
+<h2>More adult subcategories</h2>
+<p>${siblings.map((s) => `<a href="/category/adult/${s.slug}">Best ${esc(s.name)} Telegram Channels</a>`).join(" \xB7 ")}</p>
+<h2>Frequently asked questions</h2>
+${faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join("")}
+</section>`;
+    return c.html(
+      layout(
+        env,
+        {
+          title: `Best ${sub.name} Telegram Channels | ${siteName}`,
+          description: `Browse the best ${sub.name.toLowerCase()} Telegram channels \u2014 ${esc(sub.focus)}, with subscriber counts and official join links on ${siteName}. Adults 18+ only.`,
+          path: `/category/adult/${sub.slug}`,
+          noindex: all.length < SITEMAP_MIN_CHANNELS,
+          jsonLd: [
+            {
+              "@context": "https://schema.org",
+              "@type": "CollectionPage",
+              inLanguage: "en",
+              name: `${sub.name} Telegram Channels`
+            },
+            itemListJsonLd(env, shown),
+            breadcrumbJsonLd(env, [
+              { name: "Home", path: "/" },
+              { name: "Adult 18+", path: "/category/adult" },
+              { name: sub.name, path: `/category/adult/${sub.slug}` }
+            ]),
+            { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) }
           ]
         },
         body
@@ -4529,7 +4614,6 @@ ${pager(`/tag/${tag}`, page, totalPages)}`;
           prevPath: page > 1 ? `/tag/${tag}${page > 2 ? `?page=${page - 1}` : ""}` : void 0,
           nextPath: page < totalPages ? `/tag/${tag}?page=${page + 1}` : void 0,
           noindex: total < 10,
-          adult: ADULT_TAGS.has(tag) || channels.length > 0 && channels.every((ch) => ch.is_nsfw === 1 || ch.category === "adult"),
           jsonLd: [
             {
               "@context": "https://schema.org",
@@ -4758,6 +4842,7 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
 <div class="sitemap-grid">
 <section><h2>Main Pages</h2><ul>${mainPages.map(([href, label]) => `<li><a href="${href}">${esc(label)}</a></li>`).join("")}</ul></section>
 <section><h2>Categories</h2><ul>${CATEGORIES.map((cat) => `<li><a href="/category/${cat.slug}">Best ${esc(cat.name)} Telegram Channels</a> <small>${(counts.get(cat.slug) ?? 0).toLocaleString("en-US")}</small></li>`).join("")}</ul></section>
+<section><h2>Adult Subcategories</h2><ul>${ADULT_SUBCATEGORIES.map((s) => `<li><a href="/category/adult/${s.slug}">Best ${esc(s.name)} Telegram Channels</a></li>`).join("")}</ul></section>
 <section><h2>Countries</h2><ul>${Object.entries(COUNTRIES).map(([code, co]) => `<li><a href="/country/${code}">Best ${esc(co.name)} Telegram Channels</a> <small>${(countryCounts2.get(code) ?? 0).toLocaleString("en-US")}</small></li>`).join("")}</ul></section>
 <section><h2>Topics</h2><ul>${tags.map((t) => `<li><a href="/tag/${esc(t)}">${esc(t.replace(/-/g, " "))}</a></li>`).join("")}</ul></section>
 <section><h2>All Channels (${page}/${totalPages})</h2><ul>${all.map((ch) => `<li><a href="/channel/${esc(ch.slug)}">${esc(ch.title)}</a>${ch.username ? ` <small>@${esc(ch.username)}</small>` : ""}</li>`).join("")}</ul></section>
@@ -4926,7 +5011,7 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
 <h2>How ${esc(env.SITE_NAME ?? "TGRank")} ranks channels</h2>
 <p>Rankings are computed from directory data only \u2014 there are no paid placements. The homepage and <a href="/trending">trending list</a> sort active channels by member count, highest first; join clicks break ties. Each channel page also shows its rank inside its own category, computed the same way against the other active channels in that category.</p>
 <p>Member counts come from Telegram when a channel is indexed and are refreshed automatically over time. When at least two recorded member-count snapshots exist for a channel, its page shows the growth between the two most recent snapshots; with fewer than two snapshots, no growth figure is shown rather than estimated.</p>
-<p>Categories are assigned automatically from the channel title and description, and the admin who adds the bot can correct the category with one tap. <a href="/new">Recently added channels</a> are ordered by the date they were first indexed. Adult (18+) channels are labelled, carry adult rating metadata, and their posts are never shown on this site.</p>
+<p>Categories are assigned automatically from the channel title and description, and the admin who adds the bot can correct the category with one tap. <a href="/new">Recently added channels</a> are ordered by the date they were first indexed. Adult (18+) channels are labelled and indexed like every other category, and their posts are never shown on this site.</p>
 <p>Every active channel gets its own page, and those pages are listed in our <a href="/sitemap-main.xml">sitemap</a> with the date the listing last changed, so search engines can crawl new and updated channels promptly. If a channel removes the bot from its administrators, the listing is deactivated and drops out of the rankings and sitemap automatically.</p></section>`
     },
     "/privacy-policy": {
@@ -4974,15 +5059,14 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
       )
     );
   }
-  const avatarCacheHeaders = /* @__PURE__ */ __name((nsfw) => ({
-    "cache-control": "public, max-age=604800, s-maxage=604800, immutable",
-    ...nsfw ? { "x-robots-tag": "noindex, noimageindex" } : {}
+  const avatarCacheHeaders = /* @__PURE__ */ __name((_nsfw) => ({
+    "cache-control": "public, max-age=604800, s-maxage=604800, immutable"
   }), "avatarCacheHeaders");
-  const fallbackSvg = /* @__PURE__ */ __name((initial, nsfw = false) => new Response(
+  const fallbackSvg = /* @__PURE__ */ __name((initial, _nsfw = false) => new Response(
     `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><rect width="160" height="160" rx="80" fill="#229ED9"/><text x="50%" y="54%" font-family="system-ui,sans-serif" font-size="72" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="middle">${esc(initial)}</text></svg>`,
     // Short cache only: a monogram must never stick for 7 days after the
     // real photo becomes reachable (adult blank-avatar bug, 2026-12-30).
-    { headers: { "content-type": "image/svg+xml", "cache-control": "public, max-age=300, s-maxage=300", ...nsfw ? { "x-robots-tag": "noindex, noimageindex" } : {} } }
+    { headers: { "content-type": "image/svg+xml", "cache-control": "public, max-age=300, s-maxage=300" } }
   ), "fallbackSvg");
   const cachePut = /* @__PURE__ */ __name(async (c, response) => {
     try {
@@ -5090,6 +5174,7 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
     const urls = [
       ...["/", "/trending", "/new", "/reports/trending", "/html-sitemap", "/guides", "/tools/copycat-checker", ...GUIDE_PATHS].map((p) => `<url><loc>${origin}${p}</loc>${lastmod(maxUpdated)}</url>`),
       ...CATEGORIES.filter((cat) => (counts.get(cat.slug) ?? 0) >= SITEMAP_MIN_CHANNELS).map((cat) => `<url><loc>${origin}/category/${cat.slug}</loc>${lastmod(catLm.get(cat.slug))}</url>`),
+      ...(counts.get("adult") ?? 0) >= SITEMAP_MIN_CHANNELS ? ADULT_SUBCATEGORIES.map((s) => `<url><loc>${origin}/category/adult/${s.slug}</loc>${lastmod(catLm.get("adult"))}</url>`) : [],
       ...Object.keys(COUNTRIES).filter((code) => (countryCounts2.get(code) ?? 0) >= SITEMAP_MIN_CHANNELS).map((code) => `<url><loc>${origin}/country/${code}</loc>${lastmod(countryLm.get(code))}</url>`),
       ...[...tagStats.entries()].filter(([, st]) => st.count >= 10).sort(([a], [b]) => a.localeCompare(b)).map(([t, st]) => `<url><loc>${origin}/tag/${esc(t)}</loc>${lastmod(st.lastmod)}</url>`),
       ...rows.map((r) => `<url><loc>${origin}/channel/${esc(r.slug)}</loc>${lastmod(r.updated_at)}</url>`)
@@ -5126,12 +5211,13 @@ ${urls.join("\n")}
       categoryLastmods(c.env.DB)
     ]);
     const cats = CATEGORIES.filter((cat) => (counts.get(cat.slug) ?? 0) >= SITEMAP_MIN_CHANNELS);
+    const subUrls = cats.some((cat) => cat.slug === "adult") ? ADULT_SUBCATEGORIES.map((s) => `<url><loc>${origin}/category/adult/${s.slug}</loc>${lastmod(lastmods.get("adult"))}</url>`) : [];
     return xml(
       `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${cats.map(
+${[...cats.map(
         (cat) => `<url><loc>${origin}/category/${cat.slug}</loc>${lastmod(lastmods.get(cat.slug))}</url>`
-      ).join("\n")}
+      ), ...subUrls].join("\n")}
 </urlset>`
     );
   });
@@ -5191,10 +5277,6 @@ ${rows.map((r) => `<url><loc>${origin}/channel/${esc(r.slug)}</loc><lastmod>${es
         "Disallow: /api/",
         "Disallow: /search?",
         "Disallow: /go/",
-        "",
-        "User-agent: Googlebot-Image",
-        "Disallow: /media/avatar-nsfw",
-        "Disallow: /media/avatar-nsfw-user",
         "",
         `Sitemap: ${origin}/sitemap-main.xml`,
         `Sitemap: ${origin}/rss.xml`,
@@ -5263,6 +5345,9 @@ ${items}
       "",
       ...CATEGORIES.map(
         (cat) => `- [${cat.name} Telegram Channels](${origin}/category/${cat.slug})`
+      ),
+      ...ADULT_SUBCATEGORIES.map(
+        (s) => `- [Best ${s.name} Telegram Channels](${origin}/category/adult/${s.slug})`
       ),
       "",
       "## Feeds and sitemaps",
