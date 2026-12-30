@@ -4161,7 +4161,12 @@ ${postList(latestPosts, void 0, { showChannel: true })}
               logo: `${origin}/logo.svg`,
               sameAs: [
                 `https://t.me/${env.BOT_USERNAME ?? "Alisaxsbot"}`,
-                "https://github.com/twsif8901/tgindex"
+                "https://github.com/twsif8901/tgindex",
+                "https://dev.to/tgrank",
+                "https://medium.com/@tgrank",
+                "https://hashnode.com/@tgrank",
+                "https://alternativeto.net/user/tgrank/",
+                "https://tgrank.substack.com"
               ]
             }
           ]
@@ -4802,6 +4807,27 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
       ]
     }, body));
   }, "guidePage");
+  app2.get("/guides", (c) => {
+    const env = c.env;
+    const siteName = env.SITE_NAME ?? "TGRank";
+    const body = `<nav class="crumbs"><a href="/">Home</a> / Guides</nav><h1>Telegram Channel Guides</h1><p>Verified channel guides, copycat safety and free listing help.</p><ul><li><a href="/guides/best-crypto-news-telegram-channels">Best Crypto News Telegram Channels</a></li><li><a href="/guides/verify-official-telegram-channel-vs-copycat">Verify Official vs Copycat</a></li><li><a href="/guides/how-to-list-telegram-channel-free">List Your Channel Free</a></li><li><a href="/tools/copycat-checker">Copycat Checker Tool</a></li></ul>`;
+    return c.html(layout(env, { title: "Telegram Channel Guides | " + siteName, description: "Guides to find verified Telegram channels, spot copycats and list your channel free on TGRank.", path: "/guides" }, body));
+  });
+  app2.get("/tools/copycat-checker", async (c) => {
+    const env = c.env;
+    const siteName = env.SITE_NAME ?? "TGRank";
+    const q = (c.req.query("q") ?? "").replace(/^@/, "").trim().toLowerCase();
+    let result = "";
+    if (q) {
+      const ch = await getChannelBySlug(env.DB, q);
+      const similar = await searchChannels(env.DB, q, 6);
+      result = ch && ch.status === "active" ? `<p><strong>Verified in ${esc(siteName)}:</strong> <a href="/channel/${esc(ch.slug)}">${esc(ch.title)} @${esc(ch.username ?? ch.slug)}</a> \u2014 ${ch.member_count.toLocaleString("en-US")} members.</p>` : `<p><strong>Not found in ${esc(siteName)}.</strong> Check exact @username before trusting.</p>`;
+      if (similar.length)
+        result += `<h2>Similar handles</h2><ul>${similar.map((x) => `<li><a href="/channel/${esc(x.slug)}">${esc(x.title)} @${esc(x.username ?? x.slug)}</a></li>`).join("")}</ul>`;
+    }
+    const body = `<nav class="crumbs"><a href="/">Home</a> / Tools / Copycat Checker</nav><h1>Telegram Copycat & Verified Channel Checker</h1><p>Enter a @username to check if it is verified in ${esc(siteName)}.</p><form method="get"><input name="q" value="${esc(q)}" placeholder="@username" required><button>Check</button></form>${result}<h2>4-point scam checklist</h2><ol><li>Exact @username match</li><li>Subscriber count and age</li><li>Public username, regular posts</li><li>Never share login code or seed phrase</li></ol><p><a href="/guides/verify-official-telegram-channel-vs-copycat">Full copycat guide</a></p>`;
+    return c.html(layout(env, { title: "Telegram Copycat Checker | " + siteName, description: "Check if a Telegram @username is verified in TGRank and spot copycat scam channels before joining.", path: "/tools/copycat-checker" }, body));
+  });
   app2.get("/guides/:slug", (c) => guidePage(c, c.req.param("slug")));
   app2.get("/submit", (c) => {
     const env = c.env;
@@ -4992,7 +5018,7 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
       maxChannelUpdatedAt(c.env.DB)
     ]);
     const urls = [
-      ...["/", "/trending", "/new", "/reports/trending", "/html-sitemap", ...GUIDE_PATHS].map((p) => `<url><loc>${origin}${p}</loc>${lastmod(maxUpdated)}</url>`),
+      ...["/", "/trending", "/new", "/reports/trending", "/html-sitemap", "/guides", "/tools/copycat-checker", ...GUIDE_PATHS].map((p) => `<url><loc>${origin}${p}</loc>${lastmod(maxUpdated)}</url>`),
       ...CATEGORIES.filter((cat) => (counts.get(cat.slug) ?? 0) >= SITEMAP_MIN_CHANNELS).map((cat) => `<url><loc>${origin}/category/${cat.slug}</loc>${lastmod(catLm.get(cat.slug))}</url>`),
       ...Object.keys(COUNTRIES).filter((code) => (countryCounts2.get(code) ?? 0) >= SITEMAP_MIN_CHANNELS).map((code) => `<url><loc>${origin}/country/${code}</loc>${lastmod(countryLm.get(code))}</url>`),
       ...[...tagStats.entries()].filter(([, st]) => st.count >= 10).sort(([a], [b]) => a.localeCompare(b)).map(([t, st]) => `<url><loc>${origin}/tag/${esc(t)}</loc>${lastmod(st.lastmod)}</url>`),
@@ -5091,6 +5117,7 @@ ${rows.map((r) => `<url><loc>${origin}/channel/${esc(r.slug)}</loc><lastmod>${es
         "Allow: /reports/",
         "Allow: /html-sitemap",
         "Allow: /guides/",
+        "Allow: /tools/",
         "Disallow: /api/",
         "Disallow: /search?",
         "Disallow: /go/",
@@ -5158,6 +5185,8 @@ ${items}
       `- [Submit a channel](${origin}/submit): Add @${bot} as a channel admin to list a channel free`,
       `- [About](${origin}/about): How ${siteName} indexes and ranks channels`,
       `- [HTML sitemap](${origin}/html-sitemap): All categories, countries and top channels`,
+      `- [Guides](${origin}/guides)`,
+      `- [Copycat Checker](${origin}/tools/copycat-checker)`,
       ...GUIDE_PATHS.map((g) => `- [Guide](${origin}${g})`),
       "",
       "## Categories",
