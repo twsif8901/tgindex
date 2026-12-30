@@ -2480,6 +2480,11 @@ async function listTrending(db, limit) {
   return results;
 }
 __name(listTrending, "listTrending");
+async function listAllChannels(db, limit, offset) {
+  const { results } = await db.prepare(`SELECT ${COLS} FROM channels WHERE status = 'active' ORDER BY lower(title) ASC, slug ASC LIMIT ? OFFSET ?`).bind(limit, offset).all();
+  return results;
+}
+__name(listAllChannels, "listAllChannels");
 async function listFastestGrowing(db, limit) {
   const cols = COLS.split(", ").map((col) => `c.${col}`).join(", ");
   const { results } = await db.prepare(
@@ -2571,6 +2576,11 @@ async function sitemapChannels(db, limit, offset) {
   return results;
 }
 __name(sitemapChannels, "sitemapChannels");
+async function countActive(db) {
+  const row = await db.prepare(`SELECT COUNT(*) AS n FROM channels WHERE status = 'active'`).first();
+  return row?.n ?? 0;
+}
+__name(countActive, "countActive");
 async function maxChannelUpdatedAt(db) {
   const row = await db.prepare(`SELECT MAX(updated_at) AS lastmod FROM channels WHERE status = 'active'`).first();
   return row?.lastmod ?? null;
@@ -3257,7 +3267,7 @@ async function syncChannel(env, client, chatRef, fallbackChat, now, fetchFn, pin
   );
   if (ping) {
     const origin = siteOrigin(env);
-    await pingIndexers(env, [`${origin}/channel/${row.slug}`, `${origin}/category/${row.category}`], fetchFn);
+    await pingIndexers(env, [`${origin}/channel/${row.slug}`, `${origin}/category/${row.category}`, `${origin}/sitemap-main.xml`, `${origin}/html-sitemap`, `${origin}/new`, `${origin}/rss.xml`], fetchFn);
   }
   return row;
 }
@@ -3412,7 +3422,7 @@ ${link}`
       ).catch(() => void 0);
     }
     const origin = siteOrigin(env);
-    await pingIndexers(env, [`${origin}/channel/${channel.slug}`, `${origin}/category/${def.slug}`], fetchFn);
+    await pingIndexers(env, [`${origin}/channel/${channel.slug}`, `${origin}/category/${def.slug}`, `${origin}/sitemap-main.xml`, `${origin}/html-sitemap`], fetchFn);
     return { action: `category-set:${channel.slug}:${def.slug}` };
   }
   if (update.message) {
@@ -4599,11 +4609,17 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
   app2.get("/html-sitemap", async (c) => {
     const env = c.env;
     const siteName = env.SITE_NAME ?? "TGRank";
-    const [counts, countryCounts2, top] = await Promise.all([
+    const page = Math.max(1, Number(c.req.query("page") ?? 1) || 1);
+    const PER_PAGE = 100;
+    const [counts, countryCounts2, all, total, tagStats] = await Promise.all([
       categoryCounts(env.DB),
       countryCounts(env.DB),
-      listTrending(env.DB, 50)
+      listAllChannels(env.DB, PER_PAGE, (page - 1) * PER_PAGE),
+      countActive(env.DB),
+      tagSitemapStats(env.DB)
     ]);
+    const totalPages = Math.max(1, Math.ceil(total / PER_PAGE));
+    const tags = [...tagStats.entries()].filter(([, s]) => s.count >= SITEMAP_MIN_CHANNELS).map(([t]) => t).sort();
     const mainPages = [
       ["/", "Home \u2014 Top Telegram Channels"],
       ["/trending", "Trending Telegram Channels"],
@@ -4622,20 +4638,23 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
     const body = `
 <nav class="crumbs"><a href="/">Home</a> / HTML Sitemap</nav>
 <h1>${esc(siteName)} HTML Sitemap</h1>
-<p class="page-sub">Every main page, category, country hub and top channel on ${esc(siteName)}, in one place.</p>
+<p class="page-sub">Every main page, category, country hub, topic and channel on ${esc(siteName)} \u2014 ${total.toLocaleString("en-US")} channels, page ${page} of ${totalPages}.</p>
 <div class="sitemap-grid">
 <section><h2>Main Pages</h2><ul>${mainPages.map(([href, label]) => `<li><a href="${href}">${esc(label)}</a></li>`).join("")}</ul></section>
 <section><h2>Categories</h2><ul>${CATEGORIES.map((cat) => `<li><a href="/category/${cat.slug}">Best ${esc(cat.name)} Telegram Channels</a> <small>${(counts.get(cat.slug) ?? 0).toLocaleString("en-US")}</small></li>`).join("")}</ul></section>
 <section><h2>Countries</h2><ul>${Object.entries(COUNTRIES).map(([code, co]) => `<li><a href="/country/${code}">Best ${esc(co.name)} Telegram Channels</a> <small>${(countryCounts2.get(code) ?? 0).toLocaleString("en-US")}</small></li>`).join("")}</ul></section>
-<section><h2>Top Channels</h2><ul>${top.map((ch) => `<li><a href="/channel/${esc(ch.slug)}">${esc(ch.title)}</a>${ch.username ? ` <small>@${esc(ch.username)}</small>` : ""}</li>`).join("")}</ul></section>
-</div>`;
+<section><h2>Topics</h2><ul>${tags.map((t) => `<li><a href="/tag/${esc(t)}">${esc(t.replace(/-/g, " "))}</a></li>`).join("")}</ul></section>
+<section><h2>All Channels (${page}/${totalPages})</h2><ul>${all.map((ch) => `<li><a href="/channel/${esc(ch.slug)}">${esc(ch.title)}</a>${ch.username ? ` <small>@${esc(ch.username)}</small>` : ""}</li>`).join("")}</ul></section>
+</div>${pager("/html-sitemap", page, totalPages)}`;
     return c.html(
       layout(
         env,
         {
-          title: `HTML Sitemap | ${siteName}`,
-          description: `HTML sitemap for ${siteName} \u2014 all categories, country hubs, main pages and top Telegram channels.`,
-          path: "/html-sitemap",
+          title: `HTML Sitemap${page > 1 ? ` \u2014 Page ${page}` : ""} | ${siteName}`,
+          description: `HTML sitemap for ${siteName} \u2014 all categories, country hubs, topics, main pages and every Telegram channel.`,
+          path: `/html-sitemap${page > 1 ? `?page=${page}` : ""}`,
+          prevPath: page > 1 ? `/html-sitemap${page > 2 ? `?page=${page - 1}` : ""}` : void 0,
+          nextPath: page < totalPages ? `/html-sitemap?page=${page + 1}` : void 0,
           jsonLd: [
             {
               "@context": "https://schema.org",
@@ -4831,11 +4850,28 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
   const lastmod = /* @__PURE__ */ __name((iso) => iso ? `<lastmod>${esc(iso)}</lastmod>` : "", "lastmod");
   const flatSitemap = /* @__PURE__ */ __name(async (c) => {
     const origin = siteOrigin(c.env);
-    const rows = await sitemapChannels(c.env.DB, 5e3, 0);
-    const urls = [`${origin}/`, `${origin}/trending`, `${origin}/new`, `${origin}/html-sitemap`, `${origin}/reports/trending`, ...CATEGORIES.map((cat) => `${origin}/category/${cat.slug}`), ...rows.map((r) => `${origin}/channel/${r.slug}`)];
+    const [rows, counts, catLm, countryCounts2, countryLm, tagStats, maxUpdated] = await Promise.all([
+      sitemapChannels(c.env.DB, 45e3, 0),
+      categoryCounts(c.env.DB),
+      categoryLastmods(c.env.DB),
+      countryCounts(c.env.DB),
+      countryLastmods(c.env.DB),
+      tagSitemapStats(c.env.DB),
+      maxChannelUpdatedAt(c.env.DB)
+    ]);
+    const paged = /* @__PURE__ */ __name((base, count, lm) => Array.from({ length: Math.max(1, Math.ceil(count / PAGE_SIZE)) }, (_, i) => `<url><loc>${origin}${base}${i ? `?page=${i + 1}` : ""}</loc>${lastmod(lm)}</url>`), "paged");
+    const urls = [
+      ...["/", "/trending", "/new", "/reports/trending"].map((p) => `<url><loc>${origin}${p}</loc>${lastmod(maxUpdated)}</url>`),
+      ...["/submit", "/about", "/privacy-policy", "/terms", "/dmca", "/contact"].map((p) => `<url><loc>${origin}${p}</loc></url>`),
+      ...Array.from({ length: Math.max(1, Math.ceil(rows.length / 100)) }, (_, i) => `<url><loc>${origin}/html-sitemap${i ? `?page=${i + 1}` : ""}</loc>${lastmod(maxUpdated)}</url>`),
+      ...CATEGORIES.filter((cat) => (counts.get(cat.slug) ?? 0) >= SITEMAP_MIN_CHANNELS).flatMap((cat) => paged(`/category/${cat.slug}`, counts.get(cat.slug) ?? 0, catLm.get(cat.slug))),
+      ...Object.keys(COUNTRIES).filter((code) => (countryCounts2.get(code) ?? 0) >= SITEMAP_MIN_CHANNELS).flatMap((code) => paged(`/country/${code}`, countryCounts2.get(code) ?? 0, countryLm.get(code))),
+      ...[...tagStats.entries()].filter(([, s]) => s.count >= SITEMAP_MIN_CHANNELS).sort(([a], [b]) => a.localeCompare(b)).flatMap(([t, s]) => paged(`/tag/${t}`, s.count, s.lastmod)),
+      ...rows.map((r) => `<url><loc>${origin}/channel/${esc(r.slug)}</loc>${lastmod(r.updated_at)}</url>`)
+    ];
     return xml(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map((u) => `<url><loc>${esc(u)}</loc></url>`).join("\n")}
+${urls.join("\n")}
 </urlset>`);
   }, "flatSitemap");
   app2.get("/sitemap.xml", flatSitemap);
@@ -4926,14 +4962,15 @@ ${rows.map((r) => `<url><loc>${origin}/channel/${esc(r.slug)}</loc><lastmod>${es
         "Allow: /reports/",
         "Allow: /html-sitemap",
         "Disallow: /api/",
+        "Disallow: /search?",
+        "Disallow: /go/",
         "",
         "User-agent: Googlebot-Image",
         "Disallow: /media/avatar-nsfw",
         "Disallow: /media/avatar-nsfw-user",
-        "Disallow: /search?",
-        "Disallow: /go/",
         "",
         `Sitemap: ${origin}/sitemap-main.xml`,
+        `Sitemap: ${origin}/rss.xml`,
         ""
       ].join("\n"),
       { headers: { "content-type": "text/plain; charset=utf-8" } }
