@@ -3899,6 +3899,61 @@ async function upsertTelegramUser(db, input, nowIso) {
   if (!created) throw new Error("user insert failed");
   return created;
 }
+var b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+var unb64url = (s) => {
+  const b64 = s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "=");
+  return Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
+};
+async function hmacB64(secret, data) {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(data));
+  return b64url(new Uint8Array(sig));
+}
+async function signOAuthState(secret, nonce, next, now) {
+  const payload = b64url(new TextEncoder().encode(JSON.stringify({
+    n: nonce,
+    next,
+    exp: Math.floor(now.getTime() / 1e3) + 600
+  })));
+  return `v1.${payload}.${await hmacB64(secret, `v1.${payload}`)}`;
+}
+async function verifyOAuthState(secret, state, now) {
+  const [v, payload, sig] = state.split(".");
+  if (v !== "v1" || !payload || !sig) return null;
+  const want = await hmacB64(secret, `v1.${payload}`);
+  let diff = want.length ^ sig.length;
+  for (let i = 0; i < Math.min(want.length, sig.length); i++) {
+    diff |= want.charCodeAt(i) ^ sig.charCodeAt(i);
+  }
+  if (diff !== 0) return null;
+  try {
+    const data = JSON.parse(new TextDecoder().decode(unb64url(payload)));
+    const nowSec = Math.floor(now.getTime() / 1e3);
+    if (!data.n || !data.exp || data.exp < nowSec || data.exp > nowSec + 900) return null;
+    return { nonce: data.n, next: data.next ?? "/dashboard" };
+  } catch {
+    return null;
+  }
+}
+function decodeGoogleIdToken(idToken, clientId, now) {
+  const parts = idToken.split(".");
+  if (parts.length !== 3) return null;
+  try {
+    const claims = JSON.parse(new TextDecoder().decode(unb64url(parts[1])));
+    if (claims.aud !== clientId) return null;
+    if (claims.iss !== "https://accounts.google.com" && claims.iss !== "accounts.google.com") return null;
+    if (!claims.exp || claims.exp < Math.floor(now.getTime() / 1e3)) return null;
+    return claims;
+  } catch {
+    return null;
+  }
+}
 
 // src/adult-subcategories.ts
 var ADULT_SUBCATEGORIES = [
@@ -4449,38 +4504,38 @@ function createApp(deps = {}) {
     const tgIcon = `<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#229ED9"/><path fill="#fff" d="M17.9 6.4 5.6 11.1c-.8.3-.8 1.4.1 1.7l3 1 1.2 3.7c.2.6 1 .8 1.5.3l1.7-1.6 3.1 2.3c.6.4 1.4.1 1.6-.6l2-10.3c.2-.8-.7-1.5-1.9-1.2zM9.7 13.2l7-4.4c.2-.1.4.2.2.3l-5.9 5.4-.3 2.4-1-3.7z"/></svg>`;
     const body = `
 <style>
-.auth-card{max-width:520px;margin:0 auto;padding:8px 4px 24px}
-.auth-register{display:block;text-align:center;background:#1f7ae0;color:#fff!important;font-weight:700;font-size:1.25rem;padding:18px;border-radius:14px;text-decoration:none}
-.auth-or{text-align:center;color:var(--muted,#8b98a5);margin:26px 0 16px;font-size:1.05rem}
-.auth-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.auth-provider{display:flex;align-items:center;justify-content:center;min-height:68px;background:#2b3440;border-radius:14px;text-decoration:none}
-.auth-provider:hover{background:#35414f}
-.auth-email{margin-top:26px}
-.auth-email input{width:100%;padding:14px;border-radius:12px;margin:8px 0 12px;box-sizing:border-box}
-.auth-email button{width:100%;padding:16px;border-radius:14px;font-size:1.05rem}
+.auth-card{max-width:440px;margin:24px auto;padding:28px 24px;border:1px solid var(--border,#26313d);border-radius:20px;background:var(--card,#12161c)}
+.auth-card h1{margin:0 0 8px;font-size:1.6rem}
+.auth-sub{color:var(--muted,#8b98a5);margin:0 0 22px;line-height:1.5}
+.auth-error{background:rgba(220,53,69,.12);border:1px solid rgba(220,53,69,.45);color:#ff8a94;padding:12px 14px;border-radius:12px;margin:0 0 16px}
+.auth-ok{background:rgba(35,165,90,.12);border:1px solid rgba(35,165,90,.45);padding:12px 14px;border-radius:12px;margin:0 0 16px}
+.auth-google{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;box-sizing:border-box;padding:14px;border-radius:12px;background:#fff;color:#1f1f1f!important;font-weight:600;font-size:1rem;text-decoration:none;border:1px solid #dadce0}
+.auth-google:hover{background:#f8f9fa}
+.auth-tg{display:flex;align-items:center;justify-content:center;min-height:52px;margin-top:12px;border:1px solid var(--border,#26313d);border-radius:12px;padding:6px}
+.auth-divider{display:flex;align-items:center;gap:14px;color:var(--muted,#8b98a5);margin:22px 0}
+.auth-divider::before,.auth-divider::after{content:"";flex:1;height:1px;background:var(--border,#26313d)}
+.auth-email label{display:block;font-weight:600;font-size:.92rem}
+.auth-email input{width:100%;padding:13px 14px;border-radius:12px;margin:8px 0 12px;box-sizing:border-box;border:1px solid var(--border,#26313d);background:transparent;color:inherit;font-size:1rem}
+.auth-email button{width:100%;padding:14px;border-radius:12px;font-size:1rem;font-weight:600}
+.auth-terms{color:var(--muted,#8b98a5);font-size:.85rem;text-align:center;margin:18px 0 0;line-height:1.5}
 </style>
 <nav class="crumbs"><a href="/">Home</a> / Log in</nav>
-<h1>Log in or sign up</h1>
-<p class="page-sub">Create a free ${esc(siteName)} account to save channels and build your own watchlist. No password needed. Stay signed in for a year.</p>
-${opts.error ? `<p class="block" role="alert">${esc(opts.error)}</p>` : ""}
-${opts.sent ? `<p class="block" role="status">Check your inbox \u2014 we sent you a sign-in link. It expires in 30 minutes.</p>` : ""}
 <section class="auth-card">
-<a class="auth-register" href="#email">Register</a>
-<p class="auth-or">Or Continue With</p>
-<div class="auth-row">
-<a class="auth-provider" href="/auth/google?next=${encodeURIComponent(next)}" aria-label="Continue with Google" title="Continue with Google">${googleIcon}</a>
-<div class="auth-provider" title="Continue with Telegram"><script async src="https://telegram.org/js/telegram-widget.js?22" data-telegram-login="${esc(botUser)}" data-size="large" data-radius="12" data-auth-url="${esc(siteOrigin(env))}/auth/telegram" data-request-access="write"></script><noscript><a href="https://t.me/${esc(botUser)}" aria-label="Continue with Telegram">${tgIcon}</a></noscript></div>
-</div>
-<p class="auth-note">Telegram button kaj na korle BotFather-e @${esc(botUser)} \u2192 /setdomain \u2192 tgrank.xyz set korte hobe (domain must match this site).</p>
+<h1>Log in or sign up</h1>
+<p class="auth-sub">Save channels and build your watchlist on ${esc(siteName)}. No password needed \u2014 stay signed in for a year.</p>
+${opts.error ? `<p class="auth-error" role="alert">${esc(opts.error)}</p>` : ""}
+${opts.sent ? `<p class="auth-ok" role="status">Check your inbox \u2014 we sent you a sign-in link. It expires in 30 minutes.</p>` : ""}
+<a class="auth-google" href="/auth/google?next=${encodeURIComponent(next)}">${googleIcon}<span>Continue with Google</span></a>
+<div class="auth-tg"><script async src="https://telegram.org/js/telegram-widget.js?22" data-telegram-login="${esc(botUser)}" data-size="large" data-radius="10" data-auth-url="${esc(siteOrigin(env))}/auth/telegram" data-request-access="write"></script><noscript><a href="https://t.me/${esc(botUser)}" aria-label="Continue with Telegram">${tgIcon}</a></noscript></div>
+<div class="auth-divider"><span>or</span></div>
 <div class="auth-email" id="email">
-<h2>Continue with email</h2>
 ${emailReady ? `<form method="post" action="/auth/email">
 <input type="hidden" name="next" value="${esc(next)}">
-<label>Email address <input type="email" name="email" required autocomplete="email" placeholder="you@example.com"></label>
+<label>Continue with email<input type="email" name="email" required autocomplete="email" placeholder="you@example.com"></label>
 <button class="btn" type="submit">Email me a sign-in link</button>
 </form>` : `<p>Email sign-in is being set up.</p>`}
 </div>
-<p>By continuing you agree to the <a href="/terms">Terms</a> and <a href="/privacy-policy">Privacy Policy</a>.</p>
+<p class="auth-terms">By continuing you agree to the <a href="/terms">Terms</a> and <a href="/privacy-policy">Privacy Policy</a>.</p>
 </section>`;
     return c.html(layout(env, {
       title: `Log in or sign up | ${siteName}`,
@@ -4537,56 +4592,87 @@ This link expires in 30 minutes and can be used once. If you did not request it,
     c.header("set-cookie", sessionCookie(session, secureReq(c)));
     return c.redirect(safeNext(c.req.query("next")), 302);
   });
-  app2.get("/auth/google", (c) => {
+  const googleRedirectUri = (c) => {
+    const u = new URL(c.req.url);
+    const host = u.hostname.replace(/^www\./, "");
+    return `${u.protocol}//${host}${u.port ? `:${u.port}` : ""}/auth/google/callback`;
+  };
+  const googleCreds = (env) => ({
+    id: (env.GOOGLE_CLIENT_ID ?? "").trim(),
+    secret: (env.GOOGLE_CLIENT_SECRET ?? "").trim()
+  });
+  app2.get("/auth/google", async (c) => {
     const env = c.env;
-    if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
+    const { id, secret } = googleCreds(env);
+    if (!id || !secret) {
       return loginPage(c, { error: "Google sign-in is not configured yet. Use email below." });
     }
-    const state = randomToken(16);
+    const nonce = randomToken(16);
     const params = new URLSearchParams({
-      client_id: env.GOOGLE_CLIENT_ID,
-      redirect_uri: `${siteOrigin(env)}/auth/google/callback`,
+      client_id: id,
+      redirect_uri: googleRedirectUri(c),
       response_type: "code",
       scope: "openid email profile",
-      state: `${state}.${btoa(safeNext(c.req.query("next"))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}`,
-      prompt: "select_account"
+      state: await signOAuthState(secret, nonce, safeNext(c.req.query("next")), now()),
+      prompt: "select_account",
+      access_type: "online"
     });
     c.header(
       "set-cookie",
-      `${OAUTH_STATE_COOKIE}=${state}; Path=/auth; HttpOnly; SameSite=Lax; Max-Age=600${secureReq(c) ? "; Secure" : ""}`
+      `${OAUTH_STATE_COOKIE}=${nonce}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600${secureReq(c) ? "; Secure" : ""}`
     );
     return c.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params}`, 302);
   });
   app2.get("/auth/google/callback", async (c) => {
     try {
       const env = c.env;
+      const { id, secret } = googleCreds(env);
+      const fail = (stage, detail = "") => {
+        console.error("GOOGLE_CALLBACK_ERR:", stage, detail);
+        return loginPage(c, { error: "Google sign-in failed. Please try again, or use Telegram/email below." });
+      };
+      if (c.req.query("error")) {
+        return loginPage(c, { error: "Google sign-in was cancelled. Please try again." });
+      }
       const code = c.req.query("code") ?? "";
-      const [state, nextB64] = (c.req.query("state") ?? "").split(".");
-      const cookieState = cookieValue(c.req.header("cookie"), OAUTH_STATE_COOKIE);
-      if (!code || !state || state !== cookieState || !env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
-        return loginPage(c, { error: "Google sign-in failed. Please try again." });
+      const verified = secret ? await verifyOAuthState(secret, c.req.query("state") ?? "", now()) : null;
+      const cookieNonce = cookieValue(c.req.header("cookie"), OAUTH_STATE_COOKIE);
+      if (!code || !id || !secret || !verified || cookieNonce && cookieNonce !== verified.nonce) {
+        return fail("state", !code ? "no-code" : !verified ? "bad-state" : "cookie-mismatch");
       }
-      const tokenRes = await fetchFn("https://oauth2.googleapis.com/token", {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-          code,
-          client_id: env.GOOGLE_CLIENT_ID,
-          client_secret: env.GOOGLE_CLIENT_SECRET,
-          redirect_uri: `${siteOrigin(env)}/auth/google/callback`,
-          grant_type: "authorization_code"
-        }).toString()
-      });
-      const tokenJson = await tokenRes.json().catch(() => ({}));
-      if (!tokenRes.ok || !tokenJson.access_token) {
-        return loginPage(c, { error: "Google sign-in failed. Please try again." });
+      let tokenJson = {};
+      let tokenOk = false;
+      for (let attempt = 0; attempt < 2 && !tokenOk; attempt++) {
+        try {
+          const tokenRes = await fetchFn("https://oauth2.googleapis.com/token", {
+            method: "POST",
+            headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+            body: new URLSearchParams({
+              code,
+              client_id: id,
+              client_secret: secret,
+              redirect_uri: googleRedirectUri(c),
+              grant_type: "authorization_code"
+            }).toString()
+          });
+          tokenJson = await tokenRes.json().catch(() => ({}));
+          tokenOk = tokenRes.ok && Boolean(tokenJson.access_token || tokenJson.id_token);
+          if (!tokenOk && tokenRes.status < 500) break;
+        } catch (err) {
+          if (attempt === 1) return fail("token-network", err instanceof Error ? err.message : "");
+        }
       }
-      const infoRes = await fetchFn("https://openidconnect.googleapis.com/v1/userinfo", {
-        headers: { authorization: `Bearer ${tokenJson.access_token}` }
-      });
-      const info = await infoRes.json().catch(() => ({}));
-      if (!infoRes.ok || !info.sub || !info.email || info.email_verified === false) {
-        return loginPage(c, { error: "Google sign-in failed. Please try again." });
+      if (!tokenOk) return fail("token", tokenJson.error ?? "no-token");
+      let info = tokenJson.id_token ? decodeGoogleIdToken(tokenJson.id_token, id, now()) : null;
+      if ((!info?.sub || !info?.email) && tokenJson.access_token) {
+        const infoRes = await fetchFn("https://openidconnect.googleapis.com/v1/userinfo", {
+          headers: { authorization: `Bearer ${tokenJson.access_token}` }
+        });
+        const userinfo = await infoRes.json().catch(() => ({}));
+        if (infoRes.ok && userinfo.sub && userinfo.email) info = userinfo;
+      }
+      if (!info?.sub || !info?.email || info.email_verified === false || info.email_verified === "false") {
+        return fail("claims", info?.sub ? "no-email" : "no-sub");
       }
       const user = await upsertUser(env.DB, {
         email: info.email,
@@ -4596,12 +4682,8 @@ This link expires in 30 minutes and can be used once. If you did not request it,
       }, now().toISOString());
       const session = await createSession(env.DB, user.id, now());
       c.header("set-cookie", sessionCookie(session, secureReq(c)));
-      let next = "/dashboard";
-      try {
-        next = safeNext(atob((nextB64 ?? "").replace(/-/g, "+").replace(/_/g, "/")));
-      } catch {
-      }
-      return c.redirect(next, 302);
+      c.header("set-cookie", clearCookie(OAUTH_STATE_COOKIE, secureReq(c)), { append: true });
+      return c.redirect(safeNext(verified.next), 302);
     } catch (err) {
       console.error("GOOGLE_CALLBACK_ERR:", err instanceof Error ? err.message : String(err));
       return loginPage(c, { error: "Google sign-in temporarily unavailable. Please try again in a few minutes, or use email/Telegram below." });
