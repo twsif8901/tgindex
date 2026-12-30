@@ -3821,7 +3821,7 @@ ${body}
 </main>
 <footer class="site"><div class="wrap">
 <div class="foot-bar"><span>\xA9 ${Math.max(2027, (/* @__PURE__ */ new Date()).getUTCFullYear())} ${esc(siteName)} \u2014 Telegram channels directory</span>
-<nav><a href="/about">About</a><a href="/reports/trending">Trending Report</a><a href="/privacy-policy">Privacy</a><a href="/terms">Terms</a><a href="/dmca">DMCA</a><a href="/contact">Contact</a><a href="/html-sitemap">HTML Sitemap</a><a href="/sitemap.xml">Sitemap</a><a href="/rss.xml">RSS</a></nav></div>
+<nav><a href="/about">About</a><a href="/reports/trending">Trending Report</a><a href="/privacy-policy">Privacy</a><a href="/terms">Terms</a><a href="/dmca">DMCA</a><a href="/contact">Contact</a><a href="/html-sitemap">HTML Sitemap</a><a href="/sitemap-main.xml">Sitemap</a><a href="/rss.xml">RSS</a></nav></div>
 <p class="foot-note">Channels are listed automatically when @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} is added as an administrator. Not affiliated with Telegram Messenger LLP.</p>
 </div></footer>
 <script>try{var t=localStorage.getItem('tg-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}<\/script>
@@ -3972,6 +3972,11 @@ var COUNTRIES = {
   it: { name: "Italy", lang: "it", intro: "Canali Telegram italiani \u2014 notizie, sport, tecnologia e offerte, con link ufficiali." },
   de: { name: "Germany", lang: "de", intro: "Deutsche Telegram-Kan\xE4le \u2014 Nachrichten, Sport, Technik und Angebote, mit offiziellen Links." }
 };
+var GUIDE_PATHS = [
+  "/guides/best-crypto-news-telegram-channels",
+  "/guides/verify-official-telegram-channel-vs-copycat",
+  "/guides/how-to-list-telegram-channel-free"
+];
 function parseTags(channel) {
   try {
     return [...new Set(JSON.parse(channel.tags).map(normalizeTagSlug))];
@@ -4040,10 +4045,12 @@ function createApp(deps = {}) {
     }
     await next();
     const cc = c.res.headers.get("cache-control") ?? "";
+    if (c.res.status === 200 && !cc)
+      c.header("cache-control", "public, max-age=60, s-maxage=300");
     if (cache && c.res.status === 200 && !cc.includes("no-store") && !cc.includes("private")) {
       try {
         const clone = new Response(c.res.clone().body, c.res);
-        clone.headers.set("cache-control", "public, max-age=300, s-maxage=21600");
+        clone.headers.set("cache-control", "public, max-age=60, s-maxage=300");
         c.executionCtx.waitUntil(cache.put(cacheKey, clone));
       } catch {
       }
@@ -4086,6 +4093,8 @@ function createApp(deps = {}) {
     const body = `
 <h1>Telegram channels</h1>
 <p class="page-sub">${stats.channels.toLocaleString("en-US")} channels indexed \xB7 ${formatCount(stats.subscribers)} total members. Ranked by member count.</p>
+<p>${esc(siteName)} is a directory of public Telegram channels ranked by subscribers. Pick a category \u2014 crypto, news, tech &amp; AI or gaming \u2014 compare live counts and recent posts, then join through the official Telegram link. Channel owners can list free by adding @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} as a channel admin.</p>
+<p>Start with the <a href="/category/crypto-trading">best crypto Telegram channels</a>, browse <a href="/category/news-updates">news channels</a>, or see what is <a href="/trending">trending today</a>.</p>
 <div class="tabs"><a href="/" aria-current="page">Top</a><a href="/new">New</a></div>
 <div class="layout">${categorySidebar(counts)}<div>
 ${channelGrid(trending)}
@@ -4104,13 +4113,28 @@ ${postList(latestPosts, void 0, { showChannel: true })}
 <h2>About ${esc(siteName)}</h2>
 <p>${esc(siteName)} is a directory of Telegram channels. Channels are indexed automatically when @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} is added as a channel administrator. Each listing shows the channel description, member count, category and the official join link.</p>
 <p>Browse by <a href="/trending">member count</a>, by <a href="/new">date added</a>, or by category. Channel owners can <a href="/submit">submit a channel</a> for free.</p>
+<table class="snap-table"><thead><tr><th scope="col">Category</th><th scope="col">What you find</th><th scope="col">Start here</th></tr></thead><tbody>
+<tr><td>Crypto &amp; Trading</td><td>News, whale alerts, exchange announcements</td><td><a href="/category/crypto-trading">Crypto channels</a></td></tr>
+<tr><td>News &amp; Updates</td><td>Breaking headlines</td><td><a href="/category/news-updates">News channels</a></td></tr>
+<tr><td>Tech &amp; AI</td><td>AI tools, dev, startups</td><td><a href="/category/tech-ai">Tech &amp; AI channels</a></td></tr>
+</tbody></table>
+<h2>Guides</h2>
+<ul>
+<li><a href="/guides/best-crypto-news-telegram-channels">Best crypto news Telegram channels compared</a></li>
+<li><a href="/guides/verify-official-telegram-channel-vs-copycat">Verify an official Telegram channel vs a copycat</a></li>
+<li><a href="/guides/how-to-list-telegram-channel-free">How to list your Telegram channel free</a></li>
+</ul>
+<h2>Frequently asked questions</h2>
+<h3>Is ${esc(siteName)} official Telegram?</h3><p>No, ${esc(siteName)} is an independent directory and is not affiliated with Telegram Messenger LLP.</p>
+<h3>How are channels ranked?</h3><p>By subscriber count, refreshed from Telegram. Rankings move as channels grow.</p>
+<h3>How do I add my channel?</h3><p>Add @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} as a channel admin and pick a category. See the <a href="/guides/how-to-list-telegram-channel-free">free listing guide</a>.</p>
 </section>`;
     return c.html(
       layout(
         env,
         {
-          title: `${siteName} \u2014 Telegram Channels Directory | Find & Join Channels`,
-          description: `Discover ${stats.channels.toLocaleString("en-US")} verified Telegram channels by category and keyword. Official join links, live subscriber counts and trending channels on ${siteName}.`,
+          title: `Telegram Channels Directory \u2014 Find Top Channels | ${siteName}`,
+          description: `Find Telegram channels by category on ${siteName}: live subscriber counts, rankings, recent posts and official join links for crypto, news, AI and more.`,
           path: "/",
           jsonLd: [
             {
@@ -4118,6 +4142,7 @@ ${postList(latestPosts, void 0, { showChannel: true })}
               "@type": "WebSite",
               inLanguage: "en",
               name: siteName,
+              alternateName: "tgrank.xyz",
               url: `${origin}/`,
               potentialAction: {
                 "@type": "SearchAction",
@@ -4130,6 +4155,7 @@ ${postList(latestPosts, void 0, { showChannel: true })}
               "@type": "Organization",
               inLanguage: "en",
               name: siteName,
+              alternateName: "tgrank.xyz",
               url: `${origin}/`,
               description: `${siteName} is an automatic directory of Telegram channels with official join links, subscriber counts, categories and growth stats.`,
               logo: `${origin}/logo.svg`,
@@ -4183,7 +4209,8 @@ ${postList(latestPosts, void 0, { showChannel: true })}
     });
     const growthLabel = growth ? `${growth.delta > 0 ? "+" : ""}${growth.delta.toLocaleString("en-US")}` : "";
     const badgeImage = avatarUrl(channel).startsWith("http") ? avatarUrl(channel) : `${origin}${avatarUrl(channel)}`;
-    const badgeSnippet = `<a href="${origin}/channel/${channel.slug}" target="_blank" rel="noopener"><img src="${badgeImage}" alt="Verified on ${esc(siteName)}" width="18" height="18"> Verified on ${esc(siteName)}</a>`;
+    const badgeSnippet = `<a href="${origin}/channel/${channel.slug}" target="_blank" rel="noopener"><img src="${badgeImage}" alt="Listed on ${esc(siteName)}" width="18" height="18"> Listed on ${esc(siteName)}</a>`;
+    const listedUrl = `${origin}/channel/${channel.slug}`;
     const body = `
 <nav class="crumbs"><a href="/">Home</a> / <a href="/category/${cat.slug}">${esc(cat.name)}</a> / ${esc(channel.title)}</nav>
 <div class="profile-head">
@@ -4243,12 +4270,14 @@ ${seo.faqs.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p>
 <h2>Similar channels</h2>
 ${channelGrid(related)}
 </section>
-${channel.verified ? `<section class="block prose">
-<h2>Verified on ${esc(siteName)} badge</h2>
-<p>Channel owners can add this badge to their own website. It links back to this listing:</p>
-<p><a class="badge-preview" href="/channel/${esc(channel.slug)}"><img src="${esc(badgeImage)}" alt="" width="18" height="18" loading="lazy">Verified on ${esc(siteName)}</a></p>
+<section class="block prose">
+<h2>Listed on ${esc(siteName)}</h2>
+<p>Channel owner? Paste this listing link into your Telegram channel bio and website so members can verify the official @username:</p>
+<pre class="snippet"><code>${esc(listedUrl)}</code></pre>
+<p>Or add the badge to your own website. It links back to this listing:</p>
+<p><a class="badge-preview" href="/channel/${esc(channel.slug)}"><img src="${esc(badgeImage)}" alt="" width="18" height="18" loading="lazy">Listed on ${esc(siteName)}</a></p>
 <pre class="snippet"><code>${esc(badgeSnippet)}</code></pre>
-</section>` : ""}`;
+</section>`;
     return c.html(
       layout(
         env,
@@ -4328,7 +4357,15 @@ ${channel.verified ? `<section class="block prose">
     const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
     const topPicks = page === 1 ? channels.slice(0, 10) : [];
     const relatedCats = CATEGORIES.filter((x) => x.slug !== cat.slug).slice(0, 6);
-    const faq = [
+    const faq = cat.slug === "crypto-trading" ? [
+      ["Which crypto channel is best for news?", "Start with a headlines feed plus one full-article source, then compare subscriber counts and recent posts on each listing."],
+      ["Are signal channels safe?", "Treat guaranteed-profit claims as scams. Never share your Telegram login code or send funds to a channel admin. Nothing here is financial advice."],
+      ["How often are counts updated?", "Counts refresh from Telegram and rankings move as channels grow."]
+    ] : cat.slug === "adult" ? [
+      [`Does ${siteName} host adult content?`, "No. This page shows listings, profile pictures and official join links only \u2014 never adult posts or previews."],
+      ["Why are there no post previews?", "By design, for safety and SafeSearch. Content stays inside Telegram, where each channel's own rules apply."],
+      ["How do I report a channel?", "Use the report and DMCA page. Illegal or non-consensual content is removed."]
+    ] : [
       [`Are ${cat.name.toLowerCase()} Telegram channels free to join?`, `Most public ${cat.name.toLowerCase()} channels listed on ${siteName} are free to join with a Telegram account. Always check a channel's own description before paying for anything, and never share your Telegram login code with a channel admin.`],
       [`How do I join a ${cat.name.toLowerCase()} Telegram channel?`, `Open a channel listing above, check its member count and recent posts, then use the official join link to open it in Telegram and tap Join. You can leave or mute a channel at any time from its profile.`],
       [`How does ${siteName} rank these channels?`, `Channels are sorted by recorded member count, largest first, from real subscriber snapshots. ${siteName} does not estimate growth or sell ranking positions; see the trending report for measured growth.`]
@@ -4338,6 +4375,19 @@ ${channel.verified ? `<section class="block prose">
 <h2>Top ${esc(cat.name)} channels right now</h2>
 <p>The largest ${esc(cat.name.toLowerCase())} channels in the directory, ranked by members. Open a listing for recent posts and the official join link before you subscribe.</p>
 <ol>${topPicks.map((ch) => `<li><a href="/channel/${esc(ch.slug)}">${esc(ch.title)}</a>${ch.username ? ` <span class="handle">@${esc(ch.username)}</span>` : ""} \u2014 ${(ch.member_count ?? 0).toLocaleString("en-US")} members</li>`).join("")}</ol>
+${cat.slug === "crypto-trading" ? `<p>New here? Compare <a href="/channel/watcherguru">Watcher Guru</a> with other breaking-news feeds, then check the <a href="/reports/trending">trending report</a> for fast-growing channels. Read our <a href="/guides/best-crypto-news-telegram-channels">crypto news channels guide</a>.</p>
+<table class="snap-table"><thead><tr><th scope="col">Need</th><th scope="col">Channel type</th><th scope="col">Example on ${esc(siteName)}</th></tr></thead><tbody>
+<tr><td>Fast headlines</td><td>News</td><td><a href="/channel/watcherguru">Watcher Guru</a></td></tr>
+<tr><td>Full articles</td><td>News</td><td>Cointelegraph</td></tr>
+<tr><td>Large transfers</td><td>Whale alerts</td><td>Whale Alert</td></tr>
+<tr><td>Listings and notices</td><td>Exchange official</td><td>Binance Announcements</td></tr>
+</tbody></table>` : ""}
+${cat.slug === "adult" ? `<table class="snap-table"><thead><tr><th scope="col">Check</th><th scope="col">Why</th></tr></thead><tbody>
+<tr><td>Exact @username</td><td>Copycats reuse names and logos</td></tr>
+<tr><td>Subscriber count</td><td>Size, not quality or safety</td></tr>
+<tr><td>Category tag</td><td>Match your interest</td></tr>
+<tr><td>Report link</td><td>Flag illegal or non-consensual content for removal via <a href="/dmca">DMCA &amp; content removal</a></td></tr>
+</tbody></table>` : ""}
 <h2>Choosing a channel safely</h2>
 <p>Prefer channels with a clear name, a public @username and regular posts. Be careful with any channel promising guaranteed profits, free money or account recovery \u2014 those are common scam patterns, especially in finance topics. Compare a few listings, check the <a href="/reports/trending">fastest growing channels report</a>, and browse <a href="/trending">trending channels</a> or the <a href="/html-sitemap">full directory index</a> for related topics.</p>
 <h2>Related categories</h2>
@@ -4348,7 +4398,7 @@ ${faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join("")}
     const body = `
 <nav class="crumbs"><a href="/">Home</a> / ${esc(cat.name)}</nav>
 <h1>Best ${esc(cat.name)} Telegram Channels${page > 1 ? ` \u2014 Page ${page}` : ""}</h1>
-<p class="page-sub">${esc(cat.intro)} ${total.toLocaleString("en-US")} channels are currently listed in this category, sorted by members.</p>
+<p class="page-sub">${cat.slug === "crypto-trading" ? "These are the most-subscribed public crypto Telegram channels on " + esc(siteName) + ", covering breaking news, trading discussion, whale and on-chain alerts and official exchange announcements. Always check the exact @username before joining \u2014 copycat channels reuse names and logos. Nothing here is financial advice." : cat.slug === "adult" ? "Adults only (18+). This page lists public adult Telegram channels by subscriber count with official join links and profile pictures. " + esc(siteName) + " never shows adult posts or previews \u2014 content stays inside Telegram, where each channel's own rules apply. Leave now if you are under 18 or adult content is illegal where you live." : esc(cat.intro)} ${total.toLocaleString("en-US")} channels are currently listed in this category, sorted by members.</p>
 ${categoryPills()}
 ${channelGrid(channels)}
 ${pager(`/category/${cat.slug}`, page, totalPages)}${guide}`;
@@ -4356,8 +4406,8 @@ ${pager(`/category/${cat.slug}`, page, totalPages)}${guide}`;
       layout(
         env,
         {
-          title: `Best ${cat.name} Telegram Channels | ${siteName}`,
-          description: `Join the best ${cat.name.toLowerCase()} Telegram channels \u2014 ${total.toLocaleString("en-US")} verified channels with official join links and live subscriber counts on ${siteName}.`,
+          title: cat.slug === "crypto-trading" ? "Best Crypto Telegram Channels \u2014 News, Trading & Whale Alerts" : cat.slug === "adult" ? "Adult 18+ Telegram Channels \u2014 Verified List & Join Links" : `Best ${cat.name} Telegram Channels | ${siteName}`,
+          description: cat.slug === "crypto-trading" ? "Compare the best crypto Telegram channels by subscribers and rank: breaking news, trading, whale alerts and official exchange announcements, updated daily." : cat.slug === "adult" ? "Browse adult 18+ Telegram channels with subscriber counts and official join links. Adults only; TGRank shows listings only, never adult posts or previews." : `Join the best ${cat.name.toLowerCase()} Telegram channels \u2014 ${total.toLocaleString("en-US")} verified channels with official join links and live subscriber counts on ${siteName}.`,
           path: `/category/${cat.slug}${page > 1 ? `?page=${page}` : ""}`,
           prevPath: page > 1 ? `/category/${cat.slug}${page > 2 ? `?page=${page - 1}` : ""}` : void 0,
           nextPath: page < totalPages ? `/category/${cat.slug}?page=${page + 1}` : void 0,
@@ -4400,22 +4450,23 @@ ${pager(`/category/${cat.slug}`, page, totalPages)}${guide}`;
     if (total === 0)
       return c.notFound();
     const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    const pillar = channels.length ? categoryBySlug(channels[0].category) : null;
     const body = `
 <nav class="crumbs"><a href="/">Home</a> / Tags / ${esc(label)}</nav>
-<h1>${esc(label)} \u2014 Telegram Channels</h1>
-<p class="page-sub">Telegram channels matching \u201C${esc(label.toLowerCase())}\u201D, verified automatically by @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} and sorted by members.</p>
+<h1>${esc(label)} \u2014 Telegram Channel Links</h1>
+<p class="page-sub">Telegram channels matching \u201C${esc(label.toLowerCase())}\u201D, verified automatically by @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} and sorted by members.${pillar ? ` For the full ranked list, see the <a href="/category/${pillar.slug}">Best ${esc(pillar.name)} Telegram Channels</a> category.` : ""}</p>
 ${channelGrid(channels)}
 ${pager(`/tag/${tag}`, page, totalPages)}`;
     return c.html(
       layout(
         env,
         {
-          title: `${label} | Telegram Channels \u2014 ${siteName}`,
+          title: `${label} Telegram Channel Links | ${siteName}`,
           description: `Find Telegram channels for ${label.toLowerCase()} \u2014 ${total.toLocaleString("en-US")} verified channels with official join links on ${siteName}.`,
           path: `/tag/${tag}${page > 1 ? `?page=${page}` : ""}`,
           prevPath: page > 1 ? `/tag/${tag}${page > 2 ? `?page=${page - 1}` : ""}` : void 0,
           nextPath: page < totalPages ? `/tag/${tag}?page=${page + 1}` : void 0,
-          noindex: total < SITEMAP_MIN_CHANNELS,
+          noindex: total < 10,
           adult: ADULT_TAGS.has(tag) || channels.length > 0 && channels.every((ch) => ch.is_nsfw === 1 || ch.category === "adult"),
           jsonLd: [
             {
@@ -4511,7 +4562,7 @@ ${pager(`/country/${code}`, page, totalPages)}`;
     const channels = kind === "trending" ? await listTrending(env.DB, 48) : await listNewest(env.DB, 48);
     const heading = kind === "trending" ? "Trending Telegram Channels" : "New Telegram Channels";
     const intro = kind === "trending" ? "The most-subscribed Telegram channels in the directory right now, ranked by live subscriber count." : `The newest Telegram channels auto-indexed by @${env.BOT_USERNAME ?? "Alisaxsbot"}, most recent first.`;
-    const body = `<nav class="crumbs"><a href="/">Home</a> / ${heading}</nav><h1>${heading}</h1><p class="page-sub">${esc(intro)}</p><div class="tabs"><a href="/trending"${kind === "trending" ? ' aria-current="page"' : ""}>Top</a><a href="/new"${kind === "new" ? ' aria-current="page"' : ""}>New</a></div>${categoryPills()}${channelGrid(channels)}`;
+    const body = `<nav class="crumbs"><a href="/">Home</a> / ${heading}</nav><h1>${heading}</h1><p class="page-sub">${esc(intro)}</p>${kind === "trending" ? `<p>Every channel here also appears in its category \u2014 try <a href="/category/tech-ai">Tech &amp; AI</a> or the full <a href="/html-sitemap">HTML sitemap</a>.</p>` : ""}<div class="tabs"><a href="/trending"${kind === "trending" ? ' aria-current="page"' : ""}>Top</a><a href="/new"${kind === "new" ? ' aria-current="page"' : ""}>New</a></div>${categoryPills()}${channelGrid(channels)}`;
     return c.html(
       layout(
         env,
@@ -4632,7 +4683,10 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
       ["/privacy-policy", "Privacy Policy"],
       ["/terms", "Terms of Service"],
       ["/dmca", "DMCA & Content Removal"],
-      ["/sitemap.xml", "XML Sitemap"],
+      ["/guides/best-crypto-news-telegram-channels", "Best Crypto News Telegram Channels Guide"],
+      ["/guides/verify-official-telegram-channel-vs-copycat", "Verify Official Channel vs Copycat Guide"],
+      ["/guides/how-to-list-telegram-channel-free", "How to List Your Telegram Channel Free"],
+      ["/sitemap-main.xml", "XML Sitemap"],
       ["/rss.xml", "RSS Feed"]
     ];
     const body = `
@@ -4672,6 +4726,83 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
       )
     );
   });
+  const guidePage = /* @__PURE__ */ __name(async (c, slug) => {
+    const env = c.env;
+    const siteName = env.SITE_NAME ?? "TGRank";
+    const origin = siteOrigin(env);
+    const bot = env.BOT_USERNAME ?? "Alisaxsbot";
+    const [crypto2, news, stats] = await Promise.all([
+      listByCategory(env.DB, "crypto-trading", 10, 0),
+      listByCategory(env.DB, "news-updates", 5, 0),
+      siteStats(env.DB)
+    ]);
+    const pick = /* @__PURE__ */ __name(async (s) => {
+      const ch = await getChannelBySlug(env.DB, s);
+      return ch && ch.status === "active" ? ch : null;
+    }, "pick");
+    const wg = await pick("watcherguru");
+    const ct = await pick("cointelegraph");
+    const chLink = /* @__PURE__ */ __name((ch, fallback) => ch ? `<a href="/channel/${esc(ch.slug)}">${esc(ch.title)}</a>${ch.username ? ` <span class="handle">@${esc(ch.username)}</span>` : ""} \u2014 ${ch.member_count.toLocaleString("en-US")} members` : fallback, "chLink");
+    const topCrypto = crypto2.slice(0, 5).map((ch) => `<li>${chLink(ch, esc(ch.title))}</li>`).join("");
+    let title = "", description = "", body = "";
+    if (slug === "best-crypto-news-telegram-channels") {
+      title = "Best Crypto News Telegram Channels Compared | " + siteName;
+      description = "Compare breaking-news, whale-alert and official exchange Telegram channels by subscribers and rank, with a copycat check before you join.";
+      body = `<nav class="crumbs"><a href="/">Home</a> / Guides / Crypto News Channels</nav>
+<h1>Best Crypto News Telegram Channels Compared</h1>
+<p>Fast crypto headlines, whale alerts and official exchange notices are three different jobs. This guide compares them using live ${esc(siteName)} listings \u2014 ${stats.channels.toLocaleString("en-US")} channels indexed in total \u2014 so you can pick the right feed instead of joining every channel with "crypto" in its name.</p>
+<table class="snap-table"><thead><tr><th scope="col">Type</th><th scope="col">Best for</th><th scope="col">Watch out</th></tr></thead><tbody>
+<tr><td>Breaking news</td><td>Headlines within minutes</td><td>Copycats reuse news logos</td></tr>
+<tr><td>Whale / on-chain alerts</td><td>Large transfers and wallet moves</td><td>Alerts are data, not trading advice</td></tr>
+<tr><td>Official exchange</td><td>Listings, maintenance, security notices</td><td>Fake support admins in comments</td></tr>
+</tbody></table>
+<h2>Start with these listings</h2>
+<ul><li>${chLink(wg, "Watcher Guru \u2014 see the crypto category")}</li><li>${chLink(ct, "Cointelegraph \u2014 see the crypto category")}</li></ul>
+<h2>Largest crypto channels right now</h2><ol>${topCrypto}</ol>
+<h2>Copycat check</h2>
+<p>Before joining, compare the exact @username character by character and read our <a href="/guides/verify-official-telegram-channel-vs-copycat">official vs copycat checklist</a>. Then browse the full <a href="/category/crypto-trading">crypto &amp; trading category</a> and the <a href="/reports/trending">trending report</a>. Nothing here is financial advice.</p>`;
+    } else if (slug === "verify-official-telegram-channel-vs-copycat") {
+      title = "Verify an Official Telegram Channel vs a Copycat | " + siteName;
+      description = "Step-by-step checklist to check a Telegram channel @username, spot scam signals and join only the official channel with verified links.";
+      body = `<nav class="crumbs"><a href="/">Home</a> / Guides / Verify a Channel</nav>
+<h1>Verify an Official Telegram Channel vs a Copycat</h1>
+<p>Copycat channels reuse famous names, logos and even old posts. The @username is the only identifier that cannot be duplicated, so verify it before you trust any announcement, giveaway or support message.</p>
+<ol class="steps">
+<li>Compare the exact @username character by character \u2014 extra letters, underscores and swapped characters are the usual trick.</li>
+<li>Check subscriber count and channel age against the listing; a "official" channel with a few hundred members is a red flag.</li>
+<li>Look for a public username and regular posts. Private invite-only "official" channels deserve extra suspicion.</li>
+<li>Never share your Telegram login code, seed phrase or password. Real admins never need them.</li>
+<li>Treat guaranteed profits, free-money giveaways and account-recovery offers as scam patterns.</li>
+</ol>
+<h2>Use verified listings</h2>
+<p>Example listings with official join links: ${chLink(wg, "Watcher Guru")} and ${chLink(ct, "Cointelegraph")}. Browse from the <a href="/">homepage</a>, or <a href="/submit">submit your own channel</a> so members can verify you the same way.</p>`;
+    } else if (slug === "how-to-list-telegram-channel-free") {
+      title = "How to List Your Telegram Channel Free | " + siteName;
+      description = "List your Telegram channel free in one step: add the bot as admin, pick a category, then add your TGRank profile link to your channel bio.";
+      body = `<nav class="crumbs"><a href="/">Home</a> / Guides / List Your Channel</nav>
+<h1>How to List Your Telegram Channel Free</h1>
+<p>Listing on ${esc(siteName)} is free and automatic \u2014 no form, no review queue. Your channel gets a ranked listing page with subscriber count, category, profile picture and the official join link.</p>
+<ol class="steps">
+<li>Open your channel, go to <strong>Channel Info \u2192 Administrators \u2192 Add Admin</strong>.</li>
+<li>Add <strong>@${esc(bot)}</strong> as an administrator. It only needs permission to read channel info and posts.</li>
+<li>Pick your category from the bot message \u2014 adult, gaming, crypto and the other categories each get their own ranked page.</li>
+<li>Open your new listing page and copy the <strong>Listed on ${esc(siteName)}</strong> link into your Telegram channel bio and website.</li>
+</ol>
+<p>Counts, title, description and avatar refresh automatically. Remove the bot from admins and the listing deactivates. Start on the <a href="/submit">submit page</a>, then see where you rank on <a href="/trending">trending</a>. Example listings: ${chLink(wg, "Watcher Guru")} and ${chLink(news[0] ?? null, "top news channels")}.</p>`;
+    } else
+      return c.notFound();
+    return c.html(layout(env, {
+      title,
+      description,
+      path: "/guides/" + slug,
+      narrow: true,
+      jsonLd: [
+        { "@context": "https://schema.org", "@type": "Article", inLanguage: "en", headline: title, description, url: `${origin}/guides/${slug}`, author: { "@type": "Organization", name: siteName, alternateName: "tgrank.xyz", url: `${origin}/` } },
+        breadcrumbJsonLd(env, [{ name: "Home", path: "/" }, { name: "Guides", path: "/guides/" + slug }])
+      ]
+    }, body));
+  }, "guidePage");
+  app2.get("/guides/:slug", (c) => guidePage(c, c.req.param("slug")));
   app2.get("/submit", (c) => {
     const env = c.env;
     const siteName = env.SITE_NAME ?? "TGRank";
@@ -4687,6 +4818,7 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
 <li>Done. Within seconds your channel is synced, categorized, given an SEO page at <code>/channel/your-username</code>, added to the sitemap, and pinged to search engines via IndexNow.</li>
 </ol>
 <p>Your listing stays up to date automatically: subscriber count, title, description and avatar refresh as you post. If you remove @${esc(bot)} from admins, the listing is deactivated automatically.</p>
+<p>After listing, open your channel page and copy the <strong>Listed on ${esc(siteName)}</strong> link or badge into your Telegram channel bio and website, so members can verify your official @username. Full steps: <a href="/guides/how-to-list-telegram-channel-free">how to list your Telegram channel free</a>.</p>
 <p><a class="btn" href="https://t.me/${esc(bot)}" rel="noopener">Open @${esc(bot)} on Telegram</a></p>
 </section>`;
     return c.html(
@@ -4712,7 +4844,7 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
 <p>Rankings are computed from directory data only \u2014 there are no paid placements. The homepage and <a href="/trending">trending list</a> sort active channels by member count, highest first; join clicks break ties. Each channel page also shows its rank inside its own category, computed the same way against the other active channels in that category.</p>
 <p>Member counts come from Telegram when a channel is indexed and are refreshed automatically over time. When at least two recorded member-count snapshots exist for a channel, its page shows the growth between the two most recent snapshots; with fewer than two snapshots, no growth figure is shown rather than estimated.</p>
 <p>Categories are assigned automatically from the channel title and description, and the admin who adds the bot can correct the category with one tap. <a href="/new">Recently added channels</a> are ordered by the date they were first indexed. Adult (18+) channels are labelled, carry adult rating metadata, and their posts are never shown on this site.</p>
-<p>Every active channel gets its own page, and those pages are listed in our <a href="/sitemap.xml">sitemap</a> with the date the listing last changed, so search engines can crawl new and updated channels promptly. If a channel removes the bot from its administrators, the listing is deactivated and drops out of the rankings and sitemap automatically.</p></section>`
+<p>Every active channel gets its own page, and those pages are listed in our <a href="/sitemap-main.xml">sitemap</a> with the date the listing last changed, so search engines can crawl new and updated channels promptly. If a channel removes the bot from its administrators, the listing is deactivated and drops out of the rankings and sitemap automatically.</p></section>`
     },
     "/privacy-policy": {
       title: "Privacy Policy",
@@ -4846,7 +4978,7 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
   app2.get("/media/avatar-nsfw/:fileId", (c) => avatarByFileId(c, decodeURIComponent(c.req.param("fileId")), true));
   app2.get("/media/avatar-user/:username", (c) => avatarByUsername(c, c.req.param("username"), false));
   app2.get("/media/avatar-nsfw-user/:username", (c) => avatarByUsername(c, c.req.param("username"), true));
-  const xml = /* @__PURE__ */ __name((body, contentType = "application/xml; charset=utf-8") => new Response(body, { headers: { "content-type": contentType, "cache-control": "public, max-age=300" } }), "xml");
+  const xml = /* @__PURE__ */ __name((body, contentType = "application/xml; charset=utf-8") => new Response(body, { headers: { "content-type": contentType, "cache-control": "public, max-age=60, s-maxage=300" } }), "xml");
   const lastmod = /* @__PURE__ */ __name((iso) => iso ? `<lastmod>${esc(iso)}</lastmod>` : "", "lastmod");
   const flatSitemap = /* @__PURE__ */ __name(async (c) => {
     const origin = siteOrigin(c.env);
@@ -4859,14 +4991,11 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
       tagSitemapStats(c.env.DB),
       maxChannelUpdatedAt(c.env.DB)
     ]);
-    const paged = /* @__PURE__ */ __name((base, count, lm) => Array.from({ length: Math.max(1, Math.ceil(count / PAGE_SIZE)) }, (_, i) => `<url><loc>${origin}${base}${i ? `?page=${i + 1}` : ""}</loc>${lastmod(lm)}</url>`), "paged");
     const urls = [
-      ...["/", "/trending", "/new", "/reports/trending"].map((p) => `<url><loc>${origin}${p}</loc>${lastmod(maxUpdated)}</url>`),
-      ...["/submit", "/about", "/privacy-policy", "/terms", "/dmca", "/contact"].map((p) => `<url><loc>${origin}${p}</loc></url>`),
-      ...Array.from({ length: Math.max(1, Math.ceil(rows.length / 100)) }, (_, i) => `<url><loc>${origin}/html-sitemap${i ? `?page=${i + 1}` : ""}</loc>${lastmod(maxUpdated)}</url>`),
-      ...CATEGORIES.filter((cat) => (counts.get(cat.slug) ?? 0) >= SITEMAP_MIN_CHANNELS).flatMap((cat) => paged(`/category/${cat.slug}`, counts.get(cat.slug) ?? 0, catLm.get(cat.slug))),
-      ...Object.keys(COUNTRIES).filter((code) => (countryCounts2.get(code) ?? 0) >= SITEMAP_MIN_CHANNELS).flatMap((code) => paged(`/country/${code}`, countryCounts2.get(code) ?? 0, countryLm.get(code))),
-      ...[...tagStats.entries()].filter(([, s]) => s.count >= SITEMAP_MIN_CHANNELS).sort(([a], [b]) => a.localeCompare(b)).flatMap(([t, s]) => paged(`/tag/${t}`, s.count, s.lastmod)),
+      ...["/", "/trending", "/new", "/reports/trending", "/html-sitemap", ...GUIDE_PATHS].map((p) => `<url><loc>${origin}${p}</loc>${lastmod(maxUpdated)}</url>`),
+      ...CATEGORIES.filter((cat) => (counts.get(cat.slug) ?? 0) >= SITEMAP_MIN_CHANNELS).map((cat) => `<url><loc>${origin}/category/${cat.slug}</loc>${lastmod(catLm.get(cat.slug))}</url>`),
+      ...Object.keys(COUNTRIES).filter((code) => (countryCounts2.get(code) ?? 0) >= SITEMAP_MIN_CHANNELS).map((code) => `<url><loc>${origin}/country/${code}</loc>${lastmod(countryLm.get(code))}</url>`),
+      ...[...tagStats.entries()].filter(([, st]) => st.count >= 10).sort(([a], [b]) => a.localeCompare(b)).map(([t, st]) => `<url><loc>${origin}/tag/${esc(t)}</loc>${lastmod(st.lastmod)}</url>`),
       ...rows.map((r) => `<url><loc>${origin}/channel/${esc(r.slug)}</loc>${lastmod(r.updated_at)}</url>`)
     ];
     return xml(`<?xml version="1.0" encoding="UTF-8"?>
@@ -4874,7 +5003,7 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
 ${urls.join("\n")}
 </urlset>`);
   }, "flatSitemap");
-  app2.get("/sitemap.xml", flatSitemap);
+  app2.get("/sitemap.xml", (c) => c.redirect("/sitemap-main.xml", 301));
   app2.get("/sitemap-main.xml", flatSitemap);
   app2.get("/sitemap-static.xml", async (c) => {
     const origin = siteOrigin(c.env);
@@ -4913,7 +5042,7 @@ ${cats.map(
   app2.get("/sitemap-tags.xml", async (c) => {
     const origin = siteOrigin(c.env);
     const stats = await tagSitemapStats(c.env.DB);
-    const tags = [...stats.entries()].filter(([, s]) => s.count >= SITEMAP_MIN_CHANNELS).map(([t]) => t).sort();
+    const tags = [...stats.entries()].filter(([, s]) => s.count >= 10).map(([t]) => t).sort();
     return xml(
       `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -4961,6 +5090,7 @@ ${rows.map((r) => `<url><loc>${origin}/channel/${esc(r.slug)}</loc><lastmod>${es
         "Allow: /feed",
         "Allow: /reports/",
         "Allow: /html-sitemap",
+        "Allow: /guides/",
         "Disallow: /api/",
         "Disallow: /search?",
         "Disallow: /go/",
@@ -4973,7 +5103,7 @@ ${rows.map((r) => `<url><loc>${origin}/channel/${esc(r.slug)}</loc><lastmod>${es
         `Sitemap: ${origin}/rss.xml`,
         ""
       ].join("\n"),
-      { headers: { "content-type": "text/plain; charset=utf-8" } }
+      { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=60, s-maxage=300" } }
     );
   });
   app2.get("/rss.xml", async (c) => {
@@ -5028,6 +5158,7 @@ ${items}
       `- [Submit a channel](${origin}/submit): Add @${bot} as a channel admin to list a channel free`,
       `- [About](${origin}/about): How ${siteName} indexes and ranks channels`,
       `- [HTML sitemap](${origin}/html-sitemap): All categories, countries and top channels`,
+      ...GUIDE_PATHS.map((g) => `- [Guide](${origin}${g})`),
       "",
       "## Categories",
       "",
@@ -5037,7 +5168,7 @@ ${items}
       "",
       "## Feeds and sitemaps",
       "",
-      `- [Sitemap](${origin}/sitemap.xml)`,
+      `- [Sitemap](${origin}/sitemap-main.xml)`,
       `- [RSS](${origin}/rss.xml): Newly indexed channels`,
       "",
       "## Bot",
