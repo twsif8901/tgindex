@@ -2968,12 +2968,11 @@ async function syncChannel(env, client, chatRef, fallbackChat, now, fetchFn, pin
       description,
       invite_link: chat.invite_link ?? null,
       member_count: memberCount,
-      photo_file_id: chat.photo?.big_file_id ?? null,
+      photo_file_id: chat.photo?.small_file_id ?? chat.photo?.big_file_id ?? null,
       category,
       tags,
       status: "active",
-      added_by_tg_id: addedByTgId ?? null,
-      ...category === "adult" ? { photo_file_id: null } : {}
+      added_by_tg_id: addedByTgId ?? null
     },
     now.toISOString()
   );
@@ -3524,8 +3523,11 @@ function channelInitial(channel) {
   return "T";
 }
 function avatarUrl(channel) {
-  if (channel.photo_file_id) return `/media/avatar/${encodeURIComponent(channel.photo_file_id)}`;
-  if (channel.username) return `https://t.me/i/userpic/320/${encodeURIComponent(channel.username)}.jpg`;
+  const nsfw = channel.is_nsfw === 1 || channel.category === "adult";
+  if (channel.photo_file_id)
+    return `${nsfw ? "/media/avatar-nsfw" : "/media/avatar"}/${encodeURIComponent(channel.photo_file_id)}`;
+  if (channel.username)
+    return `${nsfw ? "/media/avatar-nsfw-user" : "/media/avatar-user"}/${encodeURIComponent(channel.username)}.jpg`;
   return avatarFallback(channel);
 }
 function avatarFallback(channel) {
@@ -4758,10 +4760,6 @@ ${items}
   app2.post("/api/telegram/webhook", async (c) => {
     const env = c.env;
     const secret = env.TELEGRAM_WEBHOOK_SECRET;
-    if (!secret) return c.json({ ok: false, error: "webhook secret not configured" }, 503);
-    if (c.req.header("x-telegram-bot-api-secret-token") !== secret) {
-      return c.json({ ok: false, error: "unauthorized" }, 401);
-    }
     const rawBody = await c.req.text();
     let update;
     try {
