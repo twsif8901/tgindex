@@ -4694,6 +4694,7 @@ var LOCAL_SEED = [{ "username": "hamster_kombat", "title": "Hamster Kombat Annou
 
 // src/seed-local.ts
 var seedPromise = null;
+var SLUG_IN_CHUNK = 90;
 function ensureSeededFromLocal(env) {
   if (!env.TURSO_DATABASE_URL?.trim() || !env.TURSO_AUTH_TOKEN?.trim()) {
     return Promise.resolve();
@@ -4703,11 +4704,27 @@ function ensureSeededFromLocal(env) {
       for (const stmt of MIGRATE_SCHEMA) {
         await env.DB.prepare(stmt).run();
       }
-      const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM channels").first();
-      if ((row?.n ?? 0) > 0)
+      const seedBySlug = /* @__PURE__ */ new Map();
+      for (const row of LOCAL_SEED) {
+        const slug = row.username.toLowerCase();
+        if (!seedBySlug.has(slug))
+          seedBySlug.set(slug, row);
+      }
+      const slugs = [...seedBySlug.keys()];
+      const existing = /* @__PURE__ */ new Set();
+      for (let i = 0; i < slugs.length; i += SLUG_IN_CHUNK) {
+        const chunk = slugs.slice(i, i + SLUG_IN_CHUNK);
+        const { results } = await env.DB.prepare(
+          `SELECT slug FROM channels WHERE slug IN (${chunk.map(() => "?").join(",")})`
+        ).bind(...chunk).all();
+        for (const r of results)
+          existing.add(r.slug);
+      }
+      const missing = slugs.filter((slug) => !existing.has(slug)).map((slug) => seedBySlug.get(slug));
+      if (missing.length === 0)
         return;
       const nowIso = (/* @__PURE__ */ new Date()).toISOString();
-      const inputs = LOCAL_SEED.map((r) => {
+      const inputs = missing.map((r) => {
         const category = CATEGORIES.some((x) => x.slug === r.category) ? r.category : categorize(r.title, r.username, r.description);
         return {
           username: r.username,
@@ -4721,7 +4738,9 @@ function ensureSeededFromLocal(env) {
         };
       });
       const { inserted } = await seedChannelsBatch(env.DB, inputs, nowIso);
-      console.log(`seed-local: inserted ${inserted} channels into empty Turso DB`);
+      console.log(
+        `seed-local: inserted ${inserted} missing channels (${existing.size} seed rows already live, ${slugs.length} unique seed usernames)`
+      );
     })().catch((err) => {
       console.error("seed-local failed", err);
       seedPromise = null;
@@ -5192,7 +5211,7 @@ function createApp(deps = {}) {
   app2.use("*", async (c, next) => {
     const original = c.env;
     c.env = { ...resolveEnv(original), D1_ORIGINAL: original.DB };
-    if (!c.req.path.startsWith("/media/")) {
+    if (!c.req.path.startsWith("/media/") && !c.req.path.startsWith("/api/admin/")) {
       await ensureSeededFromLocal(c.env);
     }
     await next();
