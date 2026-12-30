@@ -3819,8 +3819,13 @@ function layout(env, meta, body) {
   const jsonLd = (meta.jsonLd ?? []).map((obj) => `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, "\\u003c")}<\/script>`).join("\n");
   const gsc = `<meta name="yandex-verification" content="60f231ca387a5b53"><meta name="p:domain_verify" content="635fea319921e2dc88076be5c68827ca"/>` + (env.GOOGLE_SITE_VERIFICATION ? `<meta name="google-site-verification" content="${esc(env.GOOGLE_SITE_VERIFICATION)}">` : "");
   const wordmark = `<span class="wm">TG<span>Rank</span></span>`;
+  const lang = meta.lang ?? "en";
+  const alternates = meta.alternates?.length ? meta.alternates : [
+    { hreflang: "en", path: meta.path },
+    { hreflang: "x-default", path: meta.path }
+  ];
   return `<!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="${esc(lang)}"${meta.dir ? ` dir="${meta.dir}"` : ""} data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3835,13 +3840,13 @@ function layout(env, meta, body) {
 <meta name="description" content="${esc(meta.description)}">
 ${meta.noindex ? '<meta name="robots" content="noindex, follow">' : '<meta name="robots" content="index, follow">'}
 <link rel="canonical" href="${esc(canonical)}">
-<link rel="alternate" hreflang="en" href="${esc(canonical)}">
-<link rel="alternate" hreflang="x-default" href="${esc(canonical)}">
+${alternates.map((a) => `<link rel="alternate" hreflang="${esc(a.hreflang)}" href="${esc(origin + a.path)}">`).join("\n")}
 ${meta.prevPath ? `<link rel="prev" href="${esc(origin + meta.prevPath)}">` : ""}
 ${meta.nextPath ? `<link rel="next" href="${esc(origin + meta.nextPath)}">` : ""}
 ${gsc}
 <meta property="og:type" content="${esc(meta.ogType ?? "website")}">
-<meta property="og:locale" content="en_US">
+<meta property="og:locale" content="${esc(meta.ogLocale ?? "en_US")}">
+${alternates.filter((a) => a.hreflang !== "x-default" && a.hreflang !== lang).map((a) => `<meta property="og:locale:alternate" content="${esc(a.hreflang)}">`).join("\n")}
 <meta property="og:site_name" content="${esc(siteName)}">
 <meta property="og:title" content="${esc(meta.title)}">
 <meta property="og:description" content="${esc(meta.description)}">
@@ -3869,6 +3874,7 @@ ${jsonLd}
 <nav>
 <a class="nav-trending" href="/trending">Trending</a>
 <a href="/submit">Submit</a>
+<a href="/login">Log in</a>
 <button class="theme-btn" type="button" onclick="var h=document.documentElement;h.dataset.theme=h.dataset.theme==='light'?'dark':'light';try{localStorage.setItem('tg-theme',h.dataset.theme)}catch(e){}" aria-label="Toggle dark or light theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span>Theme</span></button>
 </nav>
 </div></header>
@@ -3909,26 +3915,26 @@ function avatarFallback(channel) {
   return `/media/avatar/fallback-${encodeURIComponent(channelInitial(channel))}.svg`;
 }
 __name(avatarFallback, "avatarFallback");
-function channelCard(channel, rank) {
+function channelCard(channel, rank, labels) {
   const cat = categoryBySlug(channel.category);
   const rankLabel = rank ? String(rank).padStart(2, "0") : "\xB7\xB7";
   return `<a class="rank-row${rank && rank <= 3 ? " top" : ""}" href="/channel/${esc(channel.slug)}">
 <span class="rank-num">${rankLabel}</span>
 <span class="rank-main"><img class="avatar" src="${esc(avatarUrl(channel))}" onerror="this.onerror=null;this.src='${esc(avatarFallback(channel))}'" alt="" width="40" height="40" loading="lazy">
 <span class="rank-text"><h3>${esc(channel.title)}</h3>
-<span class="handle">${channel.username ? `@${esc(channel.username)}` : "Private channel"}</span>
+<span class="handle">${channel.username ? `@${esc(channel.username)}` : esc(labels?.privateChannel ?? "Private channel")}</span>
 ${channel.description ? `<span class="desc">${esc(channel.description)}</span>` : ""}</span></span>
 <span class="rank-cat"><span class="catchip${channel.category === "adult" ? " adult" : ""}">${esc(cat.name)}</span></span>
-<span class="members">${(channel.member_count ?? 0).toLocaleString("en-US")}<span>members</span></span>
-<span class="open-link">Open</span></a>`;
+<span class="members">${(channel.member_count ?? 0).toLocaleString("en-US")}<span>${esc(labels?.members ?? "members")}</span></span>
+<span class="open-link">${esc(labels?.open ?? "Open")}</span></a>`;
 }
 __name(channelCard, "channelCard");
 function channelGrid(channels, opts = {}) {
   if (channels.length === 0)
     return `<div class="rank-list"><p class="empty">No channels listed yet. <a href="/submit">Add the first one</a>.</p></div>`;
   const showRank = opts.showRank ?? true;
-  const head = showRank ? `<div class="rank-head"><span class="r">#</span><span>Channel</span><span class="rank-cat">Category</span><span class="r">Members</span><span></span></div>` : "";
-  return `${head}<div class="rank-list">${channels.map((ch, i) => channelCard(ch, showRank ? i + 1 : void 0)).join("\n")}</div>`;
+  const head = showRank ? `<div class="rank-head"><span class="r">#</span><span>${esc(opts.labels?.channel ?? "Channel")}</span><span class="rank-cat">${esc(opts.labels?.category ?? "Category")}</span><span class="r">${esc(opts.labels?.members ?? "Members")}</span><span></span></div>` : "";
+  return `${head}<div class="rank-list">${channels.map((ch, i) => channelCard(ch, showRank ? i + 1 : void 0, opts.labels)).join("\n")}</div>`;
 }
 __name(channelGrid, "channelGrid");
 function categorySidebar(counts) {
@@ -3947,12 +3953,12 @@ function tagPills(tags) {
   return `<div class="tags">${tags.map((t) => `<a class="pill" href="/tag/${esc(t)}">${esc(tagLabel(t))}</a>`).join("")}</div>`;
 }
 __name(tagPills, "tagPills");
-function breadcrumbJsonLd(env, items) {
+function breadcrumbJsonLd(env, items, lang = "en") {
   const origin = siteOrigin(env);
   return {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
-    inLanguage: "en",
+    inLanguage: lang,
     itemListElement: items.map((item, i) => ({
       "@type": "ListItem",
       position: i + 1,
@@ -3962,12 +3968,12 @@ function breadcrumbJsonLd(env, items) {
   };
 }
 __name(breadcrumbJsonLd, "breadcrumbJsonLd");
-function itemListJsonLd(env, channels) {
+function itemListJsonLd(env, channels, lang = "en") {
   const origin = siteOrigin(env);
   return {
     "@context": "https://schema.org",
     "@type": "ItemList",
-    inLanguage: "en",
+    inLanguage: lang,
     itemListElement: channels.map((ch, i) => ({
       "@type": "ListItem",
       position: i + 1,
@@ -4004,6 +4010,170 @@ function postList(posts, channel, opts = {}) {
   return `<div class="post-list">${rows.join("\n")}</div>`;
 }
 __name(postList, "postList");
+
+// src/auth.ts
+var SESSION_COOKIE = "tg_session";
+var OAUTH_STATE_COOKIE = "tg_oauth_state";
+var SESSION_DAYS = 30;
+var MAGIC_MINUTES = 30;
+var tablesReady = null;
+function ensureAuthTables(db) {
+  if (!tablesReady) {
+    tablesReady = (async () => {
+      const stmts = [
+        `CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, google_sub TEXT UNIQUE, name TEXT NOT NULL DEFAULT '', avatar_url TEXT, created_at TEXT NOT NULL, last_login_at TEXT)`,
+        `CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires_at TEXT NOT NULL, created_at TEXT NOT NULL)`,
+        `CREATE TABLE IF NOT EXISTS login_tokens (token_hash TEXT PRIMARY KEY, email TEXT NOT NULL, expires_at TEXT NOT NULL, used_at TEXT, created_at TEXT NOT NULL)`,
+        `CREATE TABLE IF NOT EXISTS saved_channels (user_id INTEGER NOT NULL, channel_id INTEGER NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (user_id, channel_id))`
+      ];
+      for (const sql of stmts)
+        await db.prepare(sql).run();
+    })().catch((err) => {
+      tablesReady = null;
+      throw err;
+    });
+  }
+  return tablesReady;
+}
+__name(ensureAuthTables, "ensureAuthTables");
+function randomToken(bytes = 32) {
+  const buf = new Uint8Array(bytes);
+  crypto.getRandomValues(buf);
+  return btoa(String.fromCharCode(...buf)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+__name(randomToken, "randomToken");
+async function sha256Hex(value) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+__name(sha256Hex, "sha256Hex");
+function cookieValue(header, name) {
+  if (!header)
+    return null;
+  for (const part of header.split(";")) {
+    const [k, ...rest] = part.trim().split("=");
+    if (k === name)
+      return decodeURIComponent(rest.join("="));
+  }
+  return null;
+}
+__name(cookieValue, "cookieValue");
+function sessionCookie(token, secure) {
+  return `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${secure ? "; Secure" : ""}`;
+}
+__name(sessionCookie, "sessionCookie");
+function clearCookie(name, secure) {
+  return `${name}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure ? "; Secure" : ""}`;
+}
+__name(clearCookie, "clearCookie");
+async function upsertUser(db, input, nowIso) {
+  await ensureAuthTables(db);
+  const email = input.email.trim().toLowerCase();
+  let user = input.googleSub ? await db.prepare("SELECT * FROM users WHERE google_sub = ?").bind(input.googleSub).first() : null;
+  if (!user)
+    user = await db.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
+  if (user) {
+    await db.prepare(
+      `UPDATE users SET email = ?, google_sub = COALESCE(?, google_sub),
+         name = CASE WHEN ? != '' THEN ? ELSE name END,
+         avatar_url = COALESCE(?, avatar_url), last_login_at = ? WHERE id = ?`
+    ).bind(
+      email,
+      input.googleSub ?? null,
+      input.name ?? "",
+      input.name ?? "",
+      input.avatarUrl ?? null,
+      nowIso,
+      user.id
+    ).run();
+    return { ...user, email, last_login_at: nowIso };
+  }
+  const res = await db.prepare(
+    "INSERT INTO users (email, google_sub, name, avatar_url, created_at, last_login_at) VALUES (?, ?, ?, ?, ?, ?)"
+  ).bind(email, input.googleSub ?? null, input.name ?? "", input.avatarUrl ?? null, nowIso, nowIso).run();
+  const id = Number(res.meta?.last_row_id ?? 0);
+  const created = await db.prepare("SELECT * FROM users WHERE id = ?").bind(id).first();
+  if (!created)
+    throw new Error("user insert failed");
+  return created;
+}
+__name(upsertUser, "upsertUser");
+async function createSession(db, userId, now) {
+  await ensureAuthTables(db);
+  const token = randomToken();
+  const expires = new Date(now.getTime() + SESSION_DAYS * 864e5).toISOString();
+  await db.prepare("INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)").bind(await sha256Hex(token), userId, expires, now.toISOString()).run();
+  return token;
+}
+__name(createSession, "createSession");
+async function userFromSession(db, token, now) {
+  if (!token)
+    return null;
+  await ensureAuthTables(db);
+  const row = await db.prepare(
+    `SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id
+     WHERE s.token_hash = ? AND s.expires_at > ?`
+  ).bind(await sha256Hex(token), now.toISOString()).first();
+  return row ?? null;
+}
+__name(userFromSession, "userFromSession");
+async function destroySession(db, token) {
+  if (!token)
+    return;
+  await ensureAuthTables(db);
+  await db.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(await sha256Hex(token)).run();
+}
+__name(destroySession, "destroySession");
+async function createMagicToken(db, email, now) {
+  await ensureAuthTables(db);
+  const token = randomToken();
+  const expires = new Date(now.getTime() + MAGIC_MINUTES * 6e4).toISOString();
+  await db.prepare("INSERT INTO login_tokens (token_hash, email, expires_at, used_at, created_at) VALUES (?, ?, ?, NULL, ?)").bind(await sha256Hex(token), email.trim().toLowerCase(), expires, now.toISOString()).run();
+  return token;
+}
+__name(createMagicToken, "createMagicToken");
+async function consumeMagicToken(db, token, now) {
+  await ensureAuthTables(db);
+  const hash = await sha256Hex(token);
+  const row = await db.prepare(
+    "SELECT email FROM login_tokens WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?"
+  ).bind(hash, now.toISOString()).first();
+  if (!row)
+    return null;
+  await db.prepare("UPDATE login_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL").bind(now.toISOString(), hash).run();
+  return row.email;
+}
+__name(consumeMagicToken, "consumeMagicToken");
+async function toggleSavedChannel(db, userId, channelId, nowIso) {
+  await ensureAuthTables(db);
+  const existing = await db.prepare(
+    "SELECT 1 AS x FROM saved_channels WHERE user_id = ? AND channel_id = ?"
+  ).bind(userId, channelId).first();
+  if (existing) {
+    await db.prepare("DELETE FROM saved_channels WHERE user_id = ? AND channel_id = ?").bind(userId, channelId).run();
+    return false;
+  }
+  await db.prepare("INSERT INTO saved_channels (user_id, channel_id, created_at) VALUES (?, ?, ?)").bind(userId, channelId, nowIso).run();
+  return true;
+}
+__name(toggleSavedChannel, "toggleSavedChannel");
+async function isChannelSaved(db, userId, channelId) {
+  await ensureAuthTables(db);
+  const row = await db.prepare(
+    "SELECT 1 AS x FROM saved_channels WHERE user_id = ? AND channel_id = ?"
+  ).bind(userId, channelId).first();
+  return Boolean(row);
+}
+__name(isChannelSaved, "isChannelSaved");
+async function listSavedChannels(db, userId) {
+  await ensureAuthTables(db);
+  const { results } = await db.prepare(
+    `SELECT c.* FROM saved_channels s JOIN channels c ON c.id = s.channel_id
+     WHERE s.user_id = ? AND c.status = 'active' ORDER BY s.created_at DESC`
+  ).bind(userId).all();
+  return results ?? [];
+}
+__name(listSavedChannels, "listSavedChannels");
 
 // src/adult-subcategories.ts
 var ADULT_SUBCATEGORIES = [
@@ -4047,7 +4217,379 @@ function matchAdultSubcategory(sub, channels) {
 }
 __name(matchAdultSubcategory, "matchAdultSubcategory");
 
+// src/localized.ts
+var LOCALES = [
+  {
+    code: "es",
+    name: "Espa\xF1ol",
+    ogLocale: "es_ES",
+    dir: "ltr",
+    hubTitle: "Canales de Telegram en espa\xF1ol",
+    hubIntro: "Encuentra los mejores canales de Telegram por categor\xEDa, ordenados por suscriptores reales y con enlaces oficiales para unirte.",
+    ui: {
+      home: "Inicio",
+      listed: "{count} canales en esta categor\xEDa, ordenados por miembros.",
+      top: "Canales destacados",
+      safety: "C\xF3mo elegir un canal con seguridad",
+      safetyBody: "Comprueba el @usuario exacto antes de unirte: los canales falsos copian nombres y logotipos. Nunca compartas tu c\xF3digo de acceso de Telegram y desconf\xEDa de quien prometa ganancias garantizadas o dinero gratis.",
+      faq: "Preguntas frecuentes",
+      otherLanguages: "Otros idiomas",
+      related: "Categor\xEDas relacionadas",
+      channel: "Canal",
+      category: "Categor\xEDa",
+      members: "miembros",
+      open: "Abrir"
+    }
+  },
+  {
+    code: "pt",
+    name: "Portugu\xEAs",
+    ogLocale: "pt_BR",
+    dir: "ltr",
+    hubTitle: "Canais do Telegram em portugu\xEAs",
+    hubIntro: "Encontre os melhores canais do Telegram por categoria, ordenados por inscritos reais e com links oficiais para entrar.",
+    ui: {
+      home: "In\xEDcio",
+      listed: "{count} canais nesta categoria, ordenados por membros.",
+      top: "Canais em destaque",
+      safety: "Como escolher um canal com seguran\xE7a",
+      safetyBody: "Confira o @usu\xE1rio exato antes de entrar: canais falsos copiam nomes e logotipos. Nunca compartilhe seu c\xF3digo de acesso do Telegram e desconfie de promessas de lucro garantido ou dinheiro gr\xE1tis.",
+      faq: "Perguntas frequentes",
+      otherLanguages: "Outros idiomas",
+      related: "Categorias relacionadas",
+      channel: "Canal",
+      category: "Categoria",
+      members: "membros",
+      open: "Abrir"
+    }
+  },
+  {
+    code: "ru",
+    name: "\u0420\u0443\u0441\u0441\u043A\u0438\u0439",
+    ogLocale: "ru_RU",
+    dir: "ltr",
+    hubTitle: "Telegram-\u043A\u0430\u043D\u0430\u043B\u044B \u043D\u0430 \u0440\u0443\u0441\u0441\u043A\u043E\u043C",
+    hubIntro: "\u041B\u0443\u0447\u0448\u0438\u0435 Telegram-\u043A\u0430\u043D\u0430\u043B\u044B \u043F\u043E \u043A\u0430\u0442\u0435\u0433\u043E\u0440\u0438\u044F\u043C, \u043E\u0442\u0441\u043E\u0440\u0442\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u0435 \u043F\u043E \u0440\u0435\u0430\u043B\u044C\u043D\u043E\u043C\u0443 \u0447\u0438\u0441\u043B\u0443 \u043F\u043E\u0434\u043F\u0438\u0441\u0447\u0438\u043A\u043E\u0432, \u0441 \u043E\u0444\u0438\u0446\u0438\u0430\u043B\u044C\u043D\u044B\u043C\u0438 \u0441\u0441\u044B\u043B\u043A\u0430\u043C\u0438 \u0434\u043B\u044F \u0432\u0441\u0442\u0443\u043F\u043B\u0435\u043D\u0438\u044F.",
+    ui: {
+      home: "\u0413\u043B\u0430\u0432\u043D\u0430\u044F",
+      listed: "\u0412 \u044D\u0442\u043E\u0439 \u043A\u0430\u0442\u0435\u0433\u043E\u0440\u0438\u0438 {count} \u043A\u0430\u043D\u0430\u043B\u043E\u0432, \u0441\u043E\u0440\u0442\u0438\u0440\u043E\u0432\u043A\u0430 \u043F\u043E \u043F\u043E\u0434\u043F\u0438\u0441\u0447\u0438\u043A\u0430\u043C.",
+      top: "\u0422\u043E\u043F \u043A\u0430\u043D\u0430\u043B\u043E\u0432",
+      safety: "\u041A\u0430\u043A \u0432\u044B\u0431\u0440\u0430\u0442\u044C \u043A\u0430\u043D\u0430\u043B \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E",
+      safetyBody: "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0439\u0442\u0435 \u0442\u043E\u0447\u043D\u044B\u0439 @\u044E\u0437\u0435\u0440\u043D\u0435\u0439\u043C \u043F\u0435\u0440\u0435\u0434 \u0432\u0441\u0442\u0443\u043F\u043B\u0435\u043D\u0438\u0435\u043C: \u043F\u043E\u0434\u0434\u0435\u043B\u044C\u043D\u044B\u0435 \u043A\u0430\u043D\u0430\u043B\u044B \u043A\u043E\u043F\u0438\u0440\u0443\u044E\u0442 \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u044F \u0438 \u043B\u043E\u0433\u043E\u0442\u0438\u043F\u044B. \u041D\u0438\u043A\u043E\u0433\u0434\u0430 \u043D\u0435 \u0441\u043E\u043E\u0431\u0449\u0430\u0439\u0442\u0435 \u043A\u043E\u0434 \u0432\u0445\u043E\u0434\u0430 \u0432 Telegram \u0438 \u043D\u0435 \u0432\u0435\u0440\u044C\u0442\u0435 \u043E\u0431\u0435\u0449\u0430\u043D\u0438\u044F\u043C \u0433\u0430\u0440\u0430\u043D\u0442\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u043E\u0439 \u043F\u0440\u0438\u0431\u044B\u043B\u0438 \u0438\u043B\u0438 \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u044B\u0445 \u0434\u0435\u043D\u0435\u0433.",
+      faq: "\u0427\u0430\u0441\u0442\u044B\u0435 \u0432\u043E\u043F\u0440\u043E\u0441\u044B",
+      otherLanguages: "\u0414\u0440\u0443\u0433\u0438\u0435 \u044F\u0437\u044B\u043A\u0438",
+      related: "\u041F\u043E\u0445\u043E\u0436\u0438\u0435 \u043A\u0430\u0442\u0435\u0433\u043E\u0440\u0438\u0438",
+      channel: "\u041A\u0430\u043D\u0430\u043B",
+      category: "\u041A\u0430\u0442\u0435\u0433\u043E\u0440\u0438\u044F",
+      members: "\u043F\u043E\u0434\u043F\u0438\u0441\u0447\u0438\u043A\u043E\u0432",
+      open: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C"
+    }
+  },
+  {
+    code: "ar",
+    name: "\u0627\u0644\u0639\u0631\u0628\u064A\u0629",
+    ogLocale: "ar_AR",
+    dir: "rtl",
+    hubTitle: "\u0642\u0646\u0648\u0627\u062A \u062A\u064A\u0644\u064A\u062C\u0631\u0627\u0645 \u0628\u0627\u0644\u0639\u0631\u0628\u064A\u0629",
+    hubIntro: "\u0627\u0643\u062A\u0634\u0641 \u0623\u0641\u0636\u0644 \u0642\u0646\u0648\u0627\u062A \u062A\u064A\u0644\u064A\u062C\u0631\u0627\u0645 \u062D\u0633\u0628 \u0627\u0644\u0641\u0626\u0629\u060C \u0645\u0631\u062A\u0628\u0629 \u0628\u0639\u062F\u062F \u0627\u0644\u0645\u0634\u062A\u0631\u0643\u064A\u0646 \u0627\u0644\u062D\u0642\u064A\u0642\u064A \u0648\u0645\u0639 \u0631\u0648\u0627\u0628\u0637 \u0627\u0646\u0636\u0645\u0627\u0645 \u0631\u0633\u0645\u064A\u0629.",
+    ui: {
+      home: "\u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629",
+      listed: "{count} \u0642\u0646\u0627\u0629 \u0641\u064A \u0647\u0630\u0647 \u0627\u0644\u0641\u0626\u0629\u060C \u0645\u0631\u062A\u0628\u0629 \u062D\u0633\u0628 \u0627\u0644\u0623\u0639\u0636\u0627\u0621.",
+      top: "\u0623\u0628\u0631\u0632 \u0627\u0644\u0642\u0646\u0648\u0627\u062A",
+      safety: "\u0643\u064A\u0641 \u062A\u062E\u062A\u0627\u0631 \u0642\u0646\u0627\u0629 \u0628\u0623\u0645\u0627\u0646",
+      safetyBody: "\u062A\u062D\u0642\u0642 \u0645\u0646 \u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 @ \u0628\u062F\u0642\u0629 \u0642\u0628\u0644 \u0627\u0644\u0627\u0646\u0636\u0645\u0627\u0645\u060C \u0641\u0627\u0644\u0642\u0646\u0648\u0627\u062A \u0627\u0644\u0645\u0632\u064A\u0641\u0629 \u062A\u0646\u0633\u062E \u0627\u0644\u0623\u0633\u0645\u0627\u0621 \u0648\u0627\u0644\u0634\u0639\u0627\u0631\u0627\u062A. \u0644\u0627 \u062A\u0634\u0627\u0631\u0643 \u0623\u0628\u062F\u064B\u0627 \u0631\u0645\u0632 \u062F\u062E\u0648\u0644 \u062A\u064A\u0644\u064A\u062C\u0631\u0627\u0645 \u0648\u0627\u062D\u0630\u0631 \u0645\u0646 \u0648\u0639\u0648\u062F \u0627\u0644\u0631\u0628\u062D \u0627\u0644\u0645\u0636\u0645\u0648\u0646 \u0623\u0648 \u0627\u0644\u0645\u0627\u0644 \u0627\u0644\u0645\u062C\u0627\u0646\u064A.",
+      faq: "\u0627\u0644\u0623\u0633\u0626\u0644\u0629 \u0627\u0644\u0634\u0627\u0626\u0639\u0629",
+      otherLanguages: "\u0644\u063A\u0627\u062A \u0623\u062E\u0631\u0649",
+      related: "\u0641\u0626\u0627\u062A \u0630\u0627\u062A \u0635\u0644\u0629",
+      channel: "\u0627\u0644\u0642\u0646\u0627\u0629",
+      category: "\u0627\u0644\u0641\u0626\u0629",
+      members: "\u0639\u0636\u0648",
+      open: "\u0641\u062A\u062D"
+    }
+  },
+  {
+    code: "hi",
+    name: "\u0939\u093F\u0928\u094D\u0926\u0940",
+    ogLocale: "hi_IN",
+    dir: "ltr",
+    hubTitle: "\u0939\u093F\u0928\u094D\u0926\u0940 \u092E\u0947\u0902 Telegram \u091A\u0948\u0928\u0932",
+    hubIntro: "\u0936\u094D\u0930\u0947\u0923\u0940 \u0915\u0947 \u0905\u0928\u0941\u0938\u093E\u0930 \u0938\u092C\u0938\u0947 \u0905\u091A\u094D\u091B\u0947 Telegram \u091A\u0948\u0928\u0932 \u0916\u094B\u091C\u0947\u0902 \u2014 \u0905\u0938\u0932\u0940 \u0938\u0926\u0938\u094D\u092F \u0938\u0902\u0916\u094D\u092F\u093E \u0915\u0947 \u0915\u094D\u0930\u092E \u092E\u0947\u0902, \u0906\u0927\u093F\u0915\u093E\u0930\u093F\u0915 \u091C\u0949\u0907\u0928 \u0932\u093F\u0902\u0915 \u0915\u0947 \u0938\u093E\u0925\u0964",
+    ui: {
+      home: "\u0939\u094B\u092E",
+      listed: "\u0907\u0938 \u0936\u094D\u0930\u0947\u0923\u0940 \u092E\u0947\u0902 {count} \u091A\u0948\u0928\u0932 \u0939\u0948\u0902, \u0938\u0926\u0938\u094D\u092F\u094B\u0902 \u0915\u0947 \u0915\u094D\u0930\u092E \u092E\u0947\u0902\u0964",
+      top: "\u091F\u0949\u092A \u091A\u0948\u0928\u0932",
+      safety: "\u091A\u0948\u0928\u0932 \u0938\u0941\u0930\u0915\u094D\u0937\u093F\u0924 \u0924\u0930\u0940\u0915\u0947 \u0938\u0947 \u0915\u0948\u0938\u0947 \u091A\u0941\u0928\u0947\u0902",
+      safetyBody: "\u091C\u0941\u0921\u093C\u0928\u0947 \u0938\u0947 \u092A\u0939\u0932\u0947 \u0938\u091F\u0940\u0915 @\u092F\u0942\u091C\u093C\u0930\u0928\u0947\u092E \u091C\u093E\u0901\u091A\u0947\u0902 \u2014 \u0928\u0915\u0932\u0940 \u091A\u0948\u0928\u0932 \u0928\u093E\u092E \u0914\u0930 \u0932\u094B\u0917\u094B \u0915\u0949\u092A\u0940 \u0915\u0930\u0924\u0947 \u0939\u0948\u0902\u0964 \u0905\u092A\u0928\u093E Telegram \u0932\u0949\u0917\u093F\u0928 \u0915\u094B\u0921 \u0915\u092D\u0940 \u0938\u093E\u091D\u093E \u0928 \u0915\u0930\u0947\u0902 \u0914\u0930 \u0917\u093E\u0930\u0902\u091F\u0940\u0921 \u092E\u0941\u0928\u093E\u092B\u093C\u0947 \u092F\u093E \u092E\u0941\u092B\u093C\u094D\u0924 \u092A\u0948\u0938\u0947 \u0915\u0947 \u0935\u093E\u0926\u094B\u0902 \u0938\u0947 \u0938\u093E\u0935\u0927\u093E\u0928 \u0930\u0939\u0947\u0902\u0964",
+      faq: "\u0905\u0915\u094D\u0938\u0930 \u092A\u0942\u091B\u0947 \u091C\u093E\u0928\u0947 \u0935\u093E\u0932\u0947 \u0938\u0935\u093E\u0932",
+      otherLanguages: "\u0905\u0928\u094D\u092F \u092D\u093E\u0937\u093E\u090F\u0901",
+      related: "\u0938\u0902\u092C\u0902\u0927\u093F\u0924 \u0936\u094D\u0930\u0947\u0923\u093F\u092F\u093E\u0901",
+      channel: "\u091A\u0948\u0928\u0932",
+      category: "\u0936\u094D\u0930\u0947\u0923\u0940",
+      members: "\u0938\u0926\u0938\u094D\u092F",
+      open: "\u0916\u094B\u0932\u0947\u0902"
+    }
+  },
+  {
+    code: "id",
+    name: "Bahasa Indonesia",
+    ogLocale: "id_ID",
+    dir: "ltr",
+    hubTitle: "Channel Telegram Bahasa Indonesia",
+    hubIntro: "Temukan channel Telegram terbaik per kategori, diurutkan berdasarkan jumlah anggota asli dengan tautan bergabung resmi.",
+    ui: {
+      home: "Beranda",
+      listed: "{count} channel dalam kategori ini, diurutkan berdasarkan anggota.",
+      top: "Channel teratas",
+      safety: "Cara memilih channel dengan aman",
+      safetyBody: "Periksa @username yang tepat sebelum bergabung \u2014 channel palsu meniru nama dan logo. Jangan pernah membagikan kode masuk Telegram Anda dan waspadai janji keuntungan pasti atau uang gratis.",
+      faq: "Pertanyaan umum",
+      otherLanguages: "Bahasa lain",
+      related: "Kategori terkait",
+      channel: "Channel",
+      category: "Kategori",
+      members: "anggota",
+      open: "Buka"
+    }
+  }
+];
+var LOCALIZED_CATEGORY_SLUGS = [
+  "adult",
+  "crypto-trading",
+  "news-updates"
+];
+function localeByCode(code) {
+  return LOCALES.find((l) => l.code === code);
+}
+__name(localeByCode, "localeByCode");
+function isLocalizedCategory(slug) {
+  return LOCALIZED_CATEGORY_SLUGS.includes(slug);
+}
+__name(isLocalizedCategory, "isLocalizedCategory");
+function localizedPath(lang, slug) {
+  return `/${lang}/category/${slug}`;
+}
+__name(localizedPath, "localizedPath");
+function categoryAlternates(slug, page = 1) {
+  const q = page > 1 ? `?page=${page}` : "";
+  return [
+    { hreflang: "en", path: `/category/${slug}${q}` },
+    ...LOCALES.map((l) => ({ hreflang: l.code, path: `${localizedPath(l.code, slug)}${q}` })),
+    { hreflang: "x-default", path: `/category/${slug}${q}` }
+  ];
+}
+__name(categoryAlternates, "categoryAlternates");
+function hubAlternates() {
+  return [
+    { hreflang: "en", path: "/" },
+    ...LOCALES.map((l) => ({ hreflang: l.code, path: `/${l.code}` })),
+    { hreflang: "x-default", path: "/" }
+  ];
+}
+__name(hubAlternates, "hubAlternates");
+var LOCALIZED_COPY = {
+  es: {
+    adult: {
+      name: "Adultos 18+",
+      title: "Mejores canales de Telegram para adultos 18+ | TGRank",
+      description: "Canales de Telegram para adultos (18+) ordenados por suscriptores, con enlaces oficiales. Solo listados y fotos de perfil, nunca publicaciones para adultos.",
+      intro: "Solo para adultos (18+). Canales p\xFAblicos de Telegram para adultos ordenados por suscriptores, con enlaces oficiales y fotos de perfil. {site} nunca muestra publicaciones para adultos: el contenido permanece dentro de Telegram. Sal si eres menor de 18 a\xF1os o si el contenido para adultos es ilegal donde vives.",
+      faq: [
+        ["\xBF{site} aloja contenido para adultos?", "No. Esta p\xE1gina solo muestra listados, fotos de perfil y enlaces oficiales, nunca publicaciones para adultos."],
+        ["\xBFC\xF3mo me uno a un canal?", "Abre un listado, comprueba el @usuario exacto y usa el enlace oficial para abrirlo en Telegram y tocar Unirme."]
+      ]
+    },
+    "crypto-trading": {
+      name: "Cripto y trading",
+      title: "Mejores canales de Telegram de cripto y trading | TGRank",
+      description: "Compara los mejores canales de Telegram de criptomonedas por suscriptores: noticias, trading, alertas de ballenas y anuncios oficiales de exchanges.",
+      intro: "Los canales p\xFAblicos de criptomonedas m\xE1s suscritos en {site}: noticias de \xFAltima hora, trading, alertas on-chain y anuncios oficiales de exchanges. Comprueba siempre el @usuario exacto. Nada de esto es asesoramiento financiero.",
+      faq: [
+        ["\xBFCu\xE1l es el mejor canal de noticias cripto?", "Empieza con un canal de titulares y otro de art\xEDculos completos, y compara suscriptores y publicaciones recientes en cada listado."],
+        ["\xBFSon seguros los canales de se\xF1ales?", "Trata las promesas de ganancias garantizadas como estafas. Nunca compartas tu c\xF3digo de acceso ni env\xEDes fondos a un administrador."]
+      ]
+    },
+    "news-updates": {
+      name: "Noticias",
+      title: "Mejores canales de Telegram de noticias | TGRank",
+      description: "Canales de Telegram de noticias y actualidad ordenados por suscriptores, con enlaces oficiales para seguir titulares en tiempo real.",
+      intro: "Canales de noticias y actualidad que publican titulares y res\xFAmenes diarios en tiempo real, ordenados por suscriptores en {site}. Comprueba el @usuario exacto antes de unirte.",
+      faq: [
+        ["\xBFSon gratis estos canales de noticias?", "La mayor\xEDa de los canales p\xFAblicos listados son gratis con una cuenta de Telegram. Revisa la descripci\xF3n de cada canal antes de pagar algo."],
+        ["\xBFC\xF3mo se ordenan los canales?", "Por n\xFAmero de miembros registrado, de mayor a menor, con datos reales de suscriptores."]
+      ]
+    }
+  },
+  pt: {
+    adult: {
+      name: "Adulto 18+",
+      title: "Melhores canais adultos do Telegram 18+ | TGRank",
+      description: "Canais adultos do Telegram (18+) ordenados por inscritos, com links oficiais. Apenas listagens e fotos de perfil, nunca posts adultos.",
+      intro: "Somente para adultos (18+). Canais p\xFAblicos adultos do Telegram ordenados por inscritos, com links oficiais e fotos de perfil. O {site} nunca mostra posts adultos: o conte\xFAdo fica dentro do Telegram. Saia se voc\xEA tiver menos de 18 anos ou se conte\xFAdo adulto for ilegal onde voc\xEA mora.",
+      faq: [
+        ["O {site} hospeda conte\xFAdo adulto?", "N\xE3o. Esta p\xE1gina mostra apenas listagens, fotos de perfil e links oficiais, nunca posts adultos."],
+        ["Como entro em um canal?", "Abra uma listagem, confira o @usu\xE1rio exato e use o link oficial para abrir no Telegram e tocar em Entrar."]
+      ]
+    },
+    "crypto-trading": {
+      name: "Cripto e trading",
+      title: "Melhores canais de cripto e trading no Telegram | TGRank",
+      description: "Compare os melhores canais de criptomoedas do Telegram por inscritos: not\xEDcias, trading, alertas de baleias e an\xFAncios oficiais de exchanges.",
+      intro: "Os canais p\xFAblicos de criptomoedas mais seguidos no {site}: not\xEDcias urgentes, trading, alertas on-chain e an\xFAncios oficiais de exchanges. Confira sempre o @usu\xE1rio exato. Nada aqui \xE9 recomenda\xE7\xE3o de investimento.",
+      faq: [
+        ["Qual \xE9 o melhor canal de not\xEDcias de cripto?", "Comece com um canal de manchetes e outro de artigos completos, comparando inscritos e posts recentes em cada listagem."],
+        ["Canais de sinais s\xE3o seguros?", "Trate promessas de lucro garantido como golpe. Nunca compartilhe seu c\xF3digo de acesso nem envie fundos a um administrador."]
+      ]
+    },
+    "news-updates": {
+      name: "Not\xEDcias",
+      title: "Melhores canais de not\xEDcias do Telegram | TGRank",
+      description: "Canais de not\xEDcias do Telegram ordenados por inscritos, com links oficiais para acompanhar manchetes em tempo real.",
+      intro: "Canais de not\xEDcias que publicam manchetes e resumos di\xE1rios em tempo real, ordenados por inscritos no {site}. Confira o @usu\xE1rio exato antes de entrar.",
+      faq: [
+        ["Esses canais de not\xEDcias s\xE3o gratuitos?", "A maioria dos canais p\xFAblicos listados \xE9 gratuita com uma conta do Telegram. Confira a descri\xE7\xE3o de cada canal antes de pagar qualquer coisa."],
+        ["Como os canais s\xE3o ordenados?", "Por n\xFAmero de membros registrado, do maior para o menor, com dados reais de inscritos."]
+      ]
+    }
+  },
+  ru: {
+    adult: {
+      name: "\u0412\u0437\u0440\u043E\u0441\u043B\u044B\u0435 18+",
+      title: "\u041B\u0443\u0447\u0448\u0438\u0435 \u0432\u0437\u0440\u043E\u0441\u043B\u044B\u0435 Telegram-\u043A\u0430\u043D\u0430\u043B\u044B 18+ | TGRank",
+      description: "\u0412\u0437\u0440\u043E\u0441\u043B\u044B\u0435 Telegram-\u043A\u0430\u043D\u0430\u043B\u044B (18+) \u043F\u043E \u0447\u0438\u0441\u043B\u0443 \u043F\u043E\u0434\u043F\u0438\u0441\u0447\u0438\u043A\u043E\u0432, \u0441 \u043E\u0444\u0438\u0446\u0438\u0430\u043B\u044C\u043D\u044B\u043C\u0438 \u0441\u0441\u044B\u043B\u043A\u0430\u043C\u0438. \u0422\u043E\u043B\u044C\u043A\u043E \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0438 \u043A\u0430\u043D\u0430\u043B\u043E\u0432 \u0438 \u0444\u043E\u0442\u043E \u043F\u0440\u043E\u0444\u0438\u043B\u044F, \u0431\u0435\u0437 \u0432\u0437\u0440\u043E\u0441\u043B\u044B\u0445 \u043F\u0443\u0431\u043B\u0438\u043A\u0430\u0446\u0438\u0439.",
+      intro: "\u0422\u043E\u043B\u044C\u043A\u043E \u0434\u043B\u044F \u0432\u0437\u0440\u043E\u0441\u043B\u044B\u0445 (18+). \u041F\u0443\u0431\u043B\u0438\u0447\u043D\u044B\u0435 \u0432\u0437\u0440\u043E\u0441\u043B\u044B\u0435 Telegram-\u043A\u0430\u043D\u0430\u043B\u044B \u043F\u043E \u0447\u0438\u0441\u043B\u0443 \u043F\u043E\u0434\u043F\u0438\u0441\u0447\u0438\u043A\u043E\u0432, \u0441 \u043E\u0444\u0438\u0446\u0438\u0430\u043B\u044C\u043D\u044B\u043C\u0438 \u0441\u0441\u044B\u043B\u043A\u0430\u043C\u0438 \u0438 \u0444\u043E\u0442\u043E \u043F\u0440\u043E\u0444\u0438\u043B\u044F. {site} \u043D\u0438\u043A\u043E\u0433\u0434\u0430 \u043D\u0435 \u043F\u043E\u043A\u0430\u0437\u044B\u0432\u0430\u0435\u0442 \u0432\u0437\u0440\u043E\u0441\u043B\u044B\u0435 \u043F\u0443\u0431\u043B\u0438\u043A\u0430\u0446\u0438\u0438 \u2014 \u043A\u043E\u043D\u0442\u0435\u043D\u0442 \u043E\u0441\u0442\u0430\u0451\u0442\u0441\u044F \u0432\u043D\u0443\u0442\u0440\u0438 Telegram. \u041F\u043E\u043A\u0438\u043D\u044C\u0442\u0435 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0443, \u0435\u0441\u043B\u0438 \u0432\u0430\u043C \u043D\u0435\u0442 18 \u0438\u043B\u0438 \u0442\u0430\u043A\u043E\u0439 \u043A\u043E\u043D\u0442\u0435\u043D\u0442 \u0437\u0430\u043F\u0440\u0435\u0449\u0451\u043D \u0432 \u0432\u0430\u0448\u0435\u0439 \u0441\u0442\u0440\u0430\u043D\u0435.",
+      faq: [
+        ["\u0420\u0430\u0437\u043C\u0435\u0449\u0430\u0435\u0442 \u043B\u0438 {site} \u0432\u0437\u0440\u043E\u0441\u043B\u044B\u0439 \u043A\u043E\u043D\u0442\u0435\u043D\u0442?", "\u041D\u0435\u0442. \u0417\u0434\u0435\u0441\u044C \u0442\u043E\u043B\u044C\u043A\u043E \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0438 \u043A\u0430\u043D\u0430\u043B\u043E\u0432, \u0444\u043E\u0442\u043E \u043F\u0440\u043E\u0444\u0438\u043B\u044F \u0438 \u043E\u0444\u0438\u0446\u0438\u0430\u043B\u044C\u043D\u044B\u0435 \u0441\u0441\u044B\u043B\u043A\u0438, \u0431\u0435\u0437 \u0432\u0437\u0440\u043E\u0441\u043B\u044B\u0445 \u043F\u0443\u0431\u043B\u0438\u043A\u0430\u0446\u0438\u0439."],
+        ["\u041A\u0430\u043A \u0432\u0441\u0442\u0443\u043F\u0438\u0442\u044C \u0432 \u043A\u0430\u043D\u0430\u043B?", "\u041E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0443 \u043A\u0430\u043D\u0430\u043B\u0430, \u043F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0442\u043E\u0447\u043D\u044B\u0439 @\u044E\u0437\u0435\u0440\u043D\u0435\u0439\u043C \u0438 \u043F\u0435\u0440\u0435\u0439\u0434\u0438\u0442\u0435 \u043F\u043E \u043E\u0444\u0438\u0446\u0438\u0430\u043B\u044C\u043D\u043E\u0439 \u0441\u0441\u044B\u043B\u043A\u0435 \u0432 Telegram."]
+      ]
+    },
+    "crypto-trading": {
+      name: "\u041A\u0440\u0438\u043F\u0442\u043E \u0438 \u0442\u0440\u0435\u0439\u0434\u0438\u043D\u0433",
+      title: "\u041B\u0443\u0447\u0448\u0438\u0435 \u043A\u0440\u0438\u043F\u0442\u043E \u0438 \u0442\u0440\u0435\u0439\u0434\u0438\u043D\u0433 Telegram-\u043A\u0430\u043D\u0430\u043B\u044B | TGRank",
+      description: "\u0421\u0440\u0430\u0432\u043D\u0438\u0442\u0435 \u043B\u0443\u0447\u0448\u0438\u0435 \u043A\u0440\u0438\u043F\u0442\u043E\u0432\u0430\u043B\u044E\u0442\u043D\u044B\u0435 Telegram-\u043A\u0430\u043D\u0430\u043B\u044B \u043F\u043E \u043F\u043E\u0434\u043F\u0438\u0441\u0447\u0438\u043A\u0430\u043C: \u043D\u043E\u0432\u043E\u0441\u0442\u0438, \u0442\u0440\u0435\u0439\u0434\u0438\u043D\u0433, \u0430\u043B\u0435\u0440\u0442\u044B \u043A\u0438\u0442\u043E\u0432 \u0438 \u043E\u0444\u0438\u0446\u0438\u0430\u043B\u044C\u043D\u044B\u0435 \u043E\u0431\u044A\u044F\u0432\u043B\u0435\u043D\u0438\u044F \u0431\u0438\u0440\u0436.",
+      intro: "\u0421\u0430\u043C\u044B\u0435 \u043F\u043E\u043F\u0443\u043B\u044F\u0440\u043D\u044B\u0435 \u043F\u0443\u0431\u043B\u0438\u0447\u043D\u044B\u0435 \u043A\u0440\u0438\u043F\u0442\u043E\u0432\u0430\u043B\u044E\u0442\u043D\u044B\u0435 \u043A\u0430\u043D\u0430\u043B\u044B \u043D\u0430 {site}: \u0441\u0440\u043E\u0447\u043D\u044B\u0435 \u043D\u043E\u0432\u043E\u0441\u0442\u0438, \u0442\u0440\u0435\u0439\u0434\u0438\u043D\u0433, on-chain \u0430\u043B\u0435\u0440\u0442\u044B \u0438 \u043E\u0444\u0438\u0446\u0438\u0430\u043B\u044C\u043D\u044B\u0435 \u043E\u0431\u044A\u044F\u0432\u043B\u0435\u043D\u0438\u044F \u0431\u0438\u0440\u0436. \u0412\u0441\u0435\u0433\u0434\u0430 \u043F\u0440\u043E\u0432\u0435\u0440\u044F\u0439\u0442\u0435 \u0442\u043E\u0447\u043D\u044B\u0439 @\u044E\u0437\u0435\u0440\u043D\u0435\u0439\u043C. \u042D\u0442\u043E \u043D\u0435 \u0444\u0438\u043D\u0430\u043D\u0441\u043E\u0432\u0430\u044F \u0440\u0435\u043A\u043E\u043C\u0435\u043D\u0434\u0430\u0446\u0438\u044F.",
+      faq: [
+        ["\u041A\u0430\u043A\u043E\u0439 \u043A\u0440\u0438\u043F\u0442\u043E-\u043A\u0430\u043D\u0430\u043B \u043B\u0443\u0447\u0448\u0438\u0439 \u0434\u043B\u044F \u043D\u043E\u0432\u043E\u0441\u0442\u0435\u0439?", "\u041D\u0430\u0447\u043D\u0438\u0442\u0435 \u0441 \u043B\u0435\u043D\u0442\u044B \u0437\u0430\u0433\u043E\u043B\u043E\u0432\u043A\u043E\u0432 \u0438 \u043E\u0434\u043D\u043E\u0433\u043E \u043A\u0430\u043D\u0430\u043B\u0430 \u0441 \u043F\u043E\u043B\u043D\u044B\u043C\u0438 \u0441\u0442\u0430\u0442\u044C\u044F\u043C\u0438, \u0441\u0440\u0430\u0432\u043D\u0438\u0432 \u043F\u043E\u0434\u043F\u0438\u0441\u0447\u0438\u043A\u043E\u0432 \u0438 \u043D\u0435\u0434\u0430\u0432\u043D\u0438\u0435 \u043F\u043E\u0441\u0442\u044B."],
+        ["\u0411\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u044B \u043B\u0438 \u0441\u0438\u0433\u043D\u0430\u043B\u044C\u043D\u044B\u0435 \u043A\u0430\u043D\u0430\u043B\u044B?", "\u041E\u0431\u0435\u0449\u0430\u043D\u0438\u044F \u0433\u0430\u0440\u0430\u043D\u0442\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u043E\u0439 \u043F\u0440\u0438\u0431\u044B\u043B\u0438 \u2014 \u043F\u0440\u0438\u0437\u043D\u0430\u043A \u043C\u043E\u0448\u0435\u043D\u043D\u0438\u0447\u0435\u0441\u0442\u0432\u0430. \u041D\u0435 \u0441\u043E\u043E\u0431\u0449\u0430\u0439\u0442\u0435 \u043A\u043E\u0434 \u0432\u0445\u043E\u0434\u0430 \u0438 \u043D\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u0439\u0442\u0435 \u0441\u0440\u0435\u0434\u0441\u0442\u0432\u0430 \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0442\u043E\u0440\u0430\u043C."]
+      ]
+    },
+    "news-updates": {
+      name: "\u041D\u043E\u0432\u043E\u0441\u0442\u0438",
+      title: "\u041B\u0443\u0447\u0448\u0438\u0435 \u043D\u043E\u0432\u043E\u0441\u0442\u043D\u044B\u0435 Telegram-\u043A\u0430\u043D\u0430\u043B\u044B | TGRank",
+      description: "\u041D\u043E\u0432\u043E\u0441\u0442\u043D\u044B\u0435 Telegram-\u043A\u0430\u043D\u0430\u043B\u044B \u043F\u043E \u0447\u0438\u0441\u043B\u0443 \u043F\u043E\u0434\u043F\u0438\u0441\u0447\u0438\u043A\u043E\u0432, \u0441 \u043E\u0444\u0438\u0446\u0438\u0430\u043B\u044C\u043D\u044B\u043C\u0438 \u0441\u0441\u044B\u043B\u043A\u0430\u043C\u0438 \u0434\u043B\u044F \u0437\u0430\u0433\u043E\u043B\u043E\u0432\u043A\u043E\u0432 \u0432 \u0440\u0435\u0430\u043B\u044C\u043D\u043E\u043C \u0432\u0440\u0435\u043C\u0435\u043D\u0438.",
+      intro: "\u041D\u043E\u0432\u043E\u0441\u0442\u043D\u044B\u0435 \u043A\u0430\u043D\u0430\u043B\u044B \u0441 \u0437\u0430\u0433\u043E\u043B\u043E\u0432\u043A\u0430\u043C\u0438 \u0438 \u0435\u0436\u0435\u0434\u043D\u0435\u0432\u043D\u044B\u043C\u0438 \u0441\u0432\u043E\u0434\u043A\u0430\u043C\u0438 \u0432 \u0440\u0435\u0430\u043B\u044C\u043D\u043E\u043C \u0432\u0440\u0435\u043C\u0435\u043D\u0438, \u043E\u0442\u0441\u043E\u0440\u0442\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u0435 \u043F\u043E \u043F\u043E\u0434\u043F\u0438\u0441\u0447\u0438\u043A\u0430\u043C \u043D\u0430 {site}. \u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0439\u0442\u0435 \u0442\u043E\u0447\u043D\u044B\u0439 @\u044E\u0437\u0435\u0440\u043D\u0435\u0439\u043C \u043F\u0435\u0440\u0435\u0434 \u0432\u0441\u0442\u0443\u043F\u043B\u0435\u043D\u0438\u0435\u043C.",
+      faq: [
+        ["\u042D\u0442\u0438 \u043D\u043E\u0432\u043E\u0441\u0442\u043D\u044B\u0435 \u043A\u0430\u043D\u0430\u043B\u044B \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u044B?", "\u0411\u043E\u043B\u044C\u0448\u0438\u043D\u0441\u0442\u0432\u043E \u043F\u0443\u0431\u043B\u0438\u0447\u043D\u044B\u0445 \u043A\u0430\u043D\u0430\u043B\u043E\u0432 \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u044B \u043F\u0440\u0438 \u043D\u0430\u043B\u0438\u0447\u0438\u0438 \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430 Telegram. \u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0439\u0442\u0435 \u043E\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u043A\u0430\u043D\u0430\u043B\u0430 \u043F\u0435\u0440\u0435\u0434 \u043B\u044E\u0431\u043E\u0439 \u043E\u043F\u043B\u0430\u0442\u043E\u0439."],
+        ["\u041A\u0430\u043A \u0441\u043E\u0440\u0442\u0438\u0440\u0443\u044E\u0442\u0441\u044F \u043A\u0430\u043D\u0430\u043B\u044B?", "\u041F\u043E \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u043E\u043C\u0443 \u0447\u0438\u0441\u043B\u0443 \u0443\u0447\u0430\u0441\u0442\u043D\u0438\u043A\u043E\u0432, \u043E\u0442 \u0431\u043E\u043B\u044C\u0448\u0435\u0433\u043E \u043A \u043C\u0435\u043D\u044C\u0448\u0435\u043C\u0443, \u043F\u043E \u0440\u0435\u0430\u043B\u044C\u043D\u044B\u043C \u0434\u0430\u043D\u043D\u044B\u043C."]
+      ]
+    }
+  },
+  ar: {
+    adult: {
+      name: "\u0644\u0644\u0628\u0627\u0644\u063A\u064A\u0646 18+",
+      title: "\u0623\u0641\u0636\u0644 \u0642\u0646\u0648\u0627\u062A \u062A\u064A\u0644\u064A\u062C\u0631\u0627\u0645 \u0644\u0644\u0628\u0627\u0644\u063A\u064A\u0646 18+ | TGRank",
+      description: "\u0642\u0646\u0648\u0627\u062A \u062A\u064A\u0644\u064A\u062C\u0631\u0627\u0645 \u0644\u0644\u0628\u0627\u0644\u063A\u064A\u0646 (18+) \u0645\u0631\u062A\u0628\u0629 \u062D\u0633\u0628 \u0627\u0644\u0645\u0634\u062A\u0631\u0643\u064A\u0646 \u0645\u0639 \u0631\u0648\u0627\u0628\u0637 \u0631\u0633\u0645\u064A\u0629. \u0642\u0648\u0627\u0626\u0645 \u0648\u0635\u0648\u0631 \u0645\u0644\u0641 \u0634\u062E\u0635\u064A \u0641\u0642\u0637\u060C \u062F\u0648\u0646 \u0645\u0646\u0634\u0648\u0631\u0627\u062A \u0644\u0644\u0628\u0627\u0644\u063A\u064A\u0646 \u0623\u0628\u062F\u064B\u0627.",
+      intro: "\u0644\u0644\u0628\u0627\u0644\u063A\u064A\u0646 \u0641\u0642\u0637 (18+). \u0642\u0646\u0648\u0627\u062A \u062A\u064A\u0644\u064A\u062C\u0631\u0627\u0645 \u0639\u0627\u0645\u0629 \u0644\u0644\u0628\u0627\u0644\u063A\u064A\u0646 \u0645\u0631\u062A\u0628\u0629 \u062D\u0633\u0628 \u0627\u0644\u0645\u0634\u062A\u0631\u0643\u064A\u0646\u060C \u0645\u0639 \u0631\u0648\u0627\u0628\u0637 \u0631\u0633\u0645\u064A\u0629 \u0648\u0635\u0648\u0631 \u0645\u0644\u0641 \u0634\u062E\u0635\u064A. \u0644\u0627 \u064A\u0639\u0631\u0636 {site} \u0623\u0628\u062F\u064B\u0627 \u0645\u0646\u0634\u0648\u0631\u0627\u062A \u0644\u0644\u0628\u0627\u0644\u063A\u064A\u0646\u060C \u0641\u0627\u0644\u0645\u062D\u062A\u0648\u0649 \u064A\u0628\u0642\u0649 \u062F\u0627\u062E\u0644 \u062A\u064A\u0644\u064A\u062C\u0631\u0627\u0645. \u063A\u0627\u062F\u0631 \u0625\u0630\u0627 \u0643\u0627\u0646 \u0639\u0645\u0631\u0643 \u0623\u0642\u0644 \u0645\u0646 18 \u0623\u0648 \u0643\u0627\u0646 \u0647\u0630\u0627 \u0627\u0644\u0645\u062D\u062A\u0648\u0649 \u063A\u064A\u0631 \u0642\u0627\u0646\u0648\u0646\u064A \u0641\u064A \u0628\u0644\u062F\u0643.",
+      faq: [
+        ["\u0647\u0644 \u064A\u0633\u062A\u0636\u064A\u0641 {site} \u0645\u062D\u062A\u0648\u0649 \u0644\u0644\u0628\u0627\u0644\u063A\u064A\u0646\u061F", "\u0644\u0627. \u062A\u0639\u0631\u0636 \u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062D\u0629 \u0627\u0644\u0642\u0648\u0627\u0626\u0645 \u0648\u0635\u0648\u0631 \u0627\u0644\u0645\u0644\u0641 \u0627\u0644\u0634\u062E\u0635\u064A \u0648\u0627\u0644\u0631\u0648\u0627\u0628\u0637 \u0627\u0644\u0631\u0633\u0645\u064A\u0629 \u0641\u0642\u0637\u060C \u062F\u0648\u0646 \u0645\u0646\u0634\u0648\u0631\u0627\u062A \u0644\u0644\u0628\u0627\u0644\u063A\u064A\u0646."],
+        ["\u0643\u064A\u0641 \u0623\u0646\u0636\u0645 \u0625\u0644\u0649 \u0642\u0646\u0627\u0629\u061F", "\u0627\u0641\u062A\u062D \u0625\u062D\u062F\u0649 \u0627\u0644\u0642\u0648\u0627\u0626\u0645 \u0648\u062A\u062D\u0642\u0642 \u0645\u0646 \u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 @ \u0628\u062F\u0642\u0629 \u062B\u0645 \u0627\u0633\u062A\u062E\u062F\u0645 \u0627\u0644\u0631\u0627\u0628\u0637 \u0627\u0644\u0631\u0633\u0645\u064A \u0644\u0641\u062A\u062D\u0647\u0627 \u0641\u064A \u062A\u064A\u0644\u064A\u062C\u0631\u0627\u0645."]
+      ]
+    },
+    "crypto-trading": {
+      name: "\u0627\u0644\u0639\u0645\u0644\u0627\u062A \u0627\u0644\u0631\u0642\u0645\u064A\u0629 \u0648\u0627\u0644\u062A\u062F\u0627\u0648\u0644",
+      title: "\u0623\u0641\u0636\u0644 \u0642\u0646\u0648\u0627\u062A \u062A\u064A\u0644\u064A\u062C\u0631\u0627\u0645 \u0644\u0644\u0639\u0645\u0644\u0627\u062A \u0627\u0644\u0631\u0642\u0645\u064A\u0629 \u0648\u0627\u0644\u062A\u062F\u0627\u0648\u0644 | TGRank",
+      description: "\u0642\u0627\u0631\u0646 \u0623\u0641\u0636\u0644 \u0642\u0646\u0648\u0627\u062A \u062A\u064A\u0644\u064A\u062C\u0631\u0627\u0645 \u0644\u0644\u0639\u0645\u0644\u0627\u062A \u0627\u0644\u0631\u0642\u0645\u064A\u0629 \u062D\u0633\u0628 \u0627\u0644\u0645\u0634\u062A\u0631\u0643\u064A\u0646: \u0627\u0644\u0623\u062E\u0628\u0627\u0631 \u0648\u0627\u0644\u062A\u062F\u0627\u0648\u0644 \u0648\u062A\u0646\u0628\u064A\u0647\u0627\u062A \u0627\u0644\u062D\u064A\u062A\u0627\u0646 \u0648\u0625\u0639\u0644\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u0646\u0635\u0627\u062A \u0627\u0644\u0631\u0633\u0645\u064A\u0629.",
+      intro: "\u0623\u0643\u062B\u0631 \u0642\u0646\u0648\u0627\u062A \u0627\u0644\u0639\u0645\u0644\u0627\u062A \u0627\u0644\u0631\u0642\u0645\u064A\u0629 \u0627\u0644\u0639\u0627\u0645\u0629 \u0645\u062A\u0627\u0628\u0639\u0629 \u0639\u0644\u0649 {site}: \u0623\u062E\u0628\u0627\u0631 \u0639\u0627\u062C\u0644\u0629 \u0648\u062A\u062F\u0627\u0648\u0644 \u0648\u062A\u0646\u0628\u064A\u0647\u0627\u062A \u0639\u0644\u0649 \u0627\u0644\u0633\u0644\u0633\u0644\u0629 \u0648\u0625\u0639\u0644\u0627\u0646\u0627\u062A \u0645\u0646\u0635\u0627\u062A \u0631\u0633\u0645\u064A\u0629. \u062A\u062D\u0642\u0642 \u062F\u0627\u0626\u0645\u064B\u0627 \u0645\u0646 \u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 @ \u0628\u062F\u0642\u0629. \u0647\u0630\u0627 \u0644\u064A\u0633 \u0646\u0635\u064A\u062D\u0629 \u0645\u0627\u0644\u064A\u0629.",
+      faq: [
+        ["\u0645\u0627 \u0623\u0641\u0636\u0644 \u0642\u0646\u0627\u0629 \u0644\u0623\u062E\u0628\u0627\u0631 \u0627\u0644\u0639\u0645\u0644\u0627\u062A \u0627\u0644\u0631\u0642\u0645\u064A\u0629\u061F", "\u0627\u0628\u062F\u0623 \u0628\u0642\u0646\u0627\u0629 \u0639\u0646\u0627\u0648\u064A\u0646 \u0648\u0623\u062E\u0631\u0649 \u0628\u0645\u0642\u0627\u0644\u0627\u062A \u0643\u0627\u0645\u0644\u0629\u060C \u0648\u0642\u0627\u0631\u0646 \u0627\u0644\u0645\u0634\u062A\u0631\u0643\u064A\u0646 \u0648\u0627\u0644\u0645\u0646\u0634\u0648\u0631\u0627\u062A \u0627\u0644\u062D\u062F\u064A\u062B\u0629 \u0641\u064A \u0643\u0644 \u0642\u0627\u0626\u0645\u0629."],
+        ["\u0647\u0644 \u0642\u0646\u0648\u0627\u062A \u0627\u0644\u0625\u0634\u0627\u0631\u0627\u062A \u0622\u0645\u0646\u0629\u061F", "\u0627\u0639\u062A\u0628\u0631 \u0648\u0639\u0648\u062F \u0627\u0644\u0631\u0628\u062D \u0627\u0644\u0645\u0636\u0645\u0648\u0646 \u0627\u062D\u062A\u064A\u0627\u0644\u064B\u0627. \u0644\u0627 \u062A\u0634\u0627\u0631\u0643 \u0631\u0645\u0632 \u0627\u0644\u062F\u062E\u0648\u0644 \u0648\u0644\u0627 \u062A\u0631\u0633\u0644 \u0623\u0645\u0648\u0627\u0644\u064B\u0627 \u0625\u0644\u0649 \u0623\u064A \u0645\u0633\u0624\u0648\u0644 \u0642\u0646\u0627\u0629."]
+      ]
+    },
+    "news-updates": {
+      name: "\u0627\u0644\u0623\u062E\u0628\u0627\u0631",
+      title: "\u0623\u0641\u0636\u0644 \u0642\u0646\u0648\u0627\u062A \u062A\u064A\u0644\u064A\u062C\u0631\u0627\u0645 \u0627\u0644\u0625\u062E\u0628\u0627\u0631\u064A\u0629 | TGRank",
+      description: "\u0642\u0646\u0648\u0627\u062A \u062A\u064A\u0644\u064A\u062C\u0631\u0627\u0645 \u0625\u062E\u0628\u0627\u0631\u064A\u0629 \u0645\u0631\u062A\u0628\u0629 \u062D\u0633\u0628 \u0627\u0644\u0645\u0634\u062A\u0631\u0643\u064A\u0646 \u0645\u0639 \u0631\u0648\u0627\u0628\u0637 \u0631\u0633\u0645\u064A\u0629 \u0644\u0645\u062A\u0627\u0628\u0639\u0629 \u0627\u0644\u0639\u0646\u0627\u0648\u064A\u0646 \u0644\u062D\u0638\u0629 \u0628\u0644\u062D\u0638\u0629.",
+      intro: "\u0642\u0646\u0648\u0627\u062A \u0625\u062E\u0628\u0627\u0631\u064A\u0629 \u062A\u0646\u0634\u0631 \u0627\u0644\u0639\u0646\u0627\u0648\u064A\u0646 \u0648\u0627\u0644\u0645\u0644\u062E\u0635\u0627\u062A \u0627\u0644\u064A\u0648\u0645\u064A\u0629 \u0644\u062D\u0638\u0629 \u0628\u0644\u062D\u0638\u0629\u060C \u0645\u0631\u062A\u0628\u0629 \u062D\u0633\u0628 \u0627\u0644\u0645\u0634\u062A\u0631\u0643\u064A\u0646 \u0639\u0644\u0649 {site}. \u062A\u062D\u0642\u0642 \u0645\u0646 \u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 @ \u0628\u062F\u0642\u0629 \u0642\u0628\u0644 \u0627\u0644\u0627\u0646\u0636\u0645\u0627\u0645.",
+      faq: [
+        ["\u0647\u0644 \u0647\u0630\u0647 \u0627\u0644\u0642\u0646\u0648\u0627\u062A \u0627\u0644\u0625\u062E\u0628\u0627\u0631\u064A\u0629 \u0645\u062C\u0627\u0646\u064A\u0629\u061F", "\u0645\u0639\u0638\u0645 \u0627\u0644\u0642\u0646\u0648\u0627\u062A \u0627\u0644\u0639\u0627\u0645\u0629 \u0627\u0644\u0645\u062F\u0631\u062C\u0629 \u0645\u062C\u0627\u0646\u064A\u0629 \u0628\u062D\u0633\u0627\u0628 \u062A\u064A\u0644\u064A\u062C\u0631\u0627\u0645. \u062A\u062D\u0642\u0642 \u0645\u0646 \u0648\u0635\u0641 \u0643\u0644 \u0642\u0646\u0627\u0629 \u0642\u0628\u0644 \u062F\u0641\u0639 \u0623\u064A \u0645\u0628\u0644\u063A."],
+        ["\u0643\u064A\u0641 \u062A\u064F\u0631\u062A\u0628 \u0627\u0644\u0642\u0646\u0648\u0627\u062A\u061F", "\u062D\u0633\u0628 \u0639\u062F\u062F \u0627\u0644\u0623\u0639\u0636\u0627\u0621 \u0627\u0644\u0645\u0633\u062C\u0644 \u0645\u0646 \u0627\u0644\u0623\u0643\u0628\u0631 \u0625\u0644\u0649 \u0627\u0644\u0623\u0635\u063A\u0631\u060C \u0628\u0628\u064A\u0627\u0646\u0627\u062A \u0645\u0634\u062A\u0631\u0643\u064A\u0646 \u062D\u0642\u064A\u0642\u064A\u0629."]
+      ]
+    }
+  },
+  hi: {
+    adult: {
+      name: "\u0935\u092F\u0938\u094D\u0915 18+",
+      title: "\u0938\u092C\u0938\u0947 \u0905\u091A\u094D\u091B\u0947 \u0935\u092F\u0938\u094D\u0915 Telegram \u091A\u0948\u0928\u0932 18+ | TGRank",
+      description: "\u0935\u092F\u0938\u094D\u0915 Telegram \u091A\u0948\u0928\u0932 (18+) \u0938\u0926\u0938\u094D\u092F \u0938\u0902\u0916\u094D\u092F\u093E \u0915\u0947 \u0915\u094D\u0930\u092E \u092E\u0947\u0902, \u0906\u0927\u093F\u0915\u093E\u0930\u093F\u0915 \u0932\u093F\u0902\u0915 \u0915\u0947 \u0938\u093E\u0925\u0964 \u0915\u0947\u0935\u0932 \u0932\u093F\u0938\u094D\u091F\u093F\u0902\u0917 \u0914\u0930 \u092A\u094D\u0930\u094B\u092B\u093C\u093E\u0907\u0932 \u092B\u093C\u094B\u091F\u094B, \u0935\u092F\u0938\u094D\u0915 \u092A\u094B\u0938\u094D\u091F \u0915\u092D\u0940 \u0928\u0939\u0940\u0902\u0964",
+      intro: "\u0915\u0947\u0935\u0932 \u0935\u092F\u0938\u094D\u0915\u094B\u0902 \u0915\u0947 \u0932\u093F\u090F (18+)\u0964 \u0938\u093E\u0930\u094D\u0935\u091C\u0928\u093F\u0915 \u0935\u092F\u0938\u094D\u0915 Telegram \u091A\u0948\u0928\u0932 \u0938\u0926\u0938\u094D\u092F \u0938\u0902\u0916\u094D\u092F\u093E \u0915\u0947 \u0915\u094D\u0930\u092E \u092E\u0947\u0902, \u0906\u0927\u093F\u0915\u093E\u0930\u093F\u0915 \u0932\u093F\u0902\u0915 \u0914\u0930 \u092A\u094D\u0930\u094B\u092B\u093C\u093E\u0907\u0932 \u092B\u093C\u094B\u091F\u094B \u0915\u0947 \u0938\u093E\u0925\u0964 {site} \u0935\u092F\u0938\u094D\u0915 \u092A\u094B\u0938\u094D\u091F \u0915\u092D\u0940 \u0928\u0939\u0940\u0902 \u0926\u093F\u0916\u093E\u0924\u093E \u2014 \u0915\u0902\u091F\u0947\u0902\u091F Telegram \u0915\u0947 \u0905\u0902\u0926\u0930 \u0939\u0940 \u0930\u0939\u0924\u093E \u0939\u0948\u0964 \u092F\u0926\u093F \u0906\u092A\u0915\u0940 \u0909\u092E\u094D\u0930 18 \u0938\u0947 \u0915\u092E \u0939\u0948 \u092F\u093E \u0906\u092A\u0915\u0947 \u092F\u0939\u093E\u0901 \u0910\u0938\u093E \u0915\u0902\u091F\u0947\u0902\u091F \u0917\u0948\u0930\u0915\u093E\u0928\u0942\u0928\u0940 \u0939\u0948 \u0924\u094B \u092A\u0947\u091C \u091B\u094B\u0921\u093C \u0926\u0947\u0902\u0964",
+      faq: [
+        ["\u0915\u094D\u092F\u093E {site} \u0935\u092F\u0938\u094D\u0915 \u0915\u0902\u091F\u0947\u0902\u091F \u0939\u094B\u0938\u094D\u091F \u0915\u0930\u0924\u093E \u0939\u0948?", "\u0928\u0939\u0940\u0902\u0964 \u0907\u0938 \u092A\u0947\u091C \u092A\u0930 \u0915\u0947\u0935\u0932 \u0932\u093F\u0938\u094D\u091F\u093F\u0902\u0917, \u092A\u094D\u0930\u094B\u092B\u093C\u093E\u0907\u0932 \u092B\u093C\u094B\u091F\u094B \u0914\u0930 \u0906\u0927\u093F\u0915\u093E\u0930\u093F\u0915 \u0932\u093F\u0902\u0915 \u0939\u0948\u0902, \u0935\u092F\u0938\u094D\u0915 \u092A\u094B\u0938\u094D\u091F \u0928\u0939\u0940\u0902\u0964"],
+        ["\u091A\u0948\u0928\u0932 \u0938\u0947 \u0915\u0948\u0938\u0947 \u091C\u0941\u0921\u093C\u0947\u0902?", "\u0915\u094B\u0908 \u0932\u093F\u0938\u094D\u091F\u093F\u0902\u0917 \u0916\u094B\u0932\u0947\u0902, \u0938\u091F\u0940\u0915 @\u092F\u0942\u091C\u093C\u0930\u0928\u0947\u092E \u091C\u093E\u0901\u091A\u0947\u0902 \u0914\u0930 \u0906\u0927\u093F\u0915\u093E\u0930\u093F\u0915 \u0932\u093F\u0902\u0915 \u0938\u0947 Telegram \u092E\u0947\u0902 \u0916\u094B\u0932\u0915\u0930 Join \u0926\u092C\u093E\u090F\u0901\u0964"]
+      ]
+    },
+    "crypto-trading": {
+      name: "\u0915\u094D\u0930\u093F\u092A\u094D\u091F\u094B \u0914\u0930 \u091F\u094D\u0930\u0947\u0921\u093F\u0902\u0917",
+      title: "\u0938\u092C\u0938\u0947 \u0905\u091A\u094D\u091B\u0947 \u0915\u094D\u0930\u093F\u092A\u094D\u091F\u094B \u0914\u0930 \u091F\u094D\u0930\u0947\u0921\u093F\u0902\u0917 Telegram \u091A\u0948\u0928\u0932 | TGRank",
+      description: "\u0938\u0926\u0938\u094D\u092F \u0938\u0902\u0916\u094D\u092F\u093E \u0915\u0947 \u0906\u0927\u093E\u0930 \u092A\u0930 \u0938\u092C\u0938\u0947 \u0905\u091A\u094D\u091B\u0947 \u0915\u094D\u0930\u093F\u092A\u094D\u091F\u094B Telegram \u091A\u0948\u0928\u0932\u094B\u0902 \u0915\u0940 \u0924\u0941\u0932\u0928\u093E \u0915\u0930\u0947\u0902: \u0928\u094D\u092F\u0942\u091C\u093C, \u091F\u094D\u0930\u0947\u0921\u093F\u0902\u0917, \u0935\u094D\u0939\u0947\u0932 \u0905\u0932\u0930\u094D\u091F \u0914\u0930 \u090F\u0915\u094D\u0938\u091A\u0947\u0902\u091C \u0918\u094B\u0937\u0923\u093E\u090F\u0901\u0964",
+      intro: "{site} \u092A\u0930 \u0938\u092C\u0938\u0947 \u091C\u093C\u094D\u092F\u093E\u0926\u093E \u092B\u0949\u0932\u094B \u0915\u093F\u090F \u091C\u093E\u0928\u0947 \u0935\u093E\u0932\u0947 \u0938\u093E\u0930\u094D\u0935\u091C\u0928\u093F\u0915 \u0915\u094D\u0930\u093F\u092A\u094D\u091F\u094B \u091A\u0948\u0928\u0932: \u0924\u093E\u091C\u093C\u093E \u0928\u094D\u092F\u0942\u091C\u093C, \u091F\u094D\u0930\u0947\u0921\u093F\u0902\u0917, \u0911\u0928-\u091A\u0947\u0928 \u0905\u0932\u0930\u094D\u091F \u0914\u0930 \u0906\u0927\u093F\u0915\u093E\u0930\u093F\u0915 \u090F\u0915\u094D\u0938\u091A\u0947\u0902\u091C \u0918\u094B\u0937\u0923\u093E\u090F\u0901\u0964 \u0939\u092E\u0947\u0936\u093E \u0938\u091F\u0940\u0915 @\u092F\u0942\u091C\u093C\u0930\u0928\u0947\u092E \u091C\u093E\u0901\u091A\u0947\u0902\u0964 \u092F\u0939 \u0935\u093F\u0924\u094D\u0924\u0940\u092F \u0938\u0932\u093E\u0939 \u0928\u0939\u0940\u0902 \u0939\u0948\u0964",
+      faq: [
+        ["\u0915\u094D\u0930\u093F\u092A\u094D\u091F\u094B \u0928\u094D\u092F\u0942\u091C\u093C \u0915\u0947 \u0932\u093F\u090F \u0938\u092C\u0938\u0947 \u0905\u091A\u094D\u091B\u093E \u091A\u0948\u0928\u0932 \u0915\u094C\u0928 \u0938\u093E \u0939\u0948?", "\u090F\u0915 \u0939\u0947\u0921\u0932\u093E\u0907\u0928 \u092B\u0940\u0921 \u0914\u0930 \u090F\u0915 \u092A\u0942\u0930\u0947 \u0932\u0947\u0916 \u0935\u093E\u0932\u0947 \u091A\u0948\u0928\u0932 \u0938\u0947 \u0936\u0941\u0930\u0941\u0906\u0924 \u0915\u0930\u0947\u0902, \u092B\u093F\u0930 \u0939\u0930 \u0932\u093F\u0938\u094D\u091F\u093F\u0902\u0917 \u092E\u0947\u0902 \u0938\u0926\u0938\u094D\u092F \u0914\u0930 \u0939\u093E\u0932 \u0915\u0940 \u092A\u094B\u0938\u094D\u091F \u0924\u0941\u0932\u0928\u093E \u0915\u0930\u0947\u0902\u0964"],
+        ["\u0915\u094D\u092F\u093E \u0938\u093F\u0917\u094D\u0928\u0932 \u091A\u0948\u0928\u0932 \u0938\u0941\u0930\u0915\u094D\u0937\u093F\u0924 \u0939\u0948\u0902?", "\u0917\u093E\u0930\u0902\u091F\u0940\u0921 \u092E\u0941\u0928\u093E\u092B\u093C\u0947 \u0915\u0947 \u0935\u093E\u0926\u0947 \u0915\u094B \u0927\u094B\u0916\u093E\u0927\u0921\u093C\u0940 \u0938\u092E\u091D\u0947\u0902\u0964 \u0932\u0949\u0917\u093F\u0928 \u0915\u094B\u0921 \u0938\u093E\u091D\u093E \u0928 \u0915\u0930\u0947\u0902 \u0914\u0930 \u090F\u0921\u092E\u093F\u0928 \u0915\u094B \u092A\u0948\u0938\u0947 \u0928 \u092D\u0947\u091C\u0947\u0902\u0964"]
+      ]
+    },
+    "news-updates": {
+      name: "\u0938\u092E\u093E\u091A\u093E\u0930",
+      title: "\u0938\u092C\u0938\u0947 \u0905\u091A\u094D\u091B\u0947 \u0938\u092E\u093E\u091A\u093E\u0930 Telegram \u091A\u0948\u0928\u0932 | TGRank",
+      description: "\u0938\u092E\u093E\u091A\u093E\u0930 Telegram \u091A\u0948\u0928\u0932 \u0938\u0926\u0938\u094D\u092F \u0938\u0902\u0916\u094D\u092F\u093E \u0915\u0947 \u0915\u094D\u0930\u092E \u092E\u0947\u0902, \u0906\u0927\u093F\u0915\u093E\u0930\u093F\u0915 \u0932\u093F\u0902\u0915 \u0915\u0947 \u0938\u093E\u0925 \u2014 \u0939\u0947\u0921\u0932\u093E\u0907\u0928 \u0930\u093F\u092F\u0932 \u091F\u093E\u0907\u092E \u092E\u0947\u0902 \u092B\u0949\u0932\u094B \u0915\u0930\u0947\u0902\u0964",
+      intro: "\u0930\u093F\u092F\u0932 \u091F\u093E\u0907\u092E \u092E\u0947\u0902 \u0939\u0947\u0921\u0932\u093E\u0907\u0928 \u0914\u0930 \u0930\u094B\u091C\u093C \u0915\u093E \u0938\u093E\u0930\u093E\u0902\u0936 \u092A\u094B\u0938\u094D\u091F \u0915\u0930\u0928\u0947 \u0935\u093E\u0932\u0947 \u0938\u092E\u093E\u091A\u093E\u0930 \u091A\u0948\u0928\u0932, {site} \u092A\u0930 \u0938\u0926\u0938\u094D\u092F \u0938\u0902\u0916\u094D\u092F\u093E \u0915\u0947 \u0915\u094D\u0930\u092E \u092E\u0947\u0902\u0964 \u091C\u0941\u0921\u093C\u0928\u0947 \u0938\u0947 \u092A\u0939\u0932\u0947 \u0938\u091F\u0940\u0915 @\u092F\u0942\u091C\u093C\u0930\u0928\u0947\u092E \u091C\u093E\u0901\u091A\u0947\u0902\u0964",
+      faq: [
+        ["\u0915\u094D\u092F\u093E \u092F\u0947 \u0938\u092E\u093E\u091A\u093E\u0930 \u091A\u0948\u0928\u0932 \u092E\u0941\u092B\u093C\u094D\u0924 \u0939\u0948\u0902?", "\u0905\u0927\u093F\u0915\u093E\u0902\u0936 \u0938\u093E\u0930\u094D\u0935\u091C\u0928\u093F\u0915 \u091A\u0948\u0928\u0932 Telegram \u0905\u0915\u093E\u0909\u0902\u091F \u0938\u0947 \u092E\u0941\u092B\u093C\u094D\u0924 \u0939\u0948\u0902\u0964 \u0915\u0941\u091B \u092D\u0940 \u092D\u0941\u0917\u0924\u093E\u0928 \u0915\u0930\u0928\u0947 \u0938\u0947 \u092A\u0939\u0932\u0947 \u091A\u0948\u0928\u0932 \u0915\u093E \u0935\u093F\u0935\u0930\u0923 \u091C\u093E\u0901\u091A\u0947\u0902\u0964"],
+        ["\u091A\u0948\u0928\u0932\u094B\u0902 \u0915\u093E \u0915\u094D\u0930\u092E \u0915\u0948\u0938\u0947 \u0924\u092F \u0939\u094B\u0924\u093E \u0939\u0948?", "\u0926\u0930\u094D\u091C \u0938\u0926\u0938\u094D\u092F \u0938\u0902\u0916\u094D\u092F\u093E \u0915\u0947 \u0906\u0927\u093E\u0930 \u092A\u0930, \u0938\u092C\u0938\u0947 \u092C\u0921\u093C\u0947 \u0938\u0947 \u091B\u094B\u091F\u0947 \u0915\u0940 \u0913\u0930, \u0905\u0938\u0932\u0940 \u0921\u0947\u091F\u093E \u0938\u0947\u0964"]
+      ]
+    }
+  },
+  id: {
+    adult: {
+      name: "Dewasa 18+",
+      title: "Channel Telegram dewasa terbaik 18+ | TGRank",
+      description: "Channel Telegram dewasa (18+) diurutkan berdasarkan anggota dengan tautan resmi. Hanya daftar dan foto profil, tidak pernah postingan dewasa.",
+      intro: "Khusus dewasa (18+). Channel Telegram dewasa publik diurutkan berdasarkan anggota, dengan tautan resmi dan foto profil. {site} tidak pernah menampilkan postingan dewasa \u2014 konten tetap di dalam Telegram. Tinggalkan halaman ini jika Anda di bawah 18 tahun atau konten dewasa ilegal di tempat Anda.",
+      faq: [
+        ["Apakah {site} menampung konten dewasa?", "Tidak. Halaman ini hanya menampilkan daftar, foto profil, dan tautan resmi, tidak pernah postingan dewasa."],
+        ["Bagaimana cara bergabung ke channel?", "Buka salah satu daftar, periksa @username yang tepat, lalu gunakan tautan resmi untuk membukanya di Telegram."]
+      ]
+    },
+    "crypto-trading": {
+      name: "Kripto & trading",
+      title: "Channel Telegram kripto & trading terbaik | TGRank",
+      description: "Bandingkan channel Telegram kripto terbaik berdasarkan anggota: berita, trading, peringatan whale, dan pengumuman resmi exchange.",
+      intro: "Channel kripto publik dengan pengikut terbanyak di {site}: berita terkini, trading, peringatan on-chain, dan pengumuman resmi exchange. Selalu periksa @username yang tepat. Ini bukan nasihat keuangan.",
+      faq: [
+        ["Channel berita kripto mana yang terbaik?", "Mulai dengan feed judul berita dan satu sumber artikel lengkap, lalu bandingkan anggota dan postingan terbaru di setiap daftar."],
+        ["Apakah channel sinyal aman?", "Anggap janji keuntungan pasti sebagai penipuan. Jangan bagikan kode masuk dan jangan kirim dana ke admin channel."]
+      ]
+    },
+    "news-updates": {
+      name: "Berita",
+      title: "Channel Telegram berita terbaik | TGRank",
+      description: "Channel Telegram berita diurutkan berdasarkan anggota dengan tautan resmi untuk mengikuti judul berita secara real time.",
+      intro: "Channel berita yang memposting judul dan ringkasan harian secara real time, diurutkan berdasarkan anggota di {site}. Periksa @username yang tepat sebelum bergabung.",
+      faq: [
+        ["Apakah channel berita ini gratis?", "Sebagian besar channel publik yang terdaftar gratis dengan akun Telegram. Periksa deskripsi channel sebelum membayar apa pun."],
+        ["Bagaimana urutan channel ditentukan?", "Berdasarkan jumlah anggota tercatat, dari terbesar ke terkecil, dengan data asli."]
+      ]
+    }
+  }
+};
+
 // src/app.ts
+function languageLinks(slug, current, heading) {
+  const links = [
+    `<a href="/category/${slug}" hreflang="en" lang="en"${current === "en" ? ' aria-current="page"' : ""}>English</a>`,
+    ...LOCALES.map((l) => `<a href="${localizedPath(l.code, slug)}" hreflang="${l.code}" lang="${l.code}"${current === l.code ? ' aria-current="page"' : ""}>${esc(l.name)}</a>`)
+  ];
+  return `<section class="block prose"><h2>${esc(heading)}</h2><p>${links.join(" \xB7 ")}</p></section>`;
+}
+__name(languageLinks, "languageLinks");
 var PAGE_SIZE = 24;
 var SITEMAP_PAGE_SIZE = 5e4;
 var SITEMAP_MIN_CHANNELS = 5;
@@ -4109,7 +4651,7 @@ function createApp(deps = {}) {
     await next();
   });
   app2.use("*", async (c, next) => {
-    if (c.req.method !== "GET" || c.req.path.startsWith("/api/"))
+    if (c.req.method !== "GET" || c.req.path.startsWith("/api/") || c.req.path.startsWith("/auth/") || ["/login", "/signup", "/dashboard"].includes(c.req.path) || (c.req.header("cookie") ?? "").includes("tg_session="))
       return next();
     const cache = globalThis.caches?.default;
     const reqUrl = new URL(c.req.url);
@@ -4164,6 +4706,200 @@ function createApp(deps = {}) {
       headers: { "content-type": "application/manifest+json; charset=utf-8", "cache-control": "public, max-age=86400" }
     })
   );
+  const secureReq = /* @__PURE__ */ __name((c) => new URL(c.req.url).protocol === "https:", "secureReq");
+  const currentUser = /* @__PURE__ */ __name(async (c) => userFromSession(c.env.DB, cookieValue(c.req.header("cookie"), SESSION_COOKIE), now()), "currentUser");
+  const safeNext = /* @__PURE__ */ __name((v) => v && v.startsWith("/") && !v.startsWith("//") ? v : "/dashboard", "safeNext");
+  const loginPage = /* @__PURE__ */ __name((c, opts = {}) => {
+    const env = c.env;
+    const siteName = env.SITE_NAME ?? "TGRank";
+    const googleReady = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+    const emailReady = Boolean(env.RESEND_API_KEY);
+    const body = `
+<nav class="crumbs"><a href="/">Home</a> / Log in</nav>
+<h1>Log in or sign up</h1>
+<p class="page-sub">Create a free ${esc(siteName)} account to save channels and build your own watchlist. No password needed.</p>
+${opts.error ? `<p class="block" role="alert">${esc(opts.error)}</p>` : ""}
+${opts.sent ? `<p class="block" role="status">Check your inbox \u2014 we sent you a sign-in link. It expires in 30 minutes.</p>` : ""}
+<section class="block prose">
+${googleReady ? `<p><a class="btn" href="/auth/google?next=${encodeURIComponent(safeNext(opts.next))}">Continue with Google</a></p>` : `<p>Google sign-in is being set up. Use email below.</p>`}
+<h2>Continue with email</h2>
+${emailReady ? `<form method="post" action="/auth/email">
+<input type="hidden" name="next" value="${esc(safeNext(opts.next))}">
+<label>Email address <input type="email" name="email" required autocomplete="email" placeholder="you@example.com"></label>
+<button class="btn" type="submit">Email me a sign-in link</button>
+</form>` : `<p>Email sign-in is being set up.</p>`}
+<p>By continuing you agree to the <a href="/terms">Terms</a> and <a href="/privacy-policy">Privacy Policy</a>.</p>
+</section>`;
+    return c.html(layout(env, {
+      title: `Log in or sign up | ${siteName}`,
+      description: `Log in to ${siteName} with Google or email to save Telegram channels to your dashboard.`,
+      path: "/login",
+      noindex: true,
+      narrow: true
+    }, body));
+  }, "loginPage");
+  app2.get("/login", async (c) => {
+    if (await currentUser(c))
+      return c.redirect("/dashboard", 302);
+    return loginPage(c, { next: c.req.query("next") });
+  });
+  app2.get("/signup", async (c) => {
+    if (await currentUser(c))
+      return c.redirect("/dashboard", 302);
+    return loginPage(c, { next: c.req.query("next") });
+  });
+  app2.post("/auth/email", async (c) => {
+    const env = c.env;
+    const siteName = env.SITE_NAME ?? "TGRank";
+    const form = await c.req.parseBody().catch(() => ({}));
+    const email = String(form.email ?? "").trim().toLowerCase();
+    const next = safeNext(typeof form.next === "string" ? form.next : void 0);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return loginPage(c, { error: "Enter a valid email address.", next });
+    }
+    if (!env.RESEND_API_KEY) {
+      return loginPage(c, { error: "Email sign-in is not configured yet. Please try Google.", next });
+    }
+    const token = await createMagicToken(env.DB, email, now());
+    const link = `${siteOrigin(env)}/auth/email/verify?token=${encodeURIComponent(token)}&next=${encodeURIComponent(next)}`;
+    const res = await fetchFn("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        from: env.EMAIL_FROM ?? `${siteName} <login@tgrank.xyz>`,
+        to: [email],
+        subject: `Your ${siteName} sign-in link`,
+        text: `Sign in to ${siteName}:
+${link}
+
+This link expires in 30 minutes and can be used once. If you did not request it, ignore this email.`
+      })
+    });
+    if (!res.ok)
+      return loginPage(c, { error: "Could not send the email. Please try again.", next });
+    return loginPage(c, { sent: true, next });
+  });
+  app2.get("/auth/email/verify", async (c) => {
+    const token = c.req.query("token") ?? "";
+    const email = token ? await consumeMagicToken(c.env.DB, token, now()) : null;
+    if (!email)
+      return loginPage(c, { error: "That sign-in link expired or was already used. Request a new one." });
+    const user = await upsertUser(c.env.DB, { email }, now().toISOString());
+    const session = await createSession(c.env.DB, user.id, now());
+    c.header("set-cookie", sessionCookie(session, secureReq(c)));
+    return c.redirect(safeNext(c.req.query("next")), 302);
+  });
+  app2.get("/auth/google", (c) => {
+    const env = c.env;
+    if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
+      return loginPage(c, { error: "Google sign-in is not configured yet. Use email below." });
+    }
+    const state = randomToken(16);
+    const params = new URLSearchParams({
+      client_id: env.GOOGLE_CLIENT_ID,
+      redirect_uri: `${siteOrigin(env)}/auth/google/callback`,
+      response_type: "code",
+      scope: "openid email profile",
+      state: `${state}.${btoa(safeNext(c.req.query("next"))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}`,
+      prompt: "select_account"
+    });
+    c.header(
+      "set-cookie",
+      `${OAUTH_STATE_COOKIE}=${state}; Path=/auth; HttpOnly; SameSite=Lax; Max-Age=600${secureReq(c) ? "; Secure" : ""}`
+    );
+    return c.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params}`, 302);
+  });
+  app2.get("/auth/google/callback", async (c) => {
+    const env = c.env;
+    const code = c.req.query("code") ?? "";
+    const [state, nextB64] = (c.req.query("state") ?? "").split(".");
+    const cookieState = cookieValue(c.req.header("cookie"), OAUTH_STATE_COOKIE);
+    if (!code || !state || state !== cookieState || !env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
+      return loginPage(c, { error: "Google sign-in failed. Please try again." });
+    }
+    const tokenRes = await fetchFn("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        code,
+        client_id: env.GOOGLE_CLIENT_ID,
+        client_secret: env.GOOGLE_CLIENT_SECRET,
+        redirect_uri: `${siteOrigin(env)}/auth/google/callback`,
+        grant_type: "authorization_code"
+      }).toString()
+    });
+    const tokenJson = await tokenRes.json().catch(() => ({}));
+    if (!tokenRes.ok || !tokenJson.access_token) {
+      return loginPage(c, { error: "Google sign-in failed. Please try again." });
+    }
+    const infoRes = await fetchFn("https://openidconnect.googleapis.com/v1/userinfo", {
+      headers: { authorization: `Bearer ${tokenJson.access_token}` }
+    });
+    const info = await infoRes.json().catch(() => ({}));
+    if (!infoRes.ok || !info.sub || !info.email || info.email_verified === false) {
+      return loginPage(c, { error: "Google sign-in failed. Please try again." });
+    }
+    const user = await upsertUser(env.DB, {
+      email: info.email,
+      googleSub: info.sub,
+      name: info.name ?? "",
+      avatarUrl: info.picture ?? null
+    }, now().toISOString());
+    const session = await createSession(env.DB, user.id, now());
+    c.header("set-cookie", sessionCookie(session, secureReq(c)));
+    let next = "/dashboard";
+    try {
+      next = safeNext(atob((nextB64 ?? "").replace(/-/g, "+").replace(/_/g, "/")));
+    } catch {
+    }
+    return c.redirect(next, 302);
+  });
+  app2.post("/logout", async (c) => {
+    await destroySession(c.env.DB, cookieValue(c.req.header("cookie"), SESSION_COOKIE));
+    c.header("set-cookie", clearCookie(SESSION_COOKIE, secureReq(c)));
+    return c.redirect("/", 302);
+  });
+  app2.get("/dashboard", async (c) => {
+    const user = await currentUser(c);
+    if (!user)
+      return c.redirect("/login?next=/dashboard", 302);
+    const env = c.env;
+    const siteName = env.SITE_NAME ?? "TGRank";
+    const saved = await listSavedChannels(env.DB, user.id);
+    const body = `
+<nav class="crumbs"><a href="/">Home</a> / Dashboard</nav>
+<h1>Your dashboard</h1>
+<p class="page-sub">Signed in as ${esc(user.name || user.email)} (${esc(user.email)}). ${saved.length.toLocaleString("en-US")} saved channel${saved.length === 1 ? "" : "s"}.</p>
+<section class="block"><h2>Saved channels</h2>
+${saved.length ? channelGrid(saved) : `<p>No saved channels yet. Browse <a href="/trending">trending channels</a> and tap Save on any channel page.</p>`}
+</section>
+<section class="block prose"><h2>Your channel</h2>
+<p>Own a Telegram channel? <a href="/submit">List it free</a> by adding @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} as an administrator.</p>
+<form method="post" action="/logout"><button class="btn" type="submit">Log out</button></form>
+</section>`;
+    return c.html(layout(env, {
+      title: `Dashboard | ${siteName}`,
+      description: `Your saved Telegram channels on ${siteName}.`,
+      path: "/dashboard",
+      noindex: true,
+      narrow: true
+    }, body));
+  });
+  app2.post("/saved/:slug", async (c) => {
+    const origin = c.req.header("origin");
+    if (origin && new URL(origin).host !== new URL(c.req.url).host) {
+      return c.text("Forbidden", 403);
+    }
+    const slug = c.req.param("slug").toLowerCase();
+    const user = await currentUser(c);
+    if (!user)
+      return c.redirect(`/login?next=${encodeURIComponent(`/channel/${slug}`)}`, 302);
+    const channel = await getChannelBySlug(c.env.DB, slug);
+    if (!channel)
+      return c.notFound();
+    await toggleSavedChannel(c.env.DB, user.id, channel.id, now().toISOString());
+    return c.redirect(`/channel/${channel.slug}`, 302);
+  });
   app2.get("/", async (c) => {
     const env = c.env;
     const siteName = env.SITE_NAME ?? "TGRank";
@@ -4221,6 +4957,7 @@ ${postList(latestPosts, void 0, { showChannel: true })}
           title: `Telegram Channels Directory \u2014 Find Top Channels | ${siteName}`,
           description: `Find Telegram channels by category on ${siteName}: live subscriber counts, rankings, recent posts and official join links for crypto, news, AI and more.`,
           path: "/",
+          alternates: hubAlternates(),
           jsonLd: [
             {
               "@context": "https://schema.org",
@@ -4301,6 +5038,12 @@ ${postList(latestPosts, void 0, { showChannel: true })}
     const badgeImage = avatarUrl(channel).startsWith("http") ? avatarUrl(channel) : `${origin}${avatarUrl(channel)}`;
     const badgeSnippet = `<a href="${origin}/channel/${channel.slug}" target="_blank" rel="noopener"><img src="${badgeImage}" alt="Listed on ${esc(siteName)}" width="18" height="18"> Listed on ${esc(siteName)}</a>`;
     const listedUrl = `${origin}/channel/${channel.slug}`;
+    const sessionUser = await userFromSession(
+      env.DB,
+      cookieValue(c.req.header("cookie"), SESSION_COOKIE),
+      now()
+    ).catch(() => null);
+    const savedByUser = sessionUser ? await isChannelSaved(env.DB, sessionUser.id, channel.id).catch(() => false) : false;
     const body = `
 <nav class="crumbs"><a href="/">Home</a> / <a href="/category/${cat.slug}">${esc(cat.name)}</a> / ${esc(channel.title)}</nav>
 <div class="profile-head">
@@ -4311,7 +5054,7 @@ ${postList(latestPosts, void 0, { showChannel: true })}
 <div class="profile-pills"><span class="badge live">Active</span><span class="badge${channel.category === "adult" ? " adult" : ""}">${esc(cat.name)}${channel.category === "adult" ? " \xB7 18+" : ""}</span></div>
 </div>
 </div>
-<div class="cta-row"><a class="btn" href="/go/${esc(channel.slug)}" rel="nofollow noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.9 4.6 18.8 19.3c-.2 1-.8 1.3-1.7.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-1 .5l.4-5.6L19.8 4.5c.4-.4-.1-.6-.7-.2L6.6 12.2 1.2 10.5c-1.2-.4-1.2-1.2.2-1.7l21-8.1c1-.4 1.8.2 1.5 3.9Z"/></svg>Open in Telegram</a><span class="cta-note">${channel.member_count.toLocaleString("en-US")} members</span></div>
+<div class="cta-row"><a class="btn" href="/go/${esc(channel.slug)}" rel="nofollow noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.9 4.6 18.8 19.3c-.2 1-.8 1.3-1.7.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-1 .5l.4-5.6L19.8 4.5c.4-.4-.1-.6-.7-.2L6.6 12.2 1.2 10.5c-1.2-.4-1.2-1.2.2-1.7l21-8.1c1-.4 1.8.2 1.5 3.9Z"/></svg>Open in Telegram</a><span class="cta-note">${channel.member_count.toLocaleString("en-US")} members</span><form method="post" action="/saved/${esc(channel.slug)}" style="display:inline"><button class="btn" type="submit">${savedByUser ? "Saved \u2713" : "Save channel"}</button></form></div>
 <div class="statbar">
 <div class="stat"><b class="mono">${channel.member_count.toLocaleString("en-US")}</b><span>Members</span></div>
 <div class="stat"><b class="mono">#${rank.toLocaleString("en-US")} of ${categoryTotal.toLocaleString("en-US")}</b><span>${esc(cat.name)} rank by members</span></div>
@@ -4481,6 +5224,7 @@ ${cat.slug === "adult" ? `<h2>Adult subcategories</h2><p>${ADULT_SUBCATEGORIES.m
 <p>Prefer channels with a clear name, a public @username and regular posts. Be careful with any channel promising guaranteed profits, free money or account recovery \u2014 those are common scam patterns, especially in finance topics. Compare a few listings, check the <a href="/reports/trending">fastest growing channels report</a>, and browse <a href="/trending">trending channels</a> or the <a href="/html-sitemap">full directory index</a> for related topics.</p>
 <h2>Related categories</h2>
 <p>${relatedCats.map((x) => `<a href="/category/${x.slug}">Best ${esc(x.name)} Telegram Channels</a>`).join(" \xB7 ")}</p>
+${isLocalizedCategory(cat.slug) ? languageLinks(cat.slug, "en", "This category in other languages") : ""}
 <h2>Frequently asked questions</h2>
 ${faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join("")}
 </section>` : "";
@@ -4501,6 +5245,7 @@ ${pager(`/category/${cat.slug}`, page, totalPages)}${guide}`;
           prevPath: page > 1 ? `/category/${cat.slug}${page > 2 ? `?page=${page - 1}` : ""}` : void 0,
           nextPath: page < totalPages ? `/category/${cat.slug}?page=${page + 1}` : void 0,
           noindex: total < SITEMAP_MIN_CHANNELS,
+          alternates: isLocalizedCategory(cat.slug) ? categoryAlternates(cat.slug, page) : void 0,
           jsonLd: [
             {
               "@context": "https://schema.org",
@@ -4578,6 +5323,92 @@ ${faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join("")}
         body
       )
     );
+  });
+  app2.get("/:lang{es|pt|ru|ar|hi|id}", async (c) => {
+    const env = c.env;
+    const siteName = env.SITE_NAME ?? "TGRank";
+    const locale = localeByCode(c.req.param("lang"));
+    if (!locale)
+      return c.notFound();
+    const counts = await categoryCounts(env.DB);
+    const cards = LOCALIZED_CATEGORY_SLUGS.map((slug) => {
+      const copy = LOCALIZED_COPY[locale.code][slug];
+      return `<li><a href="${localizedPath(locale.code, slug)}" hreflang="${locale.code}">${esc(copy.title.replace(/ \| TGRank$/, ""))}</a> <small>${(counts.get(slug) ?? 0).toLocaleString("en-US")}</small></li>`;
+    }).join("");
+    const body = `
+<nav class="crumbs"><a href="/">${esc(locale.ui.home)}</a> / ${esc(locale.name)}</nav>
+<h1>${esc(locale.hubTitle)} | ${esc(siteName)}</h1>
+<p class="page-sub">${esc(locale.hubIntro)}</p>
+<section class="block prose"><ul>${cards}</ul>
+<p>${LOCALES.filter((l) => l.code !== locale.code).map((l) => `<a href="/${l.code}" hreflang="${l.code}" lang="${l.code}">${esc(l.name)}</a>`).join(" \xB7 ")} \xB7 <a href="/" hreflang="en" lang="en">English</a></p></section>`;
+    return c.html(layout(env, {
+      title: `${locale.hubTitle} | ${siteName}`,
+      description: locale.hubIntro,
+      path: `/${locale.code}`,
+      lang: locale.code,
+      dir: locale.dir,
+      ogLocale: locale.ogLocale,
+      alternates: hubAlternates(),
+      jsonLd: [
+        { "@context": "https://schema.org", "@type": "CollectionPage", inLanguage: locale.code, name: locale.hubTitle },
+        breadcrumbJsonLd(env, [{ name: locale.ui.home, path: "/" }, { name: locale.name, path: `/${locale.code}` }], locale.code)
+      ]
+    }, body));
+  });
+  app2.get("/:lang{es|pt|ru|ar|hi|id}/category/:slug", async (c) => {
+    const env = c.env;
+    const siteName = env.SITE_NAME ?? "TGRank";
+    const locale = localeByCode(c.req.param("lang"));
+    const slug = c.req.param("slug");
+    if (!locale || !isLocalizedCategory(slug))
+      return c.notFound();
+    const copy = LOCALIZED_COPY[locale.code][slug];
+    const fill = /* @__PURE__ */ __name((t) => t.replaceAll("{site}", siteName), "fill");
+    const page = Math.max(1, Number(c.req.query("page") ?? 1) || 1);
+    const [channels, total] = await Promise.all([
+      listByCategory(env.DB, slug, PAGE_SIZE, (page - 1) * PAGE_SIZE),
+      countByCategory(env.DB, slug)
+    ]);
+    const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    const faq = copy.faq.map(([q, a]) => [fill(q), fill(a)]);
+    const topPicks = page === 1 ? channels.slice(0, 10) : [];
+    const related = LOCALIZED_CATEGORY_SLUGS.filter((x) => x !== slug);
+    const body = `
+<nav class="crumbs"><a href="/${locale.code}">${esc(locale.ui.home)}</a> / ${esc(copy.name)}</nav>
+<h1>${esc(copy.title.replace(/ \| TGRank$/, ""))}${page > 1 ? ` \u2014 ${page}` : ""}</h1>
+<p class="page-sub">${esc(fill(copy.intro))} ${esc(locale.ui.listed.replace("{count}", total.toLocaleString("en-US")))}</p>
+${channelGrid(channels, { labels: locale.ui })}
+${pager(localizedPath(locale.code, slug), page, totalPages)}
+${page === 1 ? `<section class="block prose">
+${topPicks.length ? `<h2>${esc(locale.ui.top)}</h2><ol>${topPicks.map((ch) => `<li><a href="/channel/${esc(ch.slug)}">${esc(ch.title)}</a>${ch.username ? ` <span class="handle">@${esc(ch.username)}</span>` : ""} \u2014 ${(ch.member_count ?? 0).toLocaleString("en-US")} ${esc(locale.ui.members)}</li>`).join("")}</ol>` : ""}
+<h2>${esc(locale.ui.safety)}</h2><p>${esc(locale.ui.safetyBody)}</p>
+<h2>${esc(locale.ui.related)}</h2>
+<p>${related.map((x) => `<a href="${localizedPath(locale.code, x)}" hreflang="${locale.code}">${esc(LOCALIZED_COPY[locale.code][x].title.replace(/ \| TGRank$/, ""))}</a>`).join(" \xB7 ")}</p>
+<h2>${esc(locale.ui.faq)}</h2>
+${faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join("")}
+</section>
+${languageLinks(slug, locale.code, locale.ui.otherLanguages)}` : ""}`;
+    return c.html(layout(env, {
+      title: copy.title,
+      description: fill(copy.description),
+      path: `${localizedPath(locale.code, slug)}${page > 1 ? `?page=${page}` : ""}`,
+      prevPath: page > 1 ? `${localizedPath(locale.code, slug)}${page > 2 ? `?page=${page - 1}` : ""}` : void 0,
+      nextPath: page < totalPages ? `${localizedPath(locale.code, slug)}?page=${page + 1}` : void 0,
+      noindex: total < SITEMAP_MIN_CHANNELS,
+      lang: locale.code,
+      dir: locale.dir,
+      ogLocale: locale.ogLocale,
+      alternates: categoryAlternates(slug, page),
+      jsonLd: [
+        { "@context": "https://schema.org", "@type": "CollectionPage", inLanguage: locale.code, name: copy.title },
+        itemListJsonLd(env, channels, locale.code),
+        breadcrumbJsonLd(env, [
+          { name: locale.ui.home, path: `/${locale.code}` },
+          { name: copy.name, path: localizedPath(locale.code, slug) }
+        ], locale.code),
+        ...page === 1 ? [{ "@context": "https://schema.org", "@type": "FAQPage", inLanguage: locale.code, mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) }] : []
+      ]
+    }, body));
   });
   app2.get("/tag/:slug", async (c) => {
     const env = c.env;
@@ -4843,6 +5674,7 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
 <section><h2>Main Pages</h2><ul>${mainPages.map(([href, label]) => `<li><a href="${href}">${esc(label)}</a></li>`).join("")}</ul></section>
 <section><h2>Categories</h2><ul>${CATEGORIES.map((cat) => `<li><a href="/category/${cat.slug}">Best ${esc(cat.name)} Telegram Channels</a> <small>${(counts.get(cat.slug) ?? 0).toLocaleString("en-US")}</small></li>`).join("")}</ul></section>
 <section><h2>Adult Subcategories</h2><ul>${ADULT_SUBCATEGORIES.map((s) => `<li><a href="/category/adult/${s.slug}">Best ${esc(s.name)} Telegram Channels</a></li>`).join("")}</ul></section>
+<section><h2>Languages</h2><ul>${LOCALES.flatMap((l) => [`<li><a href="/${l.code}" hreflang="${l.code}" lang="${l.code}">${esc(l.hubTitle)}</a></li>`, ...LOCALIZED_CATEGORY_SLUGS.map((slug) => `<li><a href="${localizedPath(l.code, slug)}" hreflang="${l.code}" lang="${l.code}">${esc(LOCALIZED_COPY[l.code][slug].title.replace(/ \| TGRank$/, ""))}</a></li>`)]).join("")}</ul></section>
 <section><h2>Countries</h2><ul>${Object.entries(COUNTRIES).map(([code, co]) => `<li><a href="/country/${code}">Best ${esc(co.name)} Telegram Channels</a> <small>${(countryCounts2.get(code) ?? 0).toLocaleString("en-US")}</small></li>`).join("")}</ul></section>
 <section><h2>Topics</h2><ul>${tags.map((t) => `<li><a href="/tag/${esc(t)}">${esc(t.replace(/-/g, " "))}</a></li>`).join("")}</ul></section>
 <section><h2>All Channels (${page}/${totalPages})</h2><ul>${all.map((ch) => `<li><a href="/channel/${esc(ch.slug)}">${esc(ch.title)}</a>${ch.username ? ` <small>@${esc(ch.username)}</small>` : ""}</li>`).join("")}</ul></section>
@@ -5160,6 +5992,9 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
   app2.get("/media/avatar-nsfw-user/:username", (c) => avatarByUsername(c, c.req.param("username"), true));
   const xml = /* @__PURE__ */ __name((body, contentType = "application/xml; charset=utf-8") => new Response(body, { headers: { "content-type": contentType, "cache-control": "public, max-age=60, s-maxage=300" } }), "xml");
   const lastmod = /* @__PURE__ */ __name((iso) => iso ? `<lastmod>${esc(iso)}</lastmod>` : "", "lastmod");
+  const XHTML_NS = "http://www.w3.org/1999/xhtml";
+  const urlEntry = /* @__PURE__ */ __name((origin, path, lm, alternates) => `<url><loc>${origin}${path}</loc>${lastmod(lm)}${(alternates ?? []).map((a) => `<xhtml:link rel="alternate" hreflang="${a.hreflang}" href="${origin}${a.path}"/>`).join("")}</url>`, "urlEntry");
+  const localizedSitemapUrls = /* @__PURE__ */ __name((origin, counts, lms) => LOCALIZED_CATEGORY_SLUGS.filter((slug) => (counts.get(slug) ?? 0) >= SITEMAP_MIN_CHANNELS).flatMap((slug) => LOCALES.map((l) => urlEntry(origin, localizedPath(l.code, slug), lms.get(slug), categoryAlternates(slug)))), "localizedSitemapUrls");
   const flatSitemap = /* @__PURE__ */ __name(async (c) => {
     const origin = siteOrigin(c.env);
     const [rows, counts, catLm, countryCounts2, countryLm, tagStats, maxUpdated] = await Promise.all([
@@ -5173,14 +6008,21 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
     ]);
     const urls = [
       ...["/", "/trending", "/new", "/reports/trending", "/html-sitemap", "/guides", "/tools/copycat-checker", ...GUIDE_PATHS].map((p) => `<url><loc>${origin}${p}</loc>${lastmod(maxUpdated)}</url>`),
-      ...CATEGORIES.filter((cat) => (counts.get(cat.slug) ?? 0) >= SITEMAP_MIN_CHANNELS).map((cat) => `<url><loc>${origin}/category/${cat.slug}</loc>${lastmod(catLm.get(cat.slug))}</url>`),
+      ...CATEGORIES.filter((cat) => (counts.get(cat.slug) ?? 0) >= SITEMAP_MIN_CHANNELS).map((cat) => urlEntry(
+        origin,
+        `/category/${cat.slug}`,
+        catLm.get(cat.slug),
+        isLocalizedCategory(cat.slug) ? categoryAlternates(cat.slug) : void 0
+      )),
+      ...LOCALES.map((l) => urlEntry(origin, `/${l.code}`, maxUpdated, hubAlternates())),
+      ...localizedSitemapUrls(origin, counts, catLm),
       ...(counts.get("adult") ?? 0) >= SITEMAP_MIN_CHANNELS ? ADULT_SUBCATEGORIES.map((s) => `<url><loc>${origin}/category/adult/${s.slug}</loc>${lastmod(catLm.get("adult"))}</url>`) : [],
       ...Object.keys(COUNTRIES).filter((code) => (countryCounts2.get(code) ?? 0) >= SITEMAP_MIN_CHANNELS).map((code) => `<url><loc>${origin}/country/${code}</loc>${lastmod(countryLm.get(code))}</url>`),
       ...[...tagStats.entries()].filter(([, st]) => st.count >= 10).sort(([a], [b]) => a.localeCompare(b)).map(([t, st]) => `<url><loc>${origin}/tag/${esc(t)}</loc>${lastmod(st.lastmod)}</url>`),
       ...rows.map((r) => `<url><loc>${origin}/channel/${esc(r.slug)}</loc>${lastmod(r.updated_at)}</url>`)
     ];
     return xml(`<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="${XHTML_NS}">
 ${urls.join("\n")}
 </urlset>`);
   }, "flatSitemap");
@@ -5214,10 +6056,15 @@ ${urls.join("\n")}
     const subUrls = cats.some((cat) => cat.slug === "adult") ? ADULT_SUBCATEGORIES.map((s) => `<url><loc>${origin}/category/adult/${s.slug}</loc>${lastmod(lastmods.get("adult"))}</url>`) : [];
     return xml(
       `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="${XHTML_NS}">
 ${[...cats.map(
-        (cat) => `<url><loc>${origin}/category/${cat.slug}</loc>${lastmod(lastmods.get(cat.slug))}</url>`
-      ), ...subUrls].join("\n")}
+        (cat) => urlEntry(
+          origin,
+          `/category/${cat.slug}`,
+          lastmods.get(cat.slug),
+          isLocalizedCategory(cat.slug) ? categoryAlternates(cat.slug) : void 0
+        )
+      ), ...subUrls, ...localizedSitemapUrls(origin, counts, lastmods)].join("\n")}
 </urlset>`
     );
   });
@@ -5274,6 +6121,7 @@ ${rows.map((r) => `<url><loc>${origin}/channel/${esc(r.slug)}</loc><lastmod>${es
         "Allow: /html-sitemap",
         "Allow: /guides/",
         "Allow: /tools/",
+        ...LOCALES.map((l) => `Allow: /${l.code}/`),
         "Disallow: /api/",
         "Disallow: /search?",
         "Disallow: /go/",
@@ -5349,6 +6197,13 @@ ${items}
       ...ADULT_SUBCATEGORIES.map(
         (s) => `- [Best ${s.name} Telegram Channels](${origin}/category/adult/${s.slug})`
       ),
+      "",
+      "## Languages",
+      "",
+      ...LOCALES.flatMap((l) => [
+        `- [${l.hubTitle}](${origin}/${l.code})`,
+        ...LOCALIZED_CATEGORY_SLUGS.map((slug) => `- [${LOCALIZED_COPY[l.code][slug].title.replace(/ \| TGRank$/, "")}](${origin}${localizedPath(l.code, slug)})`)
+      ]),
       "",
       "## Feeds and sitemaps",
       "",
