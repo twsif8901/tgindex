@@ -4014,7 +4014,7 @@ __name(postList, "postList");
 // src/auth.ts
 var SESSION_COOKIE = "tg_session";
 var OAUTH_STATE_COOKIE = "tg_oauth_state";
-var SESSION_DAYS = 30;
+var SESSION_DAYS = 365;
 var MAGIC_MINUTES = 30;
 var tablesReady = null;
 function ensureAuthTables(db) {
@@ -4028,6 +4028,16 @@ function ensureAuthTables(db) {
       ];
       for (const sql of stmts)
         await db.prepare(sql).run();
+      for (const sql of [
+        `ALTER TABLE users ADD COLUMN telegram_id INTEGER`,
+        `ALTER TABLE users ADD COLUMN telegram_username TEXT`,
+        `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_telegram_id ON users(telegram_id) WHERE telegram_id IS NOT NULL`
+      ]) {
+        try {
+          await db.prepare(sql).run();
+        } catch {
+        }
+      }
     })().catch((err) => {
       tablesReady = null;
       throw err;
@@ -4174,6 +4184,65 @@ async function listSavedChannels(db, userId) {
   return results ?? [];
 }
 __name(listSavedChannels, "listSavedChannels");
+async function verifyTelegramLogin(params, botToken, now) {
+  const hash = params.hash ?? "";
+  const authDate = Number(params.auth_date ?? 0);
+  if (!/^[0-9a-f]{64}$/i.test(hash) || !params.id || !authDate)
+    return false;
+  const age = now.getTime() / 1e3 - authDate;
+  if (age > 86400 || age < -300)
+    return false;
+  const check = Object.keys(params).filter((k) => k !== "hash" && k !== "next").sort().map((k) => `${k}=${params[k]}`).join("\n");
+  const secret = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(botToken));
+  const key = await crypto.subtle.importKey("raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(check));
+  const hex = [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  let diff = hex.length ^ hash.length;
+  for (let i = 0; i < Math.min(hex.length, hash.length); i++)
+    diff |= hex.charCodeAt(i) ^ hash.toLowerCase().charCodeAt(i);
+  return diff === 0;
+}
+__name(verifyTelegramLogin, "verifyTelegramLogin");
+async function upsertTelegramUser(db, input, nowIso) {
+  await ensureAuthTables(db);
+  const email = `tg${input.telegramId}@telegram.tgrank.xyz`;
+  let user = await db.prepare("SELECT * FROM users WHERE telegram_id = ?").bind(input.telegramId).first();
+  if (!user)
+    user = await db.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
+  if (user) {
+    await db.prepare(
+      `UPDATE users SET telegram_id = ?, telegram_username = ?,
+         name = CASE WHEN ? != '' THEN ? ELSE name END,
+         avatar_url = COALESCE(?, avatar_url), last_login_at = ? WHERE id = ?`
+    ).bind(
+      input.telegramId,
+      input.username ?? null,
+      input.name ?? "",
+      input.name ?? "",
+      input.avatarUrl ?? null,
+      nowIso,
+      user.id
+    ).run();
+    return { ...user, telegram_id: input.telegramId, telegram_username: input.username ?? null };
+  }
+  const res = await db.prepare(
+    "INSERT INTO users (email, telegram_id, telegram_username, name, avatar_url, created_at, last_login_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
+  ).bind(
+    email,
+    input.telegramId,
+    input.username ?? null,
+    input.name ?? "",
+    input.avatarUrl ?? null,
+    nowIso,
+    nowIso
+  ).run();
+  const id = Number(res.meta?.last_row_id ?? 0);
+  const created = await db.prepare("SELECT * FROM users WHERE id = ?").bind(id).first();
+  if (!created)
+    throw new Error("user insert failed");
+  return created;
+}
+__name(upsertTelegramUser, "upsertTelegramUser");
 
 // src/adult-subcategories.ts
 var ADULT_SUBCATEGORIES = [
@@ -4712,27 +4781,52 @@ function createApp(deps = {}) {
   const loginPage = /* @__PURE__ */ __name((c, opts = {}) => {
     const env = c.env;
     const siteName = env.SITE_NAME ?? "TGRank";
-    const googleReady = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
     const emailReady = Boolean(env.RESEND_API_KEY);
+    const botUser = (env.BOT_USERNAME ?? "Alisaxsbot").replace(/^@/, "");
+    const next = safeNext(opts.next);
+    c.header(
+      "set-cookie",
+      `tg_login_next=${encodeURIComponent(next)}; Path=/auth; HttpOnly; SameSite=Lax; Max-Age=600${secureReq(c) ? "; Secure" : ""}`
+    );
+    const googleIcon = `<svg viewBox="0 0 48 48" width="28" height="28" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.7-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.7-.4-3.9z"/></svg>`;
+    const tgIcon = `<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#229ED9"/><path fill="#fff" d="M17.9 6.4 5.6 11.1c-.8.3-.8 1.4.1 1.7l3 1 1.2 3.7c.2.6 1 .8 1.5.3l1.7-1.6 3.1 2.3c.6.4 1.4.1 1.6-.6l2-10.3c.2-.8-.7-1.5-1.9-1.2zM9.7 13.2l7-4.4c.2-.1.4.2.2.3l-5.9 5.4-.3 2.4-1-3.7z"/></svg>`;
     const body = `
+<style>
+.auth-card{max-width:520px;margin:0 auto;padding:8px 4px 24px}
+.auth-register{display:block;text-align:center;background:#1f7ae0;color:#fff!important;font-weight:700;font-size:1.25rem;padding:18px;border-radius:14px;text-decoration:none}
+.auth-or{text-align:center;color:var(--muted,#8b98a5);margin:26px 0 16px;font-size:1.05rem}
+.auth-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.auth-provider{display:flex;align-items:center;justify-content:center;min-height:68px;background:#2b3440;border-radius:14px;text-decoration:none}
+.auth-provider:hover{background:#35414f}
+.auth-email{margin-top:26px}
+.auth-email input{width:100%;padding:14px;border-radius:12px;margin:8px 0 12px;box-sizing:border-box}
+.auth-email button{width:100%;padding:16px;border-radius:14px;font-size:1.05rem}
+</style>
 <nav class="crumbs"><a href="/">Home</a> / Log in</nav>
 <h1>Log in or sign up</h1>
-<p class="page-sub">Create a free ${esc(siteName)} account to save channels and build your own watchlist. No password needed.</p>
+<p class="page-sub">Create a free ${esc(siteName)} account to save channels and build your own watchlist. No password needed. Stay signed in for a year.</p>
 ${opts.error ? `<p class="block" role="alert">${esc(opts.error)}</p>` : ""}
 ${opts.sent ? `<p class="block" role="status">Check your inbox \u2014 we sent you a sign-in link. It expires in 30 minutes.</p>` : ""}
-<section class="block prose">
-${googleReady ? `<p><a class="btn" href="/auth/google?next=${encodeURIComponent(safeNext(opts.next))}">Continue with Google</a></p>` : `<p>Google sign-in is being set up. Use email below.</p>`}
+<section class="auth-card">
+<a class="auth-register" href="#email">Register</a>
+<p class="auth-or">Or Continue With</p>
+<div class="auth-row">
+<a class="auth-provider" href="/auth/google?next=${encodeURIComponent(next)}" aria-label="Continue with Google" title="Continue with Google">${googleIcon}</a>
+<div class="auth-provider" title="Continue with Telegram"><script async src="https://telegram.org/js/telegram-widget.js?22" data-telegram-login="${esc(botUser)}" data-size="large" data-radius="12" data-auth-url="${esc(siteOrigin(env))}/auth/telegram" data-request-access="write"><\/script><noscript><a href="https://t.me/${esc(botUser)}" aria-label="Continue with Telegram">${tgIcon}</a></noscript></div>
+</div>
+<div class="auth-email" id="email">
 <h2>Continue with email</h2>
 ${emailReady ? `<form method="post" action="/auth/email">
-<input type="hidden" name="next" value="${esc(safeNext(opts.next))}">
+<input type="hidden" name="next" value="${esc(next)}">
 <label>Email address <input type="email" name="email" required autocomplete="email" placeholder="you@example.com"></label>
 <button class="btn" type="submit">Email me a sign-in link</button>
 </form>` : `<p>Email sign-in is being set up.</p>`}
+</div>
 <p>By continuing you agree to the <a href="/terms">Terms</a> and <a href="/privacy-policy">Privacy Policy</a>.</p>
 </section>`;
     return c.html(layout(env, {
       title: `Log in or sign up | ${siteName}`,
-      description: `Log in to ${siteName} with Google or email to save Telegram channels to your dashboard.`,
+      description: `Log in to ${siteName} with Google, Telegram or email to save Telegram channels to your dashboard.`,
       path: "/login",
       noindex: true,
       narrow: true
@@ -4854,6 +4948,30 @@ This link expires in 30 minutes and can be used once. If you did not request it,
     }
     return c.redirect(next, 302);
   });
+  app2.get("/auth/telegram", async (c) => {
+    const env = c.env;
+    if (!env.BOT_TOKEN)
+      return loginPage(c, { error: "Telegram sign-in is not configured yet." });
+    const params = {};
+    for (const [k, v] of Object.entries(c.req.query()))
+      if (typeof v === "string")
+        params[k] = v;
+    const ok = await verifyTelegramLogin(params, env.BOT_TOKEN, now());
+    const telegramId = Number(params.id ?? 0);
+    if (!ok || !telegramId)
+      return loginPage(c, { error: "Telegram sign-in failed. Please try again." });
+    const name = [params.first_name, params.last_name].filter(Boolean).join(" ");
+    const user = await upsertTelegramUser(env.DB, {
+      telegramId,
+      username: params.username ?? "",
+      name,
+      avatarUrl: params.photo_url ?? null
+    }, now().toISOString());
+    const session = await createSession(env.DB, user.id, now());
+    c.header("set-cookie", sessionCookie(session, secureReq(c)));
+    const nextCookie = cookieValue(c.req.header("cookie"), "tg_login_next") ?? void 0;
+    return c.redirect(safeNext(params.next ?? nextCookie), 302);
+  });
   app2.post("/logout", async (c) => {
     await destroySession(c.env.DB, cookieValue(c.req.header("cookie"), SESSION_COOKIE));
     c.header("set-cookie", clearCookie(SESSION_COOKIE, secureReq(c)));
@@ -4869,7 +4987,7 @@ This link expires in 30 minutes and can be used once. If you did not request it,
     const body = `
 <nav class="crumbs"><a href="/">Home</a> / Dashboard</nav>
 <h1>Your dashboard</h1>
-<p class="page-sub">Signed in as ${esc(user.name || user.email)} (${esc(user.email)}). ${saved.length.toLocaleString("en-US")} saved channel${saved.length === 1 ? "" : "s"}.</p>
+<p class="page-sub">Signed in as ${esc(user.name || (user.telegram_username ? `@${user.telegram_username}` : user.email))}${user.email.endsWith("@telegram.tgrank.xyz") ? user.telegram_username ? ` (@${esc(user.telegram_username)})` : " (Telegram)" : ` (${esc(user.email)})`}. ${saved.length.toLocaleString("en-US")} saved channel${saved.length === 1 ? "" : "s"}.</p>
 <section class="block"><h2>Saved channels</h2>
 ${saved.length ? channelGrid(saved) : `<p>No saved channels yet. Browse <a href="/trending">trending channels</a> and tap Save on any channel page.</p>`}
 </section>
