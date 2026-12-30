@@ -4701,6 +4701,12 @@ function ensureSeededFromLocal(env) {
   }
   if (!seedPromise) {
     seedPromise = (async () => {
+      try {
+        const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM channels").first();
+        if ((row?.n ?? 0) >= LOCAL_SEED.length)
+          return;
+      } catch {
+      }
       for (const stmt of MIGRATE_SCHEMA) {
         await env.DB.prepare(stmt).run();
       }
@@ -5294,11 +5300,11 @@ function createApp(deps = {}) {
     }
     const cc = c.res.headers.get("cache-control") ?? "";
     if (c.res.status === 200 && !cc)
-      c.header("cache-control", "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=86400");
+      c.header("cache-control", "public, max-age=300, s-maxage=86400, stale-while-revalidate=86400, stale-if-error=86400");
     if (cache && c.res.status === 200 && !cc.includes("no-store") && !cc.includes("private")) {
       try {
         const clone = new Response(c.res.clone().body, c.res);
-        clone.headers.set("cache-control", "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=86400");
+        clone.headers.set("cache-control", "public, max-age=300, s-maxage=86400, stale-while-revalidate=86400, stale-if-error=86400");
         c.executionCtx.waitUntil(cache.put(cacheKey, clone));
       } catch {
       }
@@ -6709,7 +6715,7 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
   app2.get("/media/avatar-nsfw/:fileId", (c) => avatarByFileId(c, decodeURIComponent(c.req.param("fileId")), true));
   app2.get("/media/avatar-user/:username", (c) => avatarByUsername(c, c.req.param("username"), false));
   app2.get("/media/avatar-nsfw-user/:username", (c) => avatarByUsername(c, c.req.param("username"), true));
-  const xml = /* @__PURE__ */ __name((body, contentType = "application/xml; charset=utf-8") => new Response(body, { headers: { "content-type": contentType, "cache-control": "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=86400" } }), "xml");
+  const xml = /* @__PURE__ */ __name((body, contentType = "application/xml; charset=utf-8") => new Response(body, { headers: { "content-type": contentType, "cache-control": "public, max-age=300, s-maxage=86400, stale-while-revalidate=86400, stale-if-error=86400" } }), "xml");
   const lastmod = /* @__PURE__ */ __name((iso) => iso ? `<lastmod>${esc(iso)}</lastmod>` : "", "lastmod");
   const XHTML_NS = "http://www.w3.org/1999/xhtml";
   const urlEntry = /* @__PURE__ */ __name((origin, path, lm, alternates) => `<url><loc>${origin}${path}</loc>${lastmod(lm)}${(alternates ?? []).map((a) => `<xhtml:link rel="alternate" hreflang="${a.hreflang}" href="${origin}${a.path}"/>`).join("")}</url>`, "urlEntry");
@@ -6849,7 +6855,7 @@ ${rows.map((r) => `<url><loc>${origin}/channel/${esc(r.slug)}</loc><lastmod>${es
         `Sitemap: ${origin}/rss.xml`,
         ""
       ].join("\n"),
-      { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=86400" } }
+      { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=300, s-maxage=86400, stale-while-revalidate=86400, stale-if-error=86400" } }
     );
   });
   app2.get("/rss.xml", async (c) => {
