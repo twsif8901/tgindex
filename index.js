@@ -5246,6 +5246,24 @@ function createApp(deps = {}) {
   const fetchFn = deps.fetchFn ?? fetch;
   const now = deps.now ?? (() => /* @__PURE__ */ new Date());
   const clientFor = /* @__PURE__ */ __name((env) => deps.telegramClient ?? createTelegramClient(env.BOT_TOKEN ?? "", fetchFn), "clientFor");
+  const healMemberCounts = /* @__PURE__ */ __name(async (env, channels) => {
+    const zero = channels.filter((ch) => !(ch.member_count > 0) && ch.username);
+    if (zero.length === 0)
+      return channels;
+    const client = clientFor(env);
+    const healed = /* @__PURE__ */ new Map();
+    await Promise.all(zero.map(async (ch) => {
+      try {
+        const n = await fetchMemberCount(client, { id: ch.chat_id, type: "channel", username: ch.username ?? void 0 }, fetchFn);
+        if (n > 0) {
+          await recordMemberCount(env.DB, ch, n, now().toISOString());
+          healed.set(ch.id, n);
+        }
+      } catch {
+      }
+    }));
+    return channels.map((ch) => healed.has(ch.id) ? { ...ch, member_count: healed.get(ch.id) } : ch);
+  }, "healMemberCounts");
   app2.use("*", async (c, next) => {
     const original = c.env;
     c.env = { ...resolveEnv(original), D1_ORIGINAL: original.DB };
@@ -5762,17 +5780,7 @@ ${postList(latestPosts, void 0, { showChannel: true })}
     let channel = await getChannelBySlug(env.DB, slug.toLowerCase());
     if (!channel || channel.status !== "active")
       return c.notFound();
-    if (!(channel.member_count > 0) && channel.username) {
-      try {
-        const client = deps.telegramClient ?? createTelegramClient(env.BOT_TOKEN ?? "", fetchFn);
-        const n = await fetchMemberCount(client, { id: channel.chat_id, type: "channel", username: channel.username }, fetchFn);
-        if (n > 0) {
-          await recordMemberCount(env.DB, channel, n, now().toISOString());
-          channel = { ...channel, member_count: n };
-        }
-      } catch {
-      }
-    }
+    [channel] = await healMemberCounts(env, [channel]);
     if (slug !== channel.slug) {
       return c.redirect(`/channel/${encodeURIComponent(channel.slug)}${new URL(c.req.url).search}`, 301);
     }
@@ -6304,7 +6312,8 @@ ${pager(`/country/${code}`, page, totalPages)}`;
   const listPage = /* @__PURE__ */ __name((kind) => async (c) => {
     const env = c.env;
     const siteName = env.SITE_NAME ?? "TGRank";
-    const channels = kind === "trending" ? await listTrending(env.DB, 48) : await listNewest(env.DB, 48);
+    const listed = kind === "trending" ? await listTrending(env.DB, 48) : await listNewest(env.DB, 48);
+    const channels = kind === "new" ? await healMemberCounts(env, listed) : listed;
     const heading = kind === "trending" ? "Trending Telegram Channels" : "New Telegram Channels";
     const intro = kind === "trending" ? "The most-subscribed Telegram channels in the directory right now, ranked by live subscriber count." : `The newest Telegram channels auto-indexed by @${env.BOT_USERNAME ?? "Alisaxsbot"}, most recent first.`;
     const body = `<nav class="crumbs"><a href="/">Home</a> / ${heading}</nav><h1>${heading}</h1><p class="page-sub">${esc(intro)}</p>${kind === "trending" ? `<p>Every channel here also appears in its category \u2014 try <a href="/category/tech-ai">Tech &amp; AI</a> or the full <a href="/html-sitemap">HTML sitemap</a>.</p>` : ""}<div class="tabs"><a href="/trending"${kind === "trending" ? ' aria-current="page"' : ""}>Top</a><a href="/new"${kind === "new" ? ' aria-current="page"' : ""}>New</a></div>${categoryPills()}${channelGrid(channels)}`;
