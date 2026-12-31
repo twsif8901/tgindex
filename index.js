@@ -1,8 +1,5 @@
-var __defProp = Object.defineProperty;
-var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
-
 // node_modules/hono/dist/http-exception.js
-var HTTPException = /* @__PURE__ */ __name(class extends Error {
+var HTTPException = class extends Error {
   res;
   status;
   /**
@@ -21,117 +18,98 @@ var HTTPException = /* @__PURE__ */ __name(class extends Error {
   * @returns The response object.
   */
   getResponse() {
-    if (this.res)
-      return new Response(this.res.body, {
-        status: this.status,
-        headers: this.res.headers
-      });
+    if (this.res) return new Response(this.res.body, {
+      status: this.status,
+      headers: this.res.headers
+    });
     return new Response(this.message, { status: this.status });
   }
-}, "HTTPException");
+};
 
 // node_modules/hono/dist/request/constants.js
-var GET_MATCH_RESULT = Symbol();
+var GET_MATCH_RESULT = /* @__PURE__ */ Symbol();
 
 // node_modules/hono/dist/utils/buffer.js
-var bufferToFormData = /* @__PURE__ */ __name((arrayBuffer, contentType) => {
+var bufferToFormData = (arrayBuffer, contentType) => {
   return new Response(arrayBuffer, { headers: { "Content-Type": contentType.replace(/^[^;]+/, (mediaType) => mediaType.toLowerCase()) } }).formData();
-}, "bufferToFormData");
+};
 
 // node_modules/hono/dist/utils/body.js
 var MAX_NESTED_OBJECTS = 1e4;
-var isRawRequest = /* @__PURE__ */ __name((request) => "headers" in request, "isRawRequest");
-var parseBody = /* @__PURE__ */ __name(async (request, options = /* @__PURE__ */ Object.create(null)) => {
+var isRawRequest = (request) => "headers" in request;
+var parseBody = async (request, options = /* @__PURE__ */ Object.create(null)) => {
   const { all = false, dot = false } = options;
   const mediaType = (isRawRequest(request) ? request.headers : request.raw.headers).get("Content-Type")?.split(";")[0].trim().toLowerCase();
-  if (mediaType === "multipart/form-data" || mediaType === "application/x-www-form-urlencoded")
-    return parseFormData(request, {
-      all,
-      dot
-    });
+  if (mediaType === "multipart/form-data" || mediaType === "application/x-www-form-urlencoded") return parseFormData(request, {
+    all,
+    dot
+  });
   return {};
-}, "parseBody");
+};
 async function parseFormData(request, options) {
-  if (!isRawRequest(request) && request.bodyCache.formData)
-    return convertFormDataToBodyData(await request.bodyCache.formData, options);
+  if (!isRawRequest(request) && request.bodyCache.formData) return convertFormDataToBodyData(await request.bodyCache.formData, options);
   const headers = isRawRequest(request) ? request.headers : request.raw.headers;
   const arrayBuffer = await request.arrayBuffer();
   const formDataPromise = bufferToFormData(arrayBuffer, headers.get("Content-Type") || "");
-  if (!isRawRequest(request))
-    request.bodyCache.formData = formDataPromise;
+  if (!isRawRequest(request)) request.bodyCache.formData = formDataPromise;
   const formData = await formDataPromise;
-  if (formData)
-    return convertFormDataToBodyData(formData, options);
+  if (formData) return convertFormDataToBodyData(formData, options);
   return {};
 }
-__name(parseFormData, "parseFormData");
 function convertFormDataToBodyData(formData, options) {
   const form = /* @__PURE__ */ Object.create(null);
   const nestingState = { count: 0 };
   formData.forEach((value, key) => {
-    if (!(options.all || key.endsWith("[]")))
-      form[key] = value;
-    else
-      handleParsingAllValues(form, key, value);
+    if (!(options.all || key.endsWith("[]"))) form[key] = value;
+    else handleParsingAllValues(form, key, value);
   });
-  if (options.dot)
-    Object.entries(form).forEach(([key, value]) => {
-      if (key.includes(".")) {
-        handleParsingNestedValues(form, key, value, nestingState);
-        delete form[key];
-      }
-    });
+  if (options.dot) Object.entries(form).forEach(([key, value]) => {
+    if (key.includes(".")) {
+      handleParsingNestedValues(form, key, value, nestingState);
+      delete form[key];
+    }
+  });
   return form;
 }
-__name(convertFormDataToBodyData, "convertFormDataToBodyData");
-var handleParsingAllValues = /* @__PURE__ */ __name((form, key, value) => {
+var handleParsingAllValues = (form, key, value) => {
   if (form[key] !== void 0) {
-    if (Array.isArray(form[key]))
-      form[key].push(value);
-    else
-      form[key] = [form[key], value];
-  } else if (!key.endsWith("[]"))
-    form[key] = value;
-  else
-    form[key] = [value];
-}, "handleParsingAllValues");
-var handleParsingNestedValues = /* @__PURE__ */ __name((form, key, value, state) => {
-  if (/(?:^|\.)(?:__proto__|constructor\.prototype)\./.test(key))
-    return;
+    if (Array.isArray(form[key])) form[key].push(value);
+    else form[key] = [form[key], value];
+  } else if (!key.endsWith("[]")) form[key] = value;
+  else form[key] = [value];
+};
+var handleParsingNestedValues = (form, key, value, state) => {
+  if (/(?:^|\.)(?:__proto__|constructor\.prototype)\./.test(key)) return;
   let nestedForm = form;
   const keys = key.split(".", 34);
-  if (keys.length > 33)
-    throwNestingLimitExceeded();
+  if (keys.length > 33) throwNestingLimitExceeded();
   keys.forEach((key2, index) => {
-    if (index === keys.length - 1)
-      nestedForm[key2] = value;
+    if (index === keys.length - 1) nestedForm[key2] = value;
     else {
       if (!nestedForm[key2] || typeof nestedForm[key2] !== "object" || Array.isArray(nestedForm[key2]) || nestedForm[key2] instanceof File) {
-        if (state.count++ >= MAX_NESTED_OBJECTS)
-          throwNestingLimitExceeded();
+        if (state.count++ >= MAX_NESTED_OBJECTS) throwNestingLimitExceeded();
         nestedForm[key2] = /* @__PURE__ */ Object.create(null);
       }
       nestedForm = nestedForm[key2];
     }
   });
-}, "handleParsingNestedValues");
-var throwNestingLimitExceeded = /* @__PURE__ */ __name(() => {
+};
+var throwNestingLimitExceeded = () => {
   throw new Error("Nesting limit exceeded");
-}, "throwNestingLimitExceeded");
+};
 
 // node_modules/hono/dist/utils/url.js
-var splitPath = /* @__PURE__ */ __name((path) => {
+var splitPath = (path) => {
   const paths = path.split("/");
-  if (paths[0] === "")
-    paths.shift();
+  if (paths[0] === "") paths.shift();
   return paths;
-}, "splitPath");
-var splitRoutingPath = /* @__PURE__ */ __name((routePath2) => {
+};
+var splitRoutingPath = (routePath2) => {
   const { groups, path } = extractGroupsFromPath(routePath2);
   const paths = splitPath(path);
   return replaceGroupMarks(paths, groups);
-}, "splitRoutingPath");
-var extractGroupsFromPath = /* @__PURE__ */ __name((path) => {
+};
+var extractGroupsFromPath = (path) => {
   const groups = [];
   path = path.replace(/\{[^}]+\}/g, (match2, index) => {
     const mark = `@${index}`;
@@ -142,52 +120,48 @@ var extractGroupsFromPath = /* @__PURE__ */ __name((path) => {
     groups,
     path
   };
-}, "extractGroupsFromPath");
-var replaceGroupMarks = /* @__PURE__ */ __name((paths, groups) => {
+};
+var replaceGroupMarks = (paths, groups) => {
   for (let i = groups.length - 1; i >= 0; i--) {
     const [mark] = groups[i];
-    for (let j = paths.length - 1; j >= 0; j--)
-      if (paths[j].includes(mark)) {
-        paths[j] = paths[j].replace(mark, groups[i][1]);
-        break;
-      }
+    for (let j = paths.length - 1; j >= 0; j--) if (paths[j].includes(mark)) {
+      paths[j] = paths[j].replace(mark, groups[i][1]);
+      break;
+    }
   }
   return paths;
-}, "replaceGroupMarks");
+};
 var patternCache = {};
-var getPattern = /* @__PURE__ */ __name((label, next) => {
-  if (label === "*")
-    return "*";
+var getPattern = (label, next) => {
+  if (label === "*") return "*";
   const match2 = label.match(/^\:([^\{\}]+)(?:\{(.+)\})?$/);
   if (match2) {
     const cacheKey = `${label}#${next}`;
     if (!patternCache[cacheKey]) {
-      if (match2[2])
-        patternCache[cacheKey] = next === "" ? [
-          cacheKey,
-          match2[1],
-          new RegExp(`^(?:${match2[2]})(?=/$)`)
-        ] : next && next[0] !== ":" && next[0] !== "*" ? [
-          cacheKey,
-          match2[1],
-          new RegExp(`^(?:${match2[2]})(?=/${next})`)
-        ] : [
-          label,
-          match2[1],
-          new RegExp(`^(?:${match2[2]})$`)
-        ];
-      else
-        patternCache[cacheKey] = [
-          label,
-          match2[1],
-          true
-        ];
+      if (match2[2]) patternCache[cacheKey] = next === "" ? [
+        cacheKey,
+        match2[1],
+        new RegExp(`^(?:${match2[2]})(?=/$)`)
+      ] : next && next[0] !== ":" && next[0] !== "*" ? [
+        cacheKey,
+        match2[1],
+        new RegExp(`^(?:${match2[2]})(?=/${next})`)
+      ] : [
+        label,
+        match2[1],
+        new RegExp(`^(?:${match2[2]})$`)
+      ];
+      else patternCache[cacheKey] = [
+        label,
+        match2[1],
+        true
+      ];
     }
     return patternCache[cacheKey];
   }
   return null;
-}, "getPattern");
-var tryDecode = /* @__PURE__ */ __name((str, decoder) => {
+};
+var tryDecode = (str, decoder) => {
   try {
     return decoder(str);
   } catch {
@@ -199,9 +173,9 @@ var tryDecode = /* @__PURE__ */ __name((str, decoder) => {
       }
     });
   }
-}, "tryDecode");
-var decodeURIWithPreservedPercent = /* @__PURE__ */ __name((value) => decodeURI(value.includes("%25") ? value.replace(/%25/g, "%2525") : value), "decodeURIWithPreservedPercent");
-var getPath = /* @__PURE__ */ __name((request) => {
+};
+var decodeURIWithPreservedPercent = (value) => decodeURI(value.includes("%25") ? value.replace(/%25/g, "%2525") : value);
+var getPath = (request) => {
   const url = request.url;
   const start = url.charCodeAt(0) === 47 ? 0 : url.indexOf("/", url.indexOf(":") + 4);
   let i = start;
@@ -216,71 +190,58 @@ var getPath = /* @__PURE__ */ __name((request) => {
       if (/%(?![0-9A-Fa-f]{2})/.test(path)) {
         const rewritten = new URL("http://localhost");
         rewritten.pathname = decoded.replace(/[\\\t\n\r]/g, encodeURIComponent);
-        if (tryDecode(rewritten.pathname, decodeURIWithPreservedPercent) !== decoded)
-          return tryDecode(path.replace(/%(?![0-9A-Fa-f]{2})/g, "%25"), decodeURIWithPreservedPercent);
+        if (tryDecode(rewritten.pathname, decodeURIWithPreservedPercent) !== decoded) return tryDecode(path.replace(/%(?![0-9A-Fa-f]{2})/g, "%25"), decodeURIWithPreservedPercent);
       }
       return decoded;
-    } else if (charCode === 63 || charCode === 35)
-      break;
+    } else if (charCode === 63 || charCode === 35) break;
   }
   return url.slice(start, i);
-}, "getPath");
-var getPathNoStrict = /* @__PURE__ */ __name((request) => {
+};
+var getPathNoStrict = (request) => {
   const result = getPath(request);
   return result.length > 1 && result.at(-1) === "/" ? result.slice(0, -1) : result;
-}, "getPathNoStrict");
-var mergePath = /* @__PURE__ */ __name((base, sub, ...rest) => {
-  if (rest.length)
-    sub = mergePath(sub, ...rest);
+};
+var mergePath = (base, sub, ...rest) => {
+  if (rest.length) sub = mergePath(sub, ...rest);
   return `${base?.[0] === "/" ? "" : "/"}${base}${sub === "/" ? "" : `${base?.at(-1) === "/" ? "" : "/"}${sub?.[0] === "/" ? sub.slice(1) : sub}`}`;
-}, "mergePath");
-var checkOptionalParameter = /* @__PURE__ */ __name((path) => {
-  if (path.charCodeAt(path.length - 1) !== 63 || !path.includes(":"))
-    return null;
+};
+var checkOptionalParameter = (path) => {
+  if (path.charCodeAt(path.length - 1) !== 63 || !path.includes(":")) return null;
   const segments = path.split("/");
   const results = [];
   let basePath = "";
   segments.forEach((segment) => {
-    if (segment !== "" && !/\:/.test(segment))
-      basePath += "/" + segment;
+    if (segment !== "" && !/\:/.test(segment)) basePath += "/" + segment;
     else if (/\:/.test(segment)) {
       if (segment.charCodeAt(segment.length - 1) === 63) {
-        if (results.length === 0 && basePath === "")
-          results.push("/");
-        else
-          results.push(basePath);
+        if (results.length === 0 && basePath === "") results.push("/");
+        else results.push(basePath);
         const optionalSegment = segment.slice(0, -1);
         basePath += "/" + optionalSegment;
         results.push(basePath);
-      } else
-        basePath += "/" + segment;
+      } else basePath += "/" + segment;
     }
   });
   return results.filter((v, i, a) => a.indexOf(v) === i);
-}, "checkOptionalParameter");
-var tryDecodeURIComponent = /* @__PURE__ */ __name((str) => str.indexOf("%") !== -1 ? tryDecode(str, decodeURIComponent_) : str, "tryDecodeURIComponent");
-var _decodeURI = /* @__PURE__ */ __name((value) => {
-  if (value.indexOf("+") !== -1)
-    value = value.replace(/\+/g, " ");
+};
+var tryDecodeURIComponent = (str) => str.indexOf("%") !== -1 ? tryDecode(str, decodeURIComponent_) : str;
+var _decodeURI = (value) => {
+  if (value.indexOf("+") !== -1) value = value.replace(/\+/g, " ");
   return tryDecodeURIComponent(value);
-}, "_decodeURI");
-var _getQueryParam = /* @__PURE__ */ __name((url, key, multiple) => {
+};
+var _getQueryParam = (url, key, multiple) => {
   const hashIndex = url.indexOf("#", 8);
-  if (hashIndex !== -1)
-    url = url.slice(0, hashIndex);
+  if (hashIndex !== -1) url = url.slice(0, hashIndex);
   let encoded;
   if (!multiple && key && !/[%+&=]/.test(key)) {
     const queryIndex = url.indexOf("?", 8);
     let keyIndex2 = queryIndex;
-    if (keyIndex2 === -1)
-      return;
-    if (!url.startsWith(key, keyIndex2 + 1))
-      keyIndex2 = url.indexOf(`&${key}`, keyIndex2 + 1);
+    if (keyIndex2 === -1) return;
+    if (!url.startsWith(key, keyIndex2 + 1)) keyIndex2 = url.indexOf(`&${key}`, keyIndex2 + 1);
     while (keyIndex2 !== -1) {
       const trailingKeyCode = url.charCodeAt(keyIndex2 + key.length + 1);
       if (trailingKeyCode === 61 || trailingKeyCode === 38 || isNaN(trailingKeyCode)) {
-        if (keyIndex2 > queryIndex && /(?:^|&)[^=&]*[%+]/.test(url.slice(queryIndex + 1, keyIndex2)))
-          break;
+        if (keyIndex2 > queryIndex && /(?:^|&)[^=&]*[%+]/.test(url.slice(queryIndex + 1, keyIndex2))) break;
         if (trailingKeyCode === 61) {
           const valueIndex = keyIndex2 + key.length + 2;
           const endIndex = url.indexOf("&", valueIndex);
@@ -291,8 +252,7 @@ var _getQueryParam = /* @__PURE__ */ __name((url, key, multiple) => {
       keyIndex2 = url.indexOf(`&${key}`, keyIndex2 + 1);
     }
     encoded = /[%+]/.test(url);
-    if (!encoded)
-      return;
+    if (!encoded) return;
   }
   const results = /* @__PURE__ */ Object.create(null);
   encoded ??= /[%+]/.test(url);
@@ -300,39 +260,32 @@ var _getQueryParam = /* @__PURE__ */ __name((url, key, multiple) => {
   while (keyIndex !== -1) {
     const nextKeyIndex = url.indexOf("&", keyIndex + 1);
     let valueIndex = url.indexOf("=", keyIndex);
-    if (valueIndex > nextKeyIndex && nextKeyIndex !== -1)
-      valueIndex = -1;
+    if (valueIndex > nextKeyIndex && nextKeyIndex !== -1) valueIndex = -1;
     let name = url.slice(keyIndex + 1, valueIndex === -1 ? nextKeyIndex === -1 ? void 0 : nextKeyIndex : valueIndex);
-    if (encoded)
-      name = _decodeURI(name);
+    if (encoded) name = _decodeURI(name);
     keyIndex = nextKeyIndex;
-    if (name === "")
-      continue;
+    if (name === "") continue;
     let value;
-    if (valueIndex === -1)
-      value = "";
+    if (valueIndex === -1) value = "";
     else {
       value = url.slice(valueIndex + 1, nextKeyIndex === -1 ? void 0 : nextKeyIndex);
-      if (encoded)
-        value = _decodeURI(value);
+      if (encoded) value = _decodeURI(value);
     }
     if (multiple) {
-      if (!(results[name] && Array.isArray(results[name])))
-        results[name] = [];
+      if (!(results[name] && Array.isArray(results[name]))) results[name] = [];
       results[name].push(value);
-    } else
-      results[name] ??= value;
+    } else results[name] ??= value;
   }
   return key ? results[key] : results;
-}, "_getQueryParam");
+};
 var getQueryParam = _getQueryParam;
-var getQueryParams = /* @__PURE__ */ __name((url, key) => {
+var getQueryParams = (url, key) => {
   return _getQueryParam(url, key, true);
-}, "getQueryParams");
+};
 var decodeURIComponent_ = decodeURIComponent;
 
 // node_modules/hono/dist/request.js
-var HonoRequest = /* @__PURE__ */ __name(class {
+var HonoRequest = class {
   /**
   * `.raw` can get the raw Request object.
   *
@@ -383,8 +336,7 @@ var HonoRequest = /* @__PURE__ */ __name(class {
     const keys = Object.keys(this.#matchResult[0][this.routeIndex]?.[1] ?? {});
     for (const key of keys) {
       const value = this.#getParamValue(this.#matchResult[0][this.routeIndex][1][key]);
-      if (value !== void 0)
-        decoded[key] = tryDecodeURIComponent(value);
+      if (value !== void 0) decoded[key] = tryDecodeURIComponent(value);
     }
     return decoded;
   }
@@ -398,8 +350,7 @@ var HonoRequest = /* @__PURE__ */ __name(class {
     return getQueryParams(this.url, key);
   }
   header(name) {
-    if (name)
-      return this.raw.headers.get(name) ?? void 0;
+    if (name) return this.raw.headers.get(name) ?? void 0;
     const headerData = /* @__PURE__ */ Object.create(null);
     this.raw.headers.forEach((value, key) => {
       headerData[key] = value;
@@ -412,15 +363,12 @@ var HonoRequest = /* @__PURE__ */ __name(class {
   #cachedBody = (key) => {
     const { bodyCache, raw: raw2 } = this;
     const cachedBody = bodyCache[key];
-    if (cachedBody)
-      return cachedBody;
-    for (const anyCachedKey in bodyCache)
-      return bodyCache[anyCachedKey].then((body) => {
-        if (anyCachedKey === "json")
-          body = JSON.stringify(body);
-        const contentType = anyCachedKey === "formData" ? void 0 : raw2.headers.get("content-type");
-        return new Response(body, { headers: contentType ? { "Content-Type": contentType } : void 0 })[key]();
-      });
+    if (cachedBody) return cachedBody;
+    for (const anyCachedKey in bodyCache) return bodyCache[anyCachedKey].then((body) => {
+      if (anyCachedKey === "json") body = JSON.stringify(body);
+      const contentType = anyCachedKey === "formData" ? void 0 : raw2.headers.get("content-type");
+      return new Response(body, { headers: contentType ? { "Content-Type": contentType } : void 0 })[key]();
+    });
     return bodyCache[key] = raw2[key]();
   };
   /**
@@ -604,7 +552,7 @@ var HonoRequest = /* @__PURE__ */ __name(class {
   get routePath() {
     return this.#matchResult[0].map(([[, route]]) => route)[this.routeIndex].path;
   }
-}, "HonoRequest");
+};
 
 // node_modules/hono/dist/utils/html.js
 var HtmlEscapedCallbackPhase = {
@@ -612,47 +560,40 @@ var HtmlEscapedCallbackPhase = {
   BeforeStream: 2,
   Stream: 3
 };
-var raw = /* @__PURE__ */ __name((value, callbacks) => {
+var raw = (value, callbacks) => {
   const escapedString = new String(value);
   escapedString.isEscaped = true;
   escapedString.callbacks = callbacks;
   return escapedString;
-}, "raw");
-var resolveCallback = /* @__PURE__ */ __name(async (str, phase, preserveCallbacks, context, buffer) => {
+};
+var resolveCallback = async (str, phase, preserveCallbacks, context, buffer) => {
   if (typeof str === "object" && !(str instanceof String)) {
-    if (!(str instanceof Promise))
-      str = str.toString();
-    if (str instanceof Promise)
-      str = await str;
+    if (!(str instanceof Promise)) str = str.toString();
+    if (str instanceof Promise) str = await str;
   }
   const callbacks = str.callbacks;
-  if (!callbacks?.length)
-    return Promise.resolve(str);
-  if (buffer)
-    buffer[0] += str;
-  else
-    buffer = [str];
+  if (!callbacks?.length) return Promise.resolve(str);
+  if (buffer) buffer[0] += str;
+  else buffer = [str];
   const resStr = Promise.all(callbacks.map((c) => c({
     phase,
     buffer,
     context
   }))).then((res) => Promise.all(res.filter(Boolean).map((str2) => resolveCallback(str2, phase, false, context, buffer))).then(() => buffer[0]));
-  if (preserveCallbacks)
-    return raw(await resStr, callbacks);
-  else
-    return resStr;
-}, "resolveCallback");
+  if (preserveCallbacks) return raw(await resStr, callbacks);
+  else return resStr;
+};
 
 // node_modules/hono/dist/context.js
 var TEXT_PLAIN = "text/plain; charset=UTF-8";
-var setDefaultContentType = /* @__PURE__ */ __name((contentType, headers) => {
+var setDefaultContentType = (contentType, headers) => {
   return {
     "Content-Type": contentType,
     ...headers
   };
-}, "setDefaultContentType");
-var createResponseInstance = /* @__PURE__ */ __name((body, init) => new Response(body, init), "createResponseInstance");
-var Context = /* @__PURE__ */ __name(class {
+};
+var createResponseInstance = (body, init) => new Response(body, init);
+var Context = class {
   #rawRequest;
   #req;
   /**
@@ -726,10 +667,8 @@ var Context = /* @__PURE__ */ __name(class {
   * @throws Will throw an error if the context does not have a FetchEvent.
   */
   get event() {
-    if (this.#executionCtx && "respondWith" in this.#executionCtx)
-      return this.#executionCtx;
-    else
-      throw Error("This context has no FetchEvent");
+    if (this.#executionCtx && "respondWith" in this.#executionCtx) return this.#executionCtx;
+    else throw Error("This context has no FetchEvent");
   }
   /**
   * @see {@link https://hono.dev/docs/api/context#executionctx}
@@ -738,10 +677,8 @@ var Context = /* @__PURE__ */ __name(class {
   * @throws Will throw an error if the context does not have an ExecutionContext.
   */
   get executionCtx() {
-    if (this.#executionCtx)
-      return this.#executionCtx;
-    else
-      throw Error("This context has no ExecutionContext");
+    if (this.#executionCtx) return this.#executionCtx;
+    else throw Error("This context has no ExecutionContext");
   }
   /**
   * @see {@link https://hono.dev/docs/api/context#res}
@@ -759,15 +696,12 @@ var Context = /* @__PURE__ */ __name(class {
     if (this.#res && _res) {
       _res = createResponseInstance(_res.body, _res);
       for (const [k, v] of this.#res.headers.entries()) {
-        if (k === "content-type")
-          continue;
+        if (k === "content-type") continue;
         if (k === "set-cookie") {
           const cookies = this.#res.headers.getSetCookie();
           _res.headers.delete("set-cookie");
-          for (const cookie of cookies)
-            _res.headers.append("set-cookie", cookie);
-        } else
-          _res.headers.set(k, v);
+          for (const cookie of cookies) _res.headers.append("set-cookie", cookie);
+        } else _res.headers.set(k, v);
       }
     }
     this.#res = _res;
@@ -847,15 +781,11 @@ var Context = /* @__PURE__ */ __name(class {
   * ```
   */
   header = (name, value, options) => {
-    if (this.finalized && !this.#res.bodyUsed)
-      this.#res = createResponseInstance(this.#res.body, this.#res);
+    if (this.finalized && !this.#res.bodyUsed) this.#res = createResponseInstance(this.#res.body, this.#res);
     const headers = this.#res ? this.#res.headers : this.#preparedHeaders ??= new Headers();
-    if (value === void 0)
-      headers.delete(name);
-    else if (options?.append)
-      headers.append(name, value);
-    else
-      headers.set(name, value);
+    if (value === void 0) headers.delete(name);
+    else if (options?.append) headers.append(name, value);
+    else headers.set(name, value);
   };
   status = (status) => {
     this.#status = status;
@@ -904,40 +834,32 @@ var Context = /* @__PURE__ */ __name(class {
   * ```
   */
   get var() {
-    if (!this.#var)
-      return {};
+    if (!this.#var) return {};
     return Object.fromEntries(this.#var);
   }
   #newResponse(data, arg, headers) {
     let responseHeaders = this.#res ? new Headers(this.#res.headers) : this.#preparedHeaders;
     if (typeof arg === "object" && arg.headers) {
       responseHeaders ??= new Headers();
-      for (const [key, value] of new Headers(arg.headers))
-        if (key === "set-cookie")
-          responseHeaders.append(key, value);
-        else
-          responseHeaders.set(key, value);
+      for (const [key, value] of new Headers(arg.headers)) if (key === "set-cookie") responseHeaders.append(key, value);
+      else responseHeaders.set(key, value);
     }
     if (headers) {
       if (!responseHeaders) {
         let count = 0;
-        for (const k in headers)
-          if (++count > 1 || typeof headers[k] !== "string") {
-            responseHeaders = new Headers();
-            break;
-          }
-      }
-      if (responseHeaders)
-        for (const k in headers) {
-          const v = headers[k];
-          if (typeof v === "string")
-            responseHeaders.set(k, v);
-          else {
-            responseHeaders.delete(k);
-            for (const v2 of v)
-              responseHeaders.append(k, v2);
-          }
+        for (const k in headers) if (++count > 1 || typeof headers[k] !== "string") {
+          responseHeaders = new Headers();
+          break;
         }
+      }
+      if (responseHeaders) for (const k in headers) {
+        const v = headers[k];
+        if (typeof v === "string") responseHeaders.set(k, v);
+        else {
+          responseHeaders.delete(k);
+          for (const v2 of v) responseHeaders.append(k, v2);
+        }
+      }
     }
     const status = typeof arg === "number" ? arg : arg?.status ?? this.#status;
     return createResponseInstance(data, {
@@ -999,7 +921,7 @@ var Context = /* @__PURE__ */ __name(class {
     return this.#newResponse(JSON.stringify(object), arg, setDefaultContentType("application/json", headers));
   };
   html = (html, arg, headers) => {
-    const res = /* @__PURE__ */ __name((html2) => this.#newResponse(html2, arg, setDefaultContentType("text/html; charset=UTF-8", headers)), "res");
+    const res = (html2) => this.#newResponse(html2, arg, setDefaultContentType("text/html; charset=UTF-8", headers));
     return typeof html === "object" ? resolveCallback(html, HtmlEscapedCallbackPhase.Stringify, false, {}).then(res) : res(html);
   };
   /**
@@ -1038,16 +960,15 @@ var Context = /* @__PURE__ */ __name(class {
     this.#notFoundHandler ??= () => createResponseInstance();
     return this.#notFoundHandler(this);
   };
-}, "Context");
+};
 
 // node_modules/hono/dist/compose.js
-var compose = /* @__PURE__ */ __name((middleware, onError, onNotFound) => {
+var compose = (middleware, onError, onNotFound) => {
   return (context, next) => {
     let index = -1;
     return dispatch(0);
     async function dispatch(i) {
-      if (i <= index)
-        throw new Error("next() called multiple times");
+      if (i <= index) throw new Error("next() called multiple times");
       index = i;
       let res;
       let isError = false;
@@ -1055,32 +976,26 @@ var compose = /* @__PURE__ */ __name((middleware, onError, onNotFound) => {
       if (middleware[i]) {
         handler = middleware[i][0][0];
         context.req.routeIndex = i;
-      } else
-        handler = i === middleware.length && next || void 0;
-      if (handler)
-        try {
-          res = await handler(context, () => dispatch(i + 1));
-        } catch (err) {
-          if (err instanceof Error && onError) {
-            context.error = err;
-            res = await onError(err, context);
-            isError = true;
-          } else
-            throw err;
-        }
-      else if (context.finalized === false && onNotFound)
-        res = await onNotFound(context);
-      if (res && (context.finalized === false || isError))
-        context.res = res;
+      } else handler = i === middleware.length && next || void 0;
+      if (handler) try {
+        res = await handler(context, () => dispatch(i + 1));
+      } catch (err) {
+        if (err instanceof Error && onError) {
+          context.error = err;
+          res = await onError(err, context);
+          isError = true;
+        } else throw err;
+      }
+      else if (context.finalized === false && onNotFound) res = await onNotFound(context);
+      if (res && (context.finalized === false || isError)) context.res = res;
       return context;
     }
-    __name(dispatch, "dispatch");
   };
-}, "compose");
+};
 
 // node_modules/hono/dist/helper/route/index.js
-var matchedRoutes = /* @__PURE__ */ __name((c) => c.req[GET_MATCH_RESULT][0].map(([[, route]]) => route), "matchedRoutes");
-var routePath = /* @__PURE__ */ __name((c, index) => matchedRoutes(c).at(index ?? c.req.routeIndex)?.path ?? "", "routePath");
+var matchedRoutes = (c) => c.req[GET_MATCH_RESULT][0].map(([[, route]]) => route);
+var routePath = (c, index) => matchedRoutes(c).at(index ?? c.req.routeIndex)?.path ?? "";
 
 // node_modules/hono/dist/router.js
 var METHODS = [
@@ -1093,34 +1008,30 @@ var METHODS = [
   "query"
 ];
 var MESSAGE_MATCHER_IS_ALREADY_BUILT = "Can not add a route since the matcher is already built.";
-var UnsupportedPathError = /* @__PURE__ */ __name(class extends Error {
-}, "UnsupportedPathError");
+var UnsupportedPathError = class extends Error {
+};
 
 // node_modules/hono/dist/utils/constants.js
 var COMPOSED_HANDLER = "__COMPOSED_HANDLER";
 
 // node_modules/hono/dist/utils/mount.js
-var countTrailingSlashes = /* @__PURE__ */ __name((path) => {
+var countTrailingSlashes = (path) => {
   let index = path.length;
-  while (index > 0 && path.charCodeAt(index - 1) === 47)
-    index--;
+  while (index > 0 && path.charCodeAt(index - 1) === 47) index--;
   return path.length - index;
-}, "countTrailingSlashes");
-var getPathPrefixLength = /* @__PURE__ */ __name((c, pathPrefix, routePath2) => {
-  if (!/[:*]/.test(pathPrefix))
-    return pathPrefix.length;
+};
+var getPathPrefixLength = (c, pathPrefix, routePath2) => {
+  if (!/[:*]/.test(pathPrefix)) return pathPrefix.length;
   const path = c.req.path;
   const matchResult = c.req[GET_MATCH_RESULT];
   const paramNames = /* @__PURE__ */ new Set();
   let length = 0;
   for (const part of splitRoutingPath(pathPrefix)) {
-    if (part[0] === ":" && part.endsWith("}?"))
-      throw new Error(`mount(): Optional regular expression parameters are not supported in "${routePath2}".`);
+    if (part[0] === ":" && part.endsWith("}?")) throw new Error(`mount(): Optional regular expression parameters are not supported in "${routePath2}".`);
     const pattern = getPattern(part);
     if (pattern && pattern !== "*") {
       const name = pattern[1];
-      if (paramNames.has(name))
-        throw new Error(`mount(): Duplicate path parameter "${name}" in "${routePath2}".`);
+      if (paramNames.has(name)) throw new Error(`mount(): Duplicate path parameter "${name}" in "${routePath2}".`);
       paramNames.add(name);
     }
     if (pattern && pattern !== "*" && pattern[2] !== true) {
@@ -1129,25 +1040,20 @@ var getPathPrefixLength = /* @__PURE__ */ __name((c, pathPrefix, routePath2) => 
     } else if (pattern || part.endsWith("*")) {
       const end = path.indexOf("/", length + 1);
       length = end === -1 ? path.length : end;
-    } else
-      length += part.length + 1;
+    } else length += part.length + 1;
   }
   return length;
-}, "getPathPrefixLength");
-var createMountedRequest = /* @__PURE__ */ __name((c, pathPrefix, routePath2) => {
-  if (/[^/]\*$/.test(routePath2))
-    throw new Error(`mount(): Wildcard must follow "/" in "${routePath2}".`);
+};
+var createMountedRequest = (c, pathPrefix, routePath2) => {
+  if (/[^/]\*$/.test(routePath2)) throw new Error(`mount(): Wildcard must follow "/" in "${routePath2}".`);
   const prefixLength = getPathPrefixLength(c, pathPrefix, routePath2);
   const path = c.req.path.slice(prefixLength) || "/";
-  if (prefixLength > c.req.path.length || path[0] !== "/" || /\/(?:\.|%2e){1,2}(?:\/|$)/i.test(path))
-    throw new HTTPException(400, { message: "Invalid mounted path" });
+  if (prefixLength > c.req.path.length || path[0] !== "/" || /\/(?:\.|%2e){1,2}(?:\/|$)/i.test(path)) throw new HTTPException(400, { message: "Invalid mounted path" });
   const rawUrl = c.req.raw.url;
-  if (/^[^/?#]*\/\/[^/?#\\]*[?#\\]/.test(rawUrl))
-    throw new HTTPException(400, { message: "Invalid mounted path" });
+  if (/^[^/?#]*\/\/[^/?#\\]*[?#\\]/.test(rawUrl)) throw new HTTPException(400, { message: "Invalid mounted path" });
   const rawPathEnd = rawUrl.search(/[?#]/);
   const rawTrailingSlashes = countTrailingSlashes(rawPathEnd === -1 ? rawUrl : rawUrl.slice(0, rawPathEnd));
-  if (rawTrailingSlashes > 1 && countTrailingSlashes(c.req.path) === rawTrailingSlashes - 1)
-    throw new HTTPException(400, { message: "Invalid mounted path" });
+  if (rawTrailingSlashes > 1 && countTrailingSlashes(c.req.path) === rawTrailingSlashes - 1) throw new HTTPException(400, { message: "Invalid mounted path" });
   const url = new URL(rawUrl);
   url.pathname = path.replace(/[\\\t\n\r]/g, encodeURIComponent);
   if (path.includes("%")) {
@@ -1157,26 +1063,25 @@ var createMountedRequest = /* @__PURE__ */ __name((c, pathPrefix, routePath2) =>
     } catch {
     }
     if (decoded === void 0) {
-      if (tryDecode(url.pathname, (value) => decodeURI(value.replace(/%25/g, "%2525"))) !== path)
-        throw new HTTPException(400, { message: "Invalid mounted path" });
+      if (tryDecode(url.pathname, (value) => decodeURI(value.replace(/%25/g, "%2525"))) !== path) throw new HTTPException(400, { message: "Invalid mounted path" });
     }
   }
   return new Request(url, c.req.raw);
-}, "createMountedRequest");
+};
 
 // node_modules/hono/dist/hono-base.js
-var notFoundHandler = /* @__PURE__ */ __name((c) => {
+var notFoundHandler = (c) => {
   return c.text("404 Not Found", 404);
-}, "notFoundHandler");
-var errorHandler = /* @__PURE__ */ __name((err, c) => {
+};
+var errorHandler = (err, c) => {
   if ("getResponse" in err) {
     const res = err.getResponse();
     return c.newResponse(res.body, res);
   }
   console.error(err);
   return c.text("Internal Server Error", 500);
-}, "errorHandler");
-var Hono = /* @__PURE__ */ __name(class Hono2 {
+};
+var Hono = class Hono2 {
   get;
   post;
   put;
@@ -1196,10 +1101,8 @@ var Hono = /* @__PURE__ */ __name(class Hono2 {
     [...METHODS, "all"].forEach((method) => {
       this[method] = (args1, ...args) => {
         const methodName = method.toUpperCase();
-        if (typeof args1 === "string")
-          this.#path = args1;
-        else
-          this.#addRoute(methodName, this.#path, args1);
+        if (typeof args1 === "string") this.#path = args1;
+        else this.#addRoute(methodName, this.#path, args1);
         args.forEach((handler) => {
           this.#addRoute(methodName, this.#path, handler);
         });
@@ -1211,15 +1114,13 @@ var Hono = /* @__PURE__ */ __name(class Hono2 {
         this.#path = p;
         for (const m of [method].flat()) {
           const methodName = m.toUpperCase();
-          for (const handler of handlers)
-            this.#addRoute(methodName, this.#path, handler);
+          for (const handler of handlers) this.#addRoute(methodName, this.#path, handler);
         }
       }
       return this;
     };
     this.use = (arg1, ...handlers) => {
-      if (typeof arg1 === "string")
-        this.#path = arg1;
+      if (typeof arg1 === "string") this.#path = arg1;
       else {
         this.#path = "*";
         handlers.unshift(arg1);
@@ -1267,10 +1168,9 @@ var Hono = /* @__PURE__ */ __name(class Hono2 {
     const subApp = this.basePath(path);
     app2.routes.map((r) => {
       let handler;
-      if (app2.errorHandler === errorHandler)
-        handler = r.handler;
+      if (app2.errorHandler === errorHandler) handler = r.handler;
       else {
-        handler = /* @__PURE__ */ __name(async (c, next) => (await compose([], app2.errorHandler)(c, () => r.handler(c, next))).res, "handler");
+        handler = async (c, next) => (await compose([], app2.errorHandler)(c, () => r.handler(c, next))).res;
         handler[COMPOSED_HANDLER] = r.handler;
       }
       subApp.#addRoute(r.method, r.path, handler, r.basePath);
@@ -1374,14 +1274,11 @@ var Hono = /* @__PURE__ */ __name(class Hono2 {
     let replaceRequest;
     let optionHandler;
     if (options) {
-      if (typeof options === "function")
-        optionHandler = options;
+      if (typeof options === "function") optionHandler = options;
       else {
         optionHandler = options.optionHandler;
-        if (options.replaceRequest === false)
-          replaceRequest = /* @__PURE__ */ __name((request) => request, "replaceRequest");
-        else
-          replaceRequest = options.replaceRequest;
+        if (options.replaceRequest === false) replaceRequest = (request) => request;
+        else replaceRequest = options.replaceRequest;
       }
     }
     const getOptions = optionHandler ? (c) => {
@@ -1395,16 +1292,15 @@ var Hono = /* @__PURE__ */ __name(class Hono2 {
       }
       return [c.env, executionContext];
     };
-    const defaultReplaceRequest = /* @__PURE__ */ __name((c) => {
+    const defaultReplaceRequest = (c) => {
       const mountedRoutePath = routePath(c);
       return createMountedRequest(c, mountedRoutePath.replace(/\/?\*$/, ""), mountedRoutePath);
-    }, "defaultReplaceRequest");
-    const handler = /* @__PURE__ */ __name(async (c, next) => {
+    };
+    const handler = async (c, next) => {
       const res = await applicationHandler(replaceRequest ? replaceRequest(c.req.raw) : defaultReplaceRequest(c), ...getOptions(c));
-      if (res)
-        return res;
+      if (res) return res;
       await next();
-    }, "handler");
+    };
     this.#addRoute("ALL", /(?:^|\/)\*$/.test(path) ? path : mergePath(path, "*"), handler);
     return this;
   }
@@ -1420,19 +1316,17 @@ var Hono = /* @__PURE__ */ __name(class Hono2 {
     this.routes.push(r);
   }
   #handleError(err, c) {
-    if (err instanceof Error)
-      return this.errorHandler(err, c);
+    if (err instanceof Error) return this.errorHandler(err, c);
     throw err;
   }
   #dispatch(request, executionCtx, env, method) {
-    if (method === "HEAD")
-      return (async () => {
-        const res = await this.#dispatch(request, executionCtx, env, "GET");
-        const headRes = new Response(null, res);
-        res.body?.cancel().catch(() => {
-        });
-        return headRes;
-      })();
+    if (method === "HEAD") return (async () => {
+      const res = await this.#dispatch(request, executionCtx, env, "GET");
+      const headRes = new Response(null, res);
+      res.body?.cancel().catch(() => {
+      });
+      return headRes;
+    })();
     const path = this.getPath(request, { env });
     const matchResult = this.router.match(method, path);
     const c = new Context(request, {
@@ -1457,8 +1351,7 @@ var Hono = /* @__PURE__ */ __name(class Hono2 {
     return (async () => {
       try {
         const context = await composed(c);
-        if (!context.finalized)
-          throw new Error("Context is not finalized. Did you forget to return a Response object or `await next()`?");
+        if (!context.finalized) throw new Error("Context is not finalized. Did you forget to return a Response object or `await next()`?");
         return context.res;
       } catch (err) {
         return this.#handleError(err, c);
@@ -1492,8 +1385,7 @@ var Hono = /* @__PURE__ */ __name(class Hono2 {
   * @see https://hono.dev/docs/api/hono#request
   */
   request = (input, requestInit, Env, executionCtx) => {
-    if (input instanceof Request)
-      return this.fetch(requestInit ? new Request(input, requestInit) : input, Env, executionCtx);
+    if (input instanceof Request) return this.fetch(requestInit ? new Request(input, requestInit) : input, Env, executionCtx);
     input = input.toString();
     return this.fetch(new Request(/^https?:\/\//.test(input) ? input : `http://localhost${mergePath("/", input)}`, requestInit), Env, executionCtx);
   };
@@ -1519,54 +1411,44 @@ var Hono = /* @__PURE__ */ __name(class Hono2 {
       event.respondWith(this.#dispatch(event.request, event, void 0, event.request.method));
     });
   };
-}, "Hono");
+};
 
 // node_modules/hono/dist/router/utils.js
-var createNullObject = /* @__PURE__ */ __name(() => /* @__PURE__ */ Object.create(null), "createNullObject");
+var createNullObject = () => /* @__PURE__ */ Object.create(null);
 
 // node_modules/hono/dist/router/reg-exp-router/matcher.js
 var emptyParam = [];
 function match(method, path) {
   const matchers = this.buildAllMatchers();
-  const match2 = /* @__PURE__ */ __name((method2, path2) => {
+  const match2 = ((method2, path2) => {
     const matcher = matchers[method2] || matchers["ALL"];
     const staticMatch = matcher[2][path2];
-    if (staticMatch)
-      return staticMatch;
+    if (staticMatch) return staticMatch;
     const match3 = path2.match(matcher[0]);
-    if (!match3)
-      return [[], emptyParam];
+    if (!match3) return [[], emptyParam];
     const index = match3.indexOf("", 1);
     return [matcher[1][index], match3];
-  }, "match");
+  });
   this.match = match2;
   return match2(method, path);
 }
-__name(match, "match");
 
 // node_modules/hono/dist/router/reg-exp-router/node.js
 var LABEL_REG_EXP_STR = "[^/]+";
 var ONLY_WILDCARD_REG_EXP_STR = "[^]*";
 var TAIL_WILDCARD_REG_EXP_STR = "(?:|/[^]*)";
-var PATH_ERROR = Symbol();
+var PATH_ERROR = /* @__PURE__ */ Symbol();
 var regExpMetaChars = /* @__PURE__ */ new Set(".\\+*[^]$()");
 function compareKey(a, b) {
-  if (a.length === 1)
-    return b.length === 1 ? a < b ? -1 : 1 : -1;
-  if (b.length === 1)
-    return 1;
-  if (a === "[^]*" || a === "(?:|/[^]*)")
-    return b === "[^]*" ? -1 : 1;
-  else if (b === "[^]*" || b === "(?:|/[^]*)")
-    return -1;
-  if (a === "[^/]+")
-    return 1;
-  else if (b === "[^/]+")
-    return -1;
+  if (a.length === 1) return b.length === 1 ? a < b ? -1 : 1 : -1;
+  if (b.length === 1) return 1;
+  if (a === "[^]*" || a === "(?:|/[^]*)") return b === "[^]*" ? -1 : 1;
+  else if (b === "[^]*" || b === "(?:|/[^]*)") return -1;
+  if (a === "[^/]+") return 1;
+  else if (b === "[^/]+") return -1;
   return a.length === b.length ? a < b ? -1 : 1 : b.length - a.length;
 }
-__name(compareKey, "compareKey");
-var Node = /* @__PURE__ */ __name(class Node2 {
+var Node = class Node2 {
   #index;
   #varIndex;
   #children = createNullObject();
@@ -1592,21 +1474,16 @@ var Node = /* @__PURE__ */ __name(class Node2 {
         const name = pattern[1];
         let regexpStr = pattern[2] || "[^/]+";
         if (name && pattern[2]) {
-          if (new RegExp(regexpStr).test(""))
-            throw PATH_ERROR;
+          if (new RegExp(regexpStr).test("")) throw PATH_ERROR;
           regexpStr = regexpStr.replace(/^\((?!\?:)(?=[^)]+\)$)/, "(?:");
-          if (/\((?!\?:)/.test(regexpStr))
-            throw PATH_ERROR;
-          if (regexpStr.length === 1 && regExpMetaChars.has(regexpStr))
-            throw PATH_ERROR;
+          if (/\((?!\?:)/.test(regexpStr)) throw PATH_ERROR;
+          if (regexpStr.length === 1 && regExpMetaChars.has(regexpStr)) throw PATH_ERROR;
         }
         keys.push(regexpStr);
         nextNode = node.#children[regexpStr];
         if (!nextNode) {
           if (regexpStr !== "[^]*" && regexpStr !== "(?:|/[^]*)") {
-            for (const k in node.#children)
-              if ((regexpStr.length > 1 || k.length > 1) && k !== "[^]*" && k !== "(?:|/[^]*)")
-                throw PATH_ERROR;
+            for (const k in node.#children) if ((regexpStr.length > 1 || k.length > 1) && k !== "[^]*" && k !== "(?:|/[^]*)") throw PATH_ERROR;
           }
           nextNode = node.#children[regexpStr] = new Node2();
         }
@@ -1618,16 +1495,13 @@ var Node = /* @__PURE__ */ __name(class Node2 {
         keys.push(token);
         nextNode = node.#children[token];
         if (!nextNode) {
-          for (const k in node.#children)
-            if (k.length > 1 && k !== "[^]*" && k !== "(?:|/[^]*)")
-              throw PATH_ERROR;
+          for (const k in node.#children) if (k.length > 1 && k !== "[^]*" && k !== "(?:|/[^]*)") throw PATH_ERROR;
           nextNode = node.#children[token] = new Node2();
         }
       }
       node = nextNode;
     }
-    if (node.#index !== void 0)
-      throw PATH_ERROR;
+    if (node.#index !== void 0) throw PATH_ERROR;
     node.#index = index;
   }
   buildRegExpStr() {
@@ -1636,18 +1510,15 @@ var Node = /* @__PURE__ */ __name(class Node2 {
       const childStr = c.buildRegExpStr();
       return childStr === "" ? "" : (typeof c.#varIndex === "number" ? `(${k})@${c.#varIndex}` : regExpMetaChars.has(k) ? `\\${k}` : k) + childStr;
     }).filter(Boolean);
-    if (typeof this.#index === "number" && this.#index !== -1)
-      strList.unshift(`#${this.#index}`);
-    if (strList.length === 0)
-      return "";
-    if (strList.length === 1)
-      return strList[0];
+    if (typeof this.#index === "number" && this.#index !== -1) strList.unshift(`#${this.#index}`);
+    if (strList.length === 0) return "";
+    if (strList.length === 1) return strList[0];
     return "(?:" + strList.join("|") + ")";
   }
-}, "Node");
+};
 
 // node_modules/hono/dist/router/reg-exp-router/trie.js
-var Trie = /* @__PURE__ */ __name(class {
+var Trie = class {
   #context = { varIndex: 0 };
   #root = new Node();
   #index = 0;
@@ -1675,17 +1546,15 @@ var Trie = /* @__PURE__ */ __name(class {
         replaced = true;
         return mark;
       });
-      if (!replaced)
-        break;
+      if (!replaced) break;
     }
     const tokens = markedPath.match(/(?::[^\/]+)|(?:\/\*$)|./gs) || [];
     for (let i = groups.length - 1; i >= 0; i--) {
       const [mark] = groups[i];
-      for (let j = tokens.length - 1; j >= 0; j--)
-        if (tokens[j].indexOf(mark) !== -1) {
-          tokens[j] = tokens[j].replace(mark, groups[i][1]);
-          break;
-        }
+      for (let j = tokens.length - 1; j >= 0; j--) if (tokens[j].indexOf(mark) !== -1) {
+        tokens[j] = tokens[j].replace(mark, groups[i][1]);
+        break;
+      }
     }
     this.#root.insert(tokens, this.#index, paramAssoc, this.#context, keys);
     this.paths[path] = [
@@ -1696,12 +1565,11 @@ var Trie = /* @__PURE__ */ __name(class {
   }
   buildRegExp() {
     let regexp = this.#root.buildRegExpStr();
-    if (regexp === "")
-      return [
-        /^$/,
-        [],
-        []
-      ];
+    if (regexp === "") return [
+      /^$/,
+      [],
+      []
+    ];
     let captureIndex = 0;
     const indexReplacementMap = [];
     const paramReplacementMap = [];
@@ -1722,23 +1590,19 @@ var Trie = /* @__PURE__ */ __name(class {
       paramReplacementMap
     ];
   }
-}, "Trie");
+};
 
 // node_modules/hono/dist/router/reg-exp-router/router.js
 function endsWithWildcard(keys) {
   const tail = keys[keys.length - 1];
   return tail === "[^]*" || tail === "(?:|/[^]*)";
 }
-__name(endsWithWildcard, "endsWithWildcard");
 function covers(wildcard, target) {
   const last = wildcard.length - 1;
-  for (let i = 0; i < last; i++)
-    if (wildcard[i] !== target[i])
-      return false;
+  for (let i = 0; i < last; i++) if (wildcard[i] !== target[i]) return false;
   return wildcard[last] === "[^]*" || target.length === last || target[last] === "/";
 }
-__name(covers, "covers");
-var RegExpRouter = /* @__PURE__ */ __name(class {
+var RegExpRouter = class {
   name = "RegExpRouter";
   #handlers;
   #tries;
@@ -1755,31 +1619,25 @@ var RegExpRouter = /* @__PURE__ */ __name(class {
   }
   add(method, path, handler) {
     const handlers = this.#handlers;
-    if (!handlers)
-      throw new Error(MESSAGE_MATCHER_IS_ALREADY_BUILT);
+    if (!handlers) throw new Error(MESSAGE_MATCHER_IS_ALREADY_BUILT);
     const tries = this.#tries;
     if (!handlers[method]) {
       tries[method] = new Trie();
       handlers[method] = [...handlers["ALL"]];
-      for (const p in tries["ALL"].paths)
-        this.#insertPath(method, p);
+      for (const p in tries["ALL"].paths) this.#insertPath(method, p);
     }
-    if (path === "/*")
-      path = "*";
+    if (path === "/*") path = "*";
     const methods = method === "ALL" ? Object.keys(handlers) : [method];
     const paths = checkOptionalParameter(path) || [path];
-    for (const path2 of paths)
-      for (const m of methods) {
-        if (!tries[m].paths[path2])
-          this.#insertPath(m, path2);
-        handlers[m].push([handler, path2]);
-      }
+    for (const path2 of paths) for (const m of methods) {
+      if (!tries[m].paths[path2]) this.#insertPath(m, path2);
+      handlers[m].push([handler, path2]);
+    }
   }
   match = match;
   buildAllMatchers() {
     const matchers = createNullObject();
-    for (const method of Object.keys(this.#handlers))
-      matchers[method] = this.#buildMatcher(method);
+    for (const method of Object.keys(this.#handlers)) matchers[method] = this.#buildMatcher(method);
     this.#handlers = this.#tries = void 0;
     return matchers;
   }
@@ -1801,15 +1659,12 @@ var RegExpRouter = /* @__PURE__ */ __name(class {
     for (const path in trie.paths) {
       const [index, , keys] = trie.paths[path];
       const indexes = [...own[path]];
-      for (const p of wildcards)
-        if (p !== path && covers(trie.paths[p][2], keys))
-          indexes.push(...own[p]);
+      for (const p of wildcards) if (p !== path && covers(trie.paths[p][2], keys)) indexes.push(...own[p]);
       const data = indexes.sort((a, b) => a - b).map((i) => entries[i]);
       if (index === -1) {
         const last = Math.max(-1, ...data.flatMap(([, map]) => Object.values(map)));
         staticMap[path] = [data, last === -1 ? emptyParam : path.match(regexp).slice(0, last + 1)];
-      } else
-        handlerData[index] = data;
+      } else handlerData[index] = data;
     }
     return [
       regexp,
@@ -1817,10 +1672,10 @@ var RegExpRouter = /* @__PURE__ */ __name(class {
       staticMap
     ];
   }
-}, "RegExpRouter");
+};
 
 // node_modules/hono/dist/router/smart-router/router.js
-var SmartRouter = /* @__PURE__ */ __name(class {
+var SmartRouter = class {
   name = "SmartRouter";
   #routers = [];
   #routes = [];
@@ -1828,8 +1683,7 @@ var SmartRouter = /* @__PURE__ */ __name(class {
     this.#routers = init.routers;
   }
   add(method, path, handler) {
-    if (!this.#routes)
-      throw new Error(MESSAGE_MATCHER_IS_ALREADY_BUILT);
+    if (!this.#routes) throw new Error(MESSAGE_MATCHER_IS_ALREADY_BUILT);
     this.#routes.push([
       method,
       path,
@@ -1837,8 +1691,7 @@ var SmartRouter = /* @__PURE__ */ __name(class {
     ]);
   }
   match(method, path) {
-    if (!this.#routes)
-      throw new Error("Fatal error");
+    if (!this.#routes) throw new Error("Fatal error");
     const routers = this.#routers;
     const routes = this.#routes;
     const len = routers.length;
@@ -1847,12 +1700,10 @@ var SmartRouter = /* @__PURE__ */ __name(class {
     for (; i < len; i++) {
       const router = routers[i];
       try {
-        for (let i2 = 0, len2 = routes.length; i2 < len2; i2++)
-          router.add(...routes[i2]);
+        for (let i2 = 0, len2 = routes.length; i2 < len2; i2++) router.add(...routes[i2]);
         res = router.match(method, path);
       } catch (e) {
-        if (e instanceof UnsupportedPathError)
-          continue;
+        if (e instanceof UnsupportedPathError) continue;
         throw e;
       }
       this.match = router.match.bind(router);
@@ -1860,22 +1711,20 @@ var SmartRouter = /* @__PURE__ */ __name(class {
       this.#routes = void 0;
       break;
     }
-    if (i === len)
-      throw new Error("Fatal error");
+    if (i === len) throw new Error("Fatal error");
     this.name = `SmartRouter + ${this.activeRouter.name}`;
     return res;
   }
   get activeRouter() {
-    if (this.#routes || this.#routers.length !== 1)
-      throw new Error("No active router has been determined yet.");
+    if (this.#routes || this.#routers.length !== 1) throw new Error("No active router has been determined yet.");
     return this.#routers[0];
   }
-}, "SmartRouter");
+};
 
 // node_modules/hono/dist/router/trie-router/node.js
 var emptyParams = createNullObject();
 var order = 0;
-var Node3 = /* @__PURE__ */ __name(class Node4 {
+var Node3 = class Node4 {
   #methods = [];
   #children = createNullObject();
   #patterns = [];
@@ -1897,8 +1746,7 @@ var Node3 = /* @__PURE__ */ __name(class Node4 {
         curNode.#patterns.push(child);
       }
       curNode = child;
-      if (isParam)
-        possibleKeys.add(pattern[1]);
+      if (isParam) possibleKeys.add(pattern[1]);
     }
     const methodMap = createNullObject();
     methodMap[method] = {
@@ -1940,11 +1788,9 @@ var Node3 = /* @__PURE__ */ __name(class Node4 {
         if (nextNode) {
           nextNode.#params = node.#params;
           if (isLast) {
-            if (nextNode.#children["*"])
-              this.#pushHandlerSets(handlerSets, nextNode.#children["*"], method, node.#params);
+            if (nextNode.#children["*"]) this.#pushHandlerSets(handlerSets, nextNode.#children["*"], method, node.#params);
             this.#pushHandlerSets(handlerSets, nextNode, method, node.#params);
-          } else
-            tempNodes.push(nextNode);
+          } else tempNodes.push(nextNode);
         }
         for (const child of node.#patterns) {
           const pattern = child.#pattern;
@@ -1960,8 +1806,7 @@ var Node3 = /* @__PURE__ */ __name(class Node4 {
             continue;
           }
           const [, name, matcher] = pattern;
-          if (!part && matcher === true)
-            continue;
+          if (!part && matcher === true) continue;
           if (matcher !== true) {
             if (!partOffsets) {
               partOffsets = [];
@@ -1974,11 +1819,9 @@ var Node3 = /* @__PURE__ */ __name(class Node4 {
             const restPathString = path.slice(partOffsets[i]);
             const m = matcher.exec(restPathString);
             if (m) {
-              if (!Object.hasOwn(params, name))
-                params[name] = m[0];
+              if (!Object.hasOwn(params, name)) params[name] = m[0];
               this.#pushHandlerSets(handlerSets, child, method, node.#params, params);
-              if (m[0].length === restPathString.length && child.#children["*"])
-                this.#pushHandlerSets(handlerSets, child.#children["*"], method, node.#params, params);
+              if (m[0].length === restPathString.length && child.#children["*"]) this.#pushHandlerSets(handlerSets, child.#children["*"], method, node.#params, params);
               for (const _ in child.#children) {
                 child.#params = params;
                 const componentCount = m[0].match(/\//g)?.length ?? 0;
@@ -1989,12 +1832,10 @@ var Node3 = /* @__PURE__ */ __name(class Node4 {
             }
           }
           if (matcher === true || matcher.test(part)) {
-            if (!Object.hasOwn(params, name))
-              params[name] = part;
+            if (!Object.hasOwn(params, name)) params[name] = part;
             if (isLast) {
               this.#pushHandlerSets(handlerSets, child, method, params, node.#params);
-              if (child.#children["*"])
-                this.#pushHandlerSets(handlerSets, child.#children["*"], method, params, node.#params);
+              if (child.#children["*"]) this.#pushHandlerSets(handlerSets, child.#children["*"], method, params, node.#params);
             } else {
               child.#params = params;
               tempNodes.push(child);
@@ -2005,29 +1846,27 @@ var Node3 = /* @__PURE__ */ __name(class Node4 {
       const shifted = curNodesQueue.shift();
       curNodes = shifted ? tempNodes.concat(shifted) : tempNodes;
     }
-    if (handlerSets[1])
-      handlerSets.sort((a, b) => {
-        return a.score - b.score;
-      });
+    if (handlerSets[1]) handlerSets.sort((a, b) => {
+      return a.score - b.score;
+    });
     return [handlerSets.map(({ handler, params }) => [handler, params])];
   }
-}, "Node");
+};
 
 // node_modules/hono/dist/router/trie-router/router.js
-var TrieRouter = /* @__PURE__ */ __name(class {
+var TrieRouter = class {
   name = "TrieRouter";
   #node = new Node3();
   add(method, path, handler) {
-    for (const result of checkOptionalParameter(path) || [path])
-      this.#node.insert(method, result, handler);
+    for (const result of checkOptionalParameter(path) || [path]) this.#node.insert(method, result, handler);
   }
   match(method, path) {
     return this.#node.search(method, path);
   }
-}, "TrieRouter");
+};
 
 // node_modules/hono/dist/hono.js
-var Hono3 = /* @__PURE__ */ __name(class extends Hono {
+var Hono3 = class extends Hono {
   /**
   * Creates an instance of the Hono class.
   *
@@ -2037,7 +1876,7 @@ var Hono3 = /* @__PURE__ */ __name(class extends Hono {
     super(options);
     this.router = options.router ?? new SmartRouter({ routers: [new RegExpRouter(), new TrieRouter()] });
   }
-}, "Hono");
+};
 
 // src/seo/engine.ts
 var CATEGORIES = [
@@ -2056,21 +1895,16 @@ var CATEGORIES = [
 function categoryBySlug(slug) {
   return CATEGORIES.find((c) => c.slug === slug) ?? CATEGORIES[CATEGORIES.length - 1];
 }
-__name(categoryBySlug, "categoryBySlug");
 function slugify(input) {
   return input.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "channel";
 }
-__name(slugify, "slugify");
 function normalizeTagSlug(tag) {
   return tag.replace(/-20\d\d$/, "");
 }
-__name(normalizeTagSlug, "normalizeTagSlug");
 function channelSlug(username, chatId) {
-  if (username)
-    return slugify(username);
+  if (username) return slugify(username);
   return `c-${Math.abs(chatId)}`;
 }
-__name(channelSlug, "channelSlug");
 function categorize(title, username, description) {
   const haystack = ` ${title} ${username ?? ""} ${description} `.toLowerCase();
   let best = "community";
@@ -2079,8 +1913,7 @@ function categorize(title, username, description) {
     let score = 0;
     for (const kw of cat.keywords) {
       const re = new RegExp(`(?<![a-z0-9])${kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z0-9])`);
-      if (re.test(haystack))
-        score += kw.includes(" ") ? 3 : kw.length <= 3 ? 1 : 2;
+      if (re.test(haystack)) score += kw.includes(" ") ? 3 : kw.length <= 3 ? 1 : 2;
     }
     if (score > bestScore) {
       bestScore = score;
@@ -2089,7 +1922,6 @@ function categorize(title, username, description) {
   }
   return best;
 }
-__name(categorize, "categorize");
 var NICHE_TERMS = {
   entertainment: "entertainment",
   "videos-media": "video",
@@ -2108,8 +1940,7 @@ function extractKeywords(title, username, description, category) {
   const cat = categoryBySlug(category);
   const words = `${title} ${description}`.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length >= 3 && !STOPWORDS.has(w) && !BLOCKED_TAG_TERMS.includes(w) && !/^20\d\d$/.test(w));
   const freq = /* @__PURE__ */ new Map();
-  for (const w of words)
-    freq.set(w, (freq.get(w) ?? 0) + 1);
+  for (const w of words) freq.set(w, (freq.get(w) ?? 0) + 1);
   const topWords = [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([w]) => w);
   const phrases = [];
   const cleanTitle = title.replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\b20\d\d\b/g, "").replace(/\s+/g, " ").trim();
@@ -2145,48 +1976,37 @@ function extractKeywords(title, username, description, category) {
       `top ${niche} telegram channels`
     );
   }
-  for (const w of topWords)
-    phrases.push(`${w} telegram channel`);
+  for (const w of topWords) phrases.push(`${w} telegram channel`);
   const seen = /* @__PURE__ */ new Set();
   const tags = [];
   for (const p of phrases) {
-    if (BLOCKED_TAG_TERMS.some((t) => new RegExp(`(?<![a-z0-9])${t}(?![a-z0-9])`).test(p.toLowerCase())))
-      continue;
+    if (BLOCKED_TAG_TERMS.some((t) => new RegExp(`(?<![a-z0-9])${t}(?![a-z0-9])`).test(p.toLowerCase()))) continue;
     const s = slugify(p);
     if (s && !seen.has(s)) {
       seen.add(s);
       tags.push(s);
     }
-    if (tags.length >= 12)
-      break;
+    if (tags.length >= 12) break;
   }
   return tags.slice(0, Math.max(8, Math.min(12, tags.length)));
 }
-__name(extractKeywords, "extractKeywords");
 function tagLabel(tagSlug) {
   return tagSlug.split("-").map((w) => w === "t" ? "t" : w).join(" ").replace(/\b\w/g, (c) => c.toUpperCase()).replace(/T\.me/i, "t.me");
 }
-__name(tagLabel, "tagLabel");
 function formatCount(n) {
-  if (n >= 1e6)
-    return `${trimZero(n / 1e6)}M`;
-  if (n >= 1e3)
-    return `${trimZero(n / 1e3)}K`;
+  if (n >= 1e6) return `${trimZero(n / 1e6)}M`;
+  if (n >= 1e3) return `${trimZero(n / 1e3)}K`;
   return String(n);
 }
-__name(formatCount, "formatCount");
 function trimZero(v) {
   return v.toFixed(1).replace(/\.0$/, "");
 }
-__name(trimZero, "trimZero");
 function clamp(text, max) {
-  if (text.length <= max)
-    return text;
+  if (text.length <= max) return text;
   const cut = text.slice(0, max - 1);
   const lastSpace = cut.lastIndexOf(" ");
   return (lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trim() + "\u2026";
 }
-__name(clamp, "clamp");
 function channelSeo(input) {
   const cat = categoryBySlug(input.category);
   const isAdult = input.isAdult ?? input.category === "adult";
@@ -2206,12 +2026,9 @@ function channelSeo(input) {
   if (description.length > 155) {
     description = `${input.title} (${handle}): ${membersExact} subscribers${rankText ? `, ranked ${rankText} in ${cat.name}` : ` in ${cat.name}`}. Stats, rank${isAdult ? " and official 18+ join link" : ", recent posts and official join link"} on ${input.siteName}.`;
   }
-  if (description.length < 140)
-    description += " Join free on Telegram today.";
-  if (description.length > 155)
-    description = clamp(description, 155);
-  if (description.length < 140)
-    description = clamp(description + " Updated automatically as the channel posts and its subscriber count changes over time.", 155);
+  if (description.length < 140) description += " Join free on Telegram today.";
+  if (description.length > 155) description = clamp(description, 155);
+  if (description.length < 140) description = clamp(description + " Updated automatically as the channel posts and its subscriber count changes over time.", 155);
   const verifiedText = input.lastVerifiedAt ? ` Last verified on ${input.lastVerifiedAt}.` : "";
   const localeText = [
     input.countryName ? `listed for a ${input.countryName} audience` : "",
@@ -2245,7 +2062,6 @@ function channelSeo(input) {
   ];
   return { title, description, h1, summary, about, faqs };
 }
-__name(channelSeo, "channelSeo");
 
 // src/db.ts
 var aggCache = /* @__PURE__ */ new WeakMap();
@@ -2265,11 +2081,9 @@ async function cachedAgg(db, key, load) {
   perDb.set(key, { at: Date.now(), value: value instanceof Map ? new Map(value) : value });
   return value;
 }
-__name(cachedAgg, "cachedAgg");
 function invalidateAggCache(db) {
   aggCache.delete(db);
 }
-__name(invalidateAggCache, "invalidateAggCache");
 var COLS = "id, chat_id, username, slug, title, description, invite_link, member_count, photo_file_id, category, tags, status, clicks, last_active_at, last_refreshed_at, is_nsfw, verified, lang, last_verified_at, country_code, posts_synced_at, added_by_tg_id, created_at, updated_at";
 async function upsertChannel(db, input, nowIso) {
   const isNsfw = input.is_nsfw ?? (input.category === "adult" ? 1 : 0);
@@ -2335,36 +2149,31 @@ async function upsertChannel(db, input, nowIso) {
   }
   invalidateAggCache(db);
   const row = await getChannelByChatId(db, input.chat_id);
-  if (!row)
-    throw new Error("upsert failed");
+  if (!row) throw new Error("upsert failed");
   return row;
 }
-__name(upsertChannel, "upsertChannel");
 var SEED_PLACEHOLDER_BASE = -9e11;
 var SEED_BATCH_CHUNK = 50;
 var SEED_IN_CHUNK = 90;
 async function seedChannelsBatch(db, inputs, nowIso) {
-  if (inputs.length === 0)
-    return { inserted: 0, updated: 0 };
+  if (inputs.length === 0) return { inserted: 0, updated: 0 };
   const slugs = [...new Set(inputs.map((i) => i.username.toLowerCase()))];
   const existingBySlug = /* @__PURE__ */ new Map();
   for (let i = 0; i < slugs.length; i += SEED_IN_CHUNK) {
     const chunk = slugs.slice(i, i + SEED_IN_CHUNK);
     const { results } = await db.prepare(`SELECT id, slug, lang FROM channels WHERE slug IN (${chunk.map(() => "?").join(",")})`).bind(...chunk).all();
-    for (const r of results)
-      existingBySlug.set(r.slug, { id: r.id, lang: r.lang });
+    for (const r of results) existingBySlug.set(r.slug, { id: r.id, lang: r.lang });
   }
   const { results: placeholderRows } = await db.prepare(`SELECT chat_id FROM channels WHERE chat_id <= ?`).bind(SEED_PLACEHOLDER_BASE).all();
   const usedChatIds = new Set(placeholderRows.map((r) => r.chat_id));
   let nextPlaceholder = SEED_PLACEHOLDER_BASE;
-  const allocPlaceholder = /* @__PURE__ */ __name(() => {
-    while (usedChatIds.has(nextPlaceholder))
-      nextPlaceholder -= 1;
+  const allocPlaceholder = () => {
+    while (usedChatIds.has(nextPlaceholder)) nextPlaceholder -= 1;
     const id = nextPlaceholder;
     usedChatIds.add(id);
     nextPlaceholder -= 1;
     return id;
-  }, "allocPlaceholder");
+  };
   const statements = [];
   const seenInPayload = /* @__PURE__ */ new Set();
   let inserted = 0;
@@ -2437,23 +2246,18 @@ async function seedChannelsBatch(db, inputs, nowIso) {
   invalidateAggCache(db);
   return { inserted, updated };
 }
-__name(seedChannelsBatch, "seedChannelsBatch");
 async function getChannelByChatId(db, chatId) {
   return db.prepare(`SELECT ${COLS} FROM channels WHERE chat_id = ?`).bind(chatId).first();
 }
-__name(getChannelByChatId, "getChannelByChatId");
 async function getChannelBySlug(db, slug) {
   return db.prepare(`SELECT ${COLS} FROM channels WHERE slug = ?`).bind(slug).first();
 }
-__name(getChannelBySlug, "getChannelBySlug");
 async function getChannelByUsername(db, username) {
   return db.prepare(`SELECT ${COLS} FROM channels WHERE lower(username) = lower(?)`).bind(username.replace(/^@/, "")).first();
 }
-__name(getChannelByUsername, "getChannelByUsername");
 async function setChannelStatus(db, chatId, status, nowIso) {
   await db.prepare(`UPDATE channels SET status = ?, updated_at = ? WHERE chat_id = ?`).bind(status, nowIso, chatId).run();
 }
-__name(setChannelStatus, "setChannelStatus");
 async function setChannelCategory(db, channelId, category, tags, nowIso) {
   await db.prepare(
     // Owner rule: adult keeps its real avatar; only adult posts are purged.
@@ -2463,7 +2267,6 @@ async function setChannelCategory(db, channelId, category, tags, nowIso) {
     await db.prepare(`DELETE FROM channel_posts WHERE channel_id = ?`).bind(channelId).run();
   }
 }
-__name(setChannelCategory, "setChannelCategory");
 async function listAdminChannels(db) {
   const { results } = await db.prepare(
     `SELECT username, title, category, member_count AS members, status
@@ -2471,7 +2274,6 @@ async function listAdminChannels(db) {
   ).all();
   return results;
 }
-__name(listAdminChannels, "listAdminChannels");
 async function removeChannelsByUsernames(db, usernames, nowIso) {
   const removed = [];
   const notFound = [];
@@ -2490,25 +2292,20 @@ async function removeChannelsByUsernames(db, usernames, nowIso) {
   }
   return { removed, not_found: notFound, posts_deleted: postsDeleted };
 }
-__name(removeChannelsByUsernames, "removeChannelsByUsernames");
 async function touchChannelActivity(db, chatId, nowIso) {
   await db.prepare(`UPDATE channels SET last_active_at = ?, updated_at = ? WHERE chat_id = ?`).bind(nowIso, nowIso, chatId).run();
 }
-__name(touchChannelActivity, "touchChannelActivity");
 async function incrementClicks(db, slug) {
   await db.prepare(`UPDATE channels SET clicks = clicks + 1 WHERE slug = ?`).bind(slug).run();
 }
-__name(incrementClicks, "incrementClicks");
 async function listTrending(db, limit) {
   const { results } = await db.prepare(`SELECT ${COLS} FROM channels WHERE status = 'active' ORDER BY member_count DESC, clicks DESC LIMIT ?`).bind(limit).all();
   return results;
 }
-__name(listTrending, "listTrending");
 async function listAllChannels(db, limit, offset) {
   const { results } = await db.prepare(`SELECT ${COLS} FROM channels WHERE status = 'active' ORDER BY lower(title) ASC, slug ASC LIMIT ? OFFSET ?`).bind(limit, offset).all();
   return results;
 }
-__name(listAllChannels, "listAllChannels");
 async function listFastestGrowing(db, limit) {
   const cols = COLS.split(", ").map((col) => `c.${col}`).join(", ");
   const { results } = await db.prepare(
@@ -2534,43 +2331,36 @@ async function listFastestGrowing(db, limit) {
   ).bind(limit).all();
   return results;
 }
-__name(listFastestGrowing, "listFastestGrowing");
 async function listNewest(db, limit) {
   const { results } = await db.prepare(`SELECT ${COLS} FROM channels WHERE status = 'active' ORDER BY created_at DESC, id DESC LIMIT ?`).bind(limit).all();
   return results;
 }
-__name(listNewest, "listNewest");
 async function listByCategory(db, category, limit, offset) {
   const { results } = await db.prepare(
     `SELECT ${COLS} FROM channels WHERE status = 'active' AND category = ? ORDER BY member_count DESC LIMIT ? OFFSET ?`
   ).bind(category, limit, offset).all();
   return results;
 }
-__name(listByCategory, "listByCategory");
 async function countByCategory(db, category) {
   const row = await db.prepare(`SELECT COUNT(*) AS n FROM channels WHERE status = 'active' AND category = ?`).bind(category).first();
   return row?.n ?? 0;
 }
-__name(countByCategory, "countByCategory");
 async function listByTag(db, tag, limit, offset) {
   const { results } = await db.prepare(
     `SELECT ${COLS} FROM channels WHERE status = 'active' AND (tags LIKE ? OR tags LIKE ?) ORDER BY member_count DESC LIMIT ? OFFSET ?`
   ).bind(`%"${tag}"%`, `%"${tag}-20__"%`, limit, offset).all();
   return results;
 }
-__name(listByTag, "listByTag");
 async function countByTag(db, tag) {
   const row = await db.prepare(`SELECT COUNT(*) AS n FROM channels WHERE status = 'active' AND (tags LIKE ? OR tags LIKE ?)`).bind(`%"${tag}"%`, `%"${tag}-20__"%`).first();
   return row?.n ?? 0;
 }
-__name(countByTag, "countByTag");
 async function listRelated(db, category, excludeChatId, limit) {
   const { results } = await db.prepare(
     `SELECT ${COLS} FROM channels WHERE status = 'active' AND category = ? AND chat_id != ? ORDER BY member_count DESC LIMIT ?`
   ).bind(category, excludeChatId, limit).all();
   return results;
 }
-__name(listRelated, "listRelated");
 async function searchChannels(db, query, limit) {
   const like = `%${query.replace(/[%_]/g, "")}%`;
   const { results } = await db.prepare(
@@ -2580,7 +2370,6 @@ async function searchChannels(db, query, limit) {
   ).bind(like, like, like, like, limit).all();
   return results;
 }
-__name(searchChannels, "searchChannels");
 async function siteStatsUncached(db) {
   const row = await db.prepare(
     `SELECT COUNT(*) AS channels, COALESCE(SUM(member_count), 0) AS subscribers, COALESCE(SUM(clicks), 0) AS clicks
@@ -2588,12 +2377,10 @@ async function siteStatsUncached(db) {
   ).first();
   return row ?? { channels: 0, subscribers: 0, clicks: 0 };
 }
-__name(siteStatsUncached, "siteStatsUncached");
 async function categoryCountsUncached(db) {
   const { results } = await db.prepare(`SELECT category, COUNT(*) AS n FROM channels WHERE status = 'active' GROUP BY category`).all();
   return new Map(results.map((r) => [r.category, r.n]));
 }
-__name(categoryCountsUncached, "categoryCountsUncached");
 async function sitemapChannels(db, limit, offset) {
   const { results } = await db.prepare(
     `SELECT c.slug AS slug,
@@ -2605,17 +2392,14 @@ async function sitemapChannels(db, limit, offset) {
   ).bind(limit, offset).all();
   return results;
 }
-__name(sitemapChannels, "sitemapChannels");
 async function countActiveUncached(db) {
   const row = await db.prepare(`SELECT COUNT(*) AS n FROM channels WHERE status = 'active'`).first();
   return row?.n ?? 0;
 }
-__name(countActiveUncached, "countActiveUncached");
 async function maxChannelUpdatedAtUncached(db) {
   const row = await db.prepare(`SELECT MAX(updated_at) AS lastmod FROM channels WHERE status = 'active'`).first();
   return row?.lastmod ?? null;
 }
-__name(maxChannelUpdatedAtUncached, "maxChannelUpdatedAtUncached");
 async function categoryLastmodsUncached(db) {
   const { results } = await db.prepare(
     `SELECT category, MAX(updated_at) AS lastmod FROM channels
@@ -2625,7 +2409,6 @@ async function categoryLastmodsUncached(db) {
     results.filter((r) => r.lastmod).map((r) => [r.category, r.lastmod])
   );
 }
-__name(categoryLastmodsUncached, "categoryLastmodsUncached");
 async function countryLastmodsUncached(db) {
   const { results } = await db.prepare(
     `SELECT lower(country_code) AS code, MAX(updated_at) AS lastmod FROM channels
@@ -2636,7 +2419,6 @@ async function countryLastmodsUncached(db) {
     results.filter((r) => r.lastmod).map((r) => [r.code, r.lastmod])
   );
 }
-__name(countryLastmodsUncached, "countryLastmodsUncached");
 async function tagSitemapStatsUncached(db) {
   const { results } = await db.prepare(`SELECT tags, updated_at FROM channels WHERE status = 'active'`).all();
   const stats = /* @__PURE__ */ new Map();
@@ -2655,7 +2437,6 @@ async function tagSitemapStatsUncached(db) {
   }
   return stats;
 }
-__name(tagSitemapStatsUncached, "tagSitemapStatsUncached");
 async function categoryRank(db, channel) {
   const row = await db.prepare(
     `SELECT COUNT(*) AS ahead FROM channels
@@ -2677,14 +2458,12 @@ async function categoryRank(db, channel) {
   ).first();
   return (row?.ahead ?? 0) + 1;
 }
-__name(categoryRank, "categoryRank");
 async function memberGrowth(db, channelId) {
   const { results } = await db.prepare(
     `SELECT member_count, captured_at FROM channel_snapshots
        WHERE channel_id = ? ORDER BY captured_at DESC, id DESC LIMIT 2`
   ).bind(channelId).all();
-  if (results.length < 2)
-    return null;
+  if (results.length < 2) return null;
   const [latest, previous] = results;
   return {
     delta: latest.member_count - previous.member_count,
@@ -2694,7 +2473,6 @@ async function memberGrowth(db, channelId) {
     until: latest.captured_at
   };
 }
-__name(memberGrowth, "memberGrowth");
 async function listChannelsForRefresh(db, limit) {
   const { results } = await db.prepare(
     `SELECT ${COLS} FROM channels
@@ -2704,7 +2482,6 @@ async function listChannelsForRefresh(db, limit) {
   ).bind(limit).all();
   return results;
 }
-__name(listChannelsForRefresh, "listChannelsForRefresh");
 async function recordMemberCount(db, channel, memberCount, nowIso) {
   await db.prepare(
     `UPDATE channels SET member_count = ?, last_verified_at = ?, last_refreshed_at = ?, updated_at = ?
@@ -2712,11 +2489,9 @@ async function recordMemberCount(db, channel, memberCount, nowIso) {
   ).bind(memberCount, nowIso, nowIso, nowIso, channel.id).run();
   await db.prepare(`INSERT INTO channel_snapshots (channel_id, slug, member_count, captured_at) VALUES (?, ?, ?, ?)`).bind(channel.id, channel.slug, memberCount, nowIso).run();
 }
-__name(recordMemberCount, "recordMemberCount");
 async function touchRefreshAttempt(db, channelId, nowIso) {
   await db.prepare(`UPDATE channels SET last_verified_at = ?, last_refreshed_at = ? WHERE id = ?`).bind(nowIso, nowIso, channelId).run();
 }
-__name(touchRefreshAttempt, "touchRefreshAttempt");
 var POST_COLS = "p.id, p.channel_id, p.slug, p.tg_msg_id, p.excerpt, p.views, p.published_at";
 var NON_ADULT_JOIN = "JOIN channels c ON c.id = p.channel_id AND c.status = 'active' AND c.is_nsfw = 0 AND c.category != 'adult'";
 async function upsertPost(db, input) {
@@ -2730,7 +2505,6 @@ async function upsertPost(db, input) {
          published_at = excluded.published_at`
   ).bind(input.channel_id, input.slug, input.tg_msg_id, input.excerpt, input.views, input.published_at).run();
 }
-__name(upsertPost, "upsertPost");
 async function prunePosts(db, channelId, keep) {
   await db.prepare(
     `DELETE FROM channel_posts WHERE channel_id = ? AND id NOT IN (
@@ -2739,7 +2513,6 @@ async function prunePosts(db, channelId, keep) {
        )`
   ).bind(channelId, channelId, keep).run();
 }
-__name(prunePosts, "prunePosts");
 async function listPostsForChannel(db, channelId, limit) {
   const { results } = await db.prepare(
     `SELECT ${POST_COLS} FROM channel_posts p ${NON_ADULT_JOIN}
@@ -2747,7 +2520,6 @@ async function listPostsForChannel(db, channelId, limit) {
   ).bind(channelId, limit).all();
   return results;
 }
-__name(listPostsForChannel, "listPostsForChannel");
 async function listLatestPosts(db, limit) {
   const { results } = await db.prepare(
     `SELECT ${POST_COLS}, c.title AS channel_title, c.username AS channel_username,
@@ -2757,7 +2529,6 @@ async function listLatestPosts(db, limit) {
   ).bind(limit).all();
   return results;
 }
-__name(listLatestPosts, "listLatestPosts");
 async function listChannelsForPostSync(db, limit) {
   const { results } = await db.prepare(
     `SELECT ${COLS} FROM channels
@@ -2768,11 +2539,9 @@ async function listChannelsForPostSync(db, limit) {
   ).bind(limit).all();
   return results;
 }
-__name(listChannelsForPostSync, "listChannelsForPostSync");
 async function touchPostsSynced(db, channelId, nowIso) {
   await db.prepare(`UPDATE channels SET posts_synced_at = ? WHERE id = ?`).bind(nowIso, channelId).run();
 }
-__name(touchPostsSynced, "touchPostsSynced");
 async function listByCountry(db, countryCode, limit, offset) {
   const { results } = await db.prepare(
     `SELECT ${COLS} FROM channels
@@ -2781,14 +2550,12 @@ async function listByCountry(db, countryCode, limit, offset) {
   ).bind(countryCode, limit, offset).all();
   return results;
 }
-__name(listByCountry, "listByCountry");
 async function countByCountry(db, countryCode) {
   const row = await db.prepare(
     `SELECT COUNT(*) AS n FROM channels WHERE status = 'active' AND lower(country_code) = lower(?)`
   ).bind(countryCode).first();
   return row?.n ?? 0;
 }
-__name(countByCountry, "countByCountry");
 async function countryCountsUncached(db) {
   const { results } = await db.prepare(
     `SELECT lower(country_code) AS code, COUNT(*) AS n FROM channels
@@ -2797,14 +2564,12 @@ async function countryCountsUncached(db) {
   ).all();
   return new Map(results.map((r) => [r.code, r.n]));
 }
-__name(countryCountsUncached, "countryCountsUncached");
 async function channelSnapshots(db, channelId, limit = 7) {
   const { results } = await db.prepare(
     `SELECT member_count, captured_at FROM channel_snapshots WHERE channel_id = ? ORDER BY captured_at DESC, id DESC LIMIT ?`
   ).bind(channelId, limit).all();
   return results;
 }
-__name(channelSnapshots, "channelSnapshots");
 async function channelPostStats(db, channelId, sinceIso) {
   const row = await db.prepare(
     `SELECT SUM(CASE WHEN published_at >= ? THEN 1 ELSE 0 END) AS posts_last_7d,
@@ -2813,15 +2578,14 @@ async function channelPostStats(db, channelId, sinceIso) {
   ).bind(sinceIso, channelId).first();
   return { posts_last_7d: row?.posts_last_7d ?? 0, last_post_at: row?.last_post_at ?? null };
 }
-__name(channelPostStats, "channelPostStats");
-var siteStats = /* @__PURE__ */ __name((db) => cachedAgg(db, "siteStats", () => siteStatsUncached(db)), "siteStats");
-var categoryCounts = /* @__PURE__ */ __name((db) => cachedAgg(db, "categoryCounts", () => categoryCountsUncached(db)), "categoryCounts");
-var countActive = /* @__PURE__ */ __name((db) => cachedAgg(db, "countActive", () => countActiveUncached(db)), "countActive");
-var maxChannelUpdatedAt = /* @__PURE__ */ __name((db) => cachedAgg(db, "maxUpdated", () => maxChannelUpdatedAtUncached(db)), "maxChannelUpdatedAt");
-var categoryLastmods = /* @__PURE__ */ __name((db) => cachedAgg(db, "catLastmods", () => categoryLastmodsUncached(db)), "categoryLastmods");
-var countryLastmods = /* @__PURE__ */ __name((db) => cachedAgg(db, "countryLastmods", () => countryLastmodsUncached(db)), "countryLastmods");
-var tagSitemapStats = /* @__PURE__ */ __name((db) => cachedAgg(db, "tagStats", () => tagSitemapStatsUncached(db)), "tagSitemapStats");
-var countryCounts = /* @__PURE__ */ __name((db) => cachedAgg(db, "countryCounts", () => countryCountsUncached(db)), "countryCounts");
+var siteStats = (db) => cachedAgg(db, "siteStats", () => siteStatsUncached(db));
+var categoryCounts = (db) => cachedAgg(db, "categoryCounts", () => categoryCountsUncached(db));
+var countActive = (db) => cachedAgg(db, "countActive", () => countActiveUncached(db));
+var maxChannelUpdatedAt = (db) => cachedAgg(db, "maxUpdated", () => maxChannelUpdatedAtUncached(db));
+var categoryLastmods = (db) => cachedAgg(db, "catLastmods", () => categoryLastmodsUncached(db));
+var countryLastmods = (db) => cachedAgg(db, "countryLastmods", () => countryLastmodsUncached(db));
+var tagSitemapStats = (db) => cachedAgg(db, "tagStats", () => tagSitemapStatsUncached(db));
+var countryCounts = (db) => cachedAgg(db, "countryCounts", () => countryCountsUncached(db));
 
 // src/posts.ts
 var POST_EXCERPT_MAX = 350;
@@ -2885,7 +2649,6 @@ var BLOCKED_DOMAINS = [
 function escapeRegExp(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
-__name(escapeRegExp, "escapeRegExp");
 var BLOCKED_WORD_RE = new RegExp(
   `\\b(${BLOCKED_WORDS.map(escapeRegExp).join("|")})\\b`,
   "i"
@@ -2895,32 +2658,24 @@ var BLOCKED_DOMAIN_RE = new RegExp(
   "i"
 );
 function isPostTextAllowed(text) {
-  if (!text.trim())
-    return false;
-  if (BLOCKED_WORD_RE.test(text))
-    return false;
-  if (BLOCKED_DOMAIN_RE.test(text))
-    return false;
+  if (!text.trim()) return false;
+  if (BLOCKED_WORD_RE.test(text)) return false;
+  if (BLOCKED_DOMAIN_RE.test(text)) return false;
   return true;
 }
-__name(isPostTextAllowed, "isPostTextAllowed");
 function sanitizePostExcerpt(raw2, max = POST_EXCERPT_MAX) {
   const text = raw2.replace(/https?:\/\/\S+/gi, " ").replace(/\bwww\.\S+/gi, " ").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim();
-  if (text.length <= max)
-    return text;
+  if (text.length <= max) return text;
   const cut = text.slice(0, max - 1);
   const lastSpace = cut.lastIndexOf(" ");
   return `${(lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd()}\u2026`;
 }
-__name(sanitizePostExcerpt, "sanitizePostExcerpt");
 function truncateForDisplay(excerpt, max = POST_DISPLAY_MAX) {
-  if (excerpt.length <= max)
-    return excerpt;
+  if (excerpt.length <= max) return excerpt;
   const cut = excerpt.slice(0, max - 1);
   const lastSpace = cut.lastIndexOf(" ");
   return `${(lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd()}\u2026`;
 }
-__name(truncateForDisplay, "truncateForDisplay");
 var NAMED_ENTITIES = {
   amp: "&",
   lt: "<",
@@ -2945,18 +2700,14 @@ function decodeHtmlEntities(s) {
     return Number.isFinite(n) && n > 0 && n <= 1114111 ? String.fromCodePoint(n) : " ";
   }).replace(/&([a-zA-Z]+);/g, (whole, name) => NAMED_ENTITIES[name.toLowerCase()] ?? whole);
 }
-__name(decodeHtmlEntities, "decodeHtmlEntities");
 function parseViews(raw2) {
   const m = raw2.trim().replace(/,/g, "").match(/^([\d.]+)\s*([KMB])?$/i);
-  if (!m)
-    return 0;
+  if (!m) return 0;
   const base = parseFloat(m[1]);
-  if (!Number.isFinite(base))
-    return 0;
+  if (!Number.isFinite(base)) return 0;
   const mult = { K: 1e3, M: 1e6, B: 1e9 }[(m[2] ?? "").toUpperCase()] ?? 1;
   return Math.round(base * mult);
 }
-__name(parseViews, "parseViews");
 function parseTmePreview(html, username) {
   const posts = [];
   const blockRe = /data-post="([^"/]+)\/(\d+)"/g;
@@ -2968,22 +2719,18 @@ function parseTmePreview(html, username) {
   const wanted = username.replace(/^@/, "").toLowerCase();
   for (let i = 0; i < starts.length; i++) {
     const start = starts[i];
-    if (start.user.toLowerCase() !== wanted)
-      continue;
+    if (start.user.toLowerCase() !== wanted) continue;
     const segment = html.slice(start.index, starts[i + 1]?.index ?? html.length);
     const textMatch = segment.match(
       /<div class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]*?)<\/div>\s*(?:<div class="tgme_widget_message_(?:footer|reply|forwarded)|<div class="tgme_widget_message_info|<\/div>)/
     ) ?? segment.match(/<div class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]*?)<\/div>/);
-    if (!textMatch)
-      continue;
+    if (!textMatch) continue;
     const rawText = decodeHtmlEntities(
       textMatch[1].replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, " ")
     );
-    if (!isPostTextAllowed(rawText))
-      continue;
+    if (!isPostTextAllowed(rawText)) continue;
     const excerpt = sanitizePostExcerpt(rawText);
-    if (!excerpt)
-      continue;
+    if (!excerpt) continue;
     const viewsMatch = segment.match(/<span class="tgme_widget_message_views">([^<]+)<\/span>/);
     const timeMatch = segment.match(/<time[^>]+datetime="([^"]+)"/);
     const published = timeMatch ? new Date(timeMatch[1]) : null;
@@ -2996,17 +2743,14 @@ function parseTmePreview(html, username) {
   }
   return posts;
 }
-__name(parseTmePreview, "parseTmePreview");
 
 // src/seo/googleIndexing.ts
 function base64Url(data) {
   const bytes = typeof data === "string" ? new TextEncoder().encode(data) : new Uint8Array(data);
   let bin = "";
-  for (const b of bytes)
-    bin += String.fromCharCode(b);
+  for (const b of bytes) bin += String.fromCharCode(b);
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
-__name(base64Url, "base64Url");
 async function getAccessToken(sa, fetchFn) {
   const now = Math.floor(Date.now() / 1e3);
   const header = base64Url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
@@ -3039,22 +2783,17 @@ async function getAccessToken(sa, fetchFn) {
       assertion: jwt
     })
   });
-  if (!res.ok)
-    return null;
+  if (!res.ok) return null;
   const json = await res.json();
   return json.access_token ?? null;
 }
-__name(getAccessToken, "getAccessToken");
 async function notifyGoogleIndexing(saJson, urls, fetchFn = fetch) {
-  if (!saJson || urls.length === 0)
-    return false;
+  if (!saJson || urls.length === 0) return false;
   try {
     const sa = JSON.parse(saJson);
-    if (!sa.client_email || !sa.private_key)
-      return false;
+    if (!sa.client_email || !sa.private_key) return false;
     const token = await getAccessToken(sa, fetchFn);
-    if (!token)
-      return false;
+    if (!token) return false;
     for (const url of urls.slice(0, 10)) {
       await fetchFn("https://indexing.googleapis.com/v3/urlNotifications:publish", {
         method: "POST",
@@ -3067,7 +2806,6 @@ async function notifyGoogleIndexing(saJson, urls, fetchFn = fetch) {
     return false;
   }
 }
-__name(notifyGoogleIndexing, "notifyGoogleIndexing");
 
 // src/telegram.ts
 function createTelegramClient(token, fetchFn = fetch) {
@@ -3083,7 +2821,6 @@ function createTelegramClient(token, fetchFn = fetch) {
     }
     return json.result;
   }
-  __name(call, "call");
   return {
     getChat: (chatId) => call("getChat", { chat_id: chatId }),
     getChatMemberCount: (chatId) => call("getChatMemberCount", { chat_id: chatId }),
@@ -3103,11 +2840,9 @@ function createTelegramClient(token, fetchFn = fetch) {
     }
   };
 }
-__name(createTelegramClient, "createTelegramClient");
 function scrubToken(text, token) {
   return token ? text.split(token).join("[redacted]") : text;
 }
-__name(scrubToken, "scrubToken");
 async function botApiCall(token, method, params, fetchFn) {
   let res;
   try {
@@ -3129,7 +2864,6 @@ async function botApiCall(token, method, params, fetchFn) {
   }
   return json.result;
 }
-__name(botApiCall, "botApiCall");
 function sanitizeWebhookInfo(info) {
   let host = null;
   let path = null;
@@ -3152,11 +2886,9 @@ function sanitizeWebhookInfo(info) {
     allowed_updates: info.allowed_updates ?? null
   };
 }
-__name(sanitizeWebhookInfo, "sanitizeWebhookInfo");
 async function getWebhookInfoSanitized(token, fetchFn = fetch) {
   return sanitizeWebhookInfo(await botApiCall(token, "getWebhookInfo", {}, fetchFn));
 }
-__name(getWebhookInfoSanitized, "getWebhookInfoSanitized");
 var WEBHOOK_ALLOWED_UPDATES = [
   "my_chat_member",
   "channel_post",
@@ -3166,7 +2898,6 @@ var WEBHOOK_ALLOWED_UPDATES = [
 function parceriaUrl(env) {
   return env.PARCERIA_WEBHOOK_URL || env.PARCERIA_APPS_SCRIPT_URL || void 0;
 }
-__name(parceriaUrl, "parceriaUrl");
 async function ensureWebhook(token, webhookUrl, secretToken, fetchFn = fetch, opts = {}) {
   const current = await getWebhookInfoSanitized(token, fetchFn);
   const want = new URL(webhookUrl);
@@ -3181,21 +2912,16 @@ async function ensureWebhook(token, webhookUrl, secretToken, fetchFn = fetch, op
   const { after, verified } = await setupWebhook(token, webhookUrl, secretToken, fetchFn);
   return { changed: true, verified, forced: forced || reason === "last_error", reason, after };
 }
-__name(ensureWebhook, "ensureWebhook");
 var WORKER_PRIVATE_COMMANDS = /* @__PURE__ */ new Set(["/start", "/help", "/add", "/remove", "/stats"]);
 function isWorkerHandledUpdate(update, botUsername = "Alisaxsbot") {
-  if ((update.callback_query?.data ?? "").startsWith("tgi:"))
-    return true;
+  if ((update.callback_query?.data ?? "").startsWith("tgi:")) return true;
   const msg = update.message;
-  if (!msg || msg.chat.type !== "private")
-    return false;
+  if (!msg || msg.chat.type !== "private") return false;
   const text = (msg.text ?? "").trim();
-  if (!text.startsWith("/"))
-    return false;
+  if (!text.startsWith("/")) return false;
   const cmd = text.split(/\s+/)[0].toLowerCase().replace(`@${botUsername.toLowerCase()}`, "");
   return WORKER_PRIVATE_COMMANDS.has(cmd);
 }
-__name(isWorkerHandledUpdate, "isWorkerHandledUpdate");
 async function setupWebhook(token, webhookUrl, secretToken, fetchFn = fetch) {
   const before = await getWebhookInfoSanitized(token, fetchFn);
   await botApiCall(
@@ -3219,20 +2945,16 @@ async function setupWebhook(token, webhookUrl, secretToken, fetchFn = fetch) {
   }
   return { before, after, verified };
 }
-__name(setupWebhook, "setupWebhook");
 function siteOrigin(env) {
   const domain = (env.SITE_DOMAIN ?? "localhost").replace(/\/$/, "");
   return domain.startsWith("http") ? domain : `https://${domain}`;
 }
-__name(siteOrigin, "siteOrigin");
 function isIndexableDomain(env) {
   const d = env.SITE_DOMAIN ?? "";
   return d.includes(".") && !d.includes("localhost") && !d.includes("example");
 }
-__name(isIndexableDomain, "isIndexableDomain");
 async function pingIndexers(env, urls, fetchFn) {
-  if (!isIndexableDomain(env) || urls.length === 0)
-    return;
+  if (!isIndexableDomain(env) || urls.length === 0) return;
   const origin = siteOrigin(env);
   const host = origin.replace(/^https?:\/\//, "");
   const jobs = [];
@@ -3263,7 +2985,6 @@ async function pingIndexers(env, urls, fetchFn) {
   jobs.push(notifyGoogleIndexing(env.GOOGLE_SA_JSON, urls, fetchFn).catch(() => false));
   await Promise.allSettled(jobs);
 }
-__name(pingIndexers, "pingIndexers");
 async function forwardUpdateToParceria(url, rawBody, fetchFn, botToken) {
   try {
     let body = rawBody;
@@ -3288,24 +3009,20 @@ async function forwardUpdateToParceria(url, rawBody, fetchFn, botToken) {
     console.error("PARCERIA fan-out error", err);
   }
 }
-__name(forwardUpdateToParceria, "forwardUpdateToParceria");
 function parseTmeMemberCount(html) {
   const m = html.match(/([0-9][0-9\s.,]*[0-9]|[0-9]+(?:\.[0-9]+)?\s*[KMB]?)\s*(?:subscribers|members)/i);
-  if (!m)
-    return 0;
+  if (!m) return 0;
   const raw2 = m[1].trim().toUpperCase();
   const mult = raw2.endsWith("K") ? 1e3 : raw2.endsWith("M") ? 1e6 : raw2.endsWith("B") ? 1e9 : 1;
   const num = parseFloat(raw2.replace(/[\s,]/g, "").replace(/[KMB]$/, ""));
   return Number.isFinite(num) ? Math.round(num * mult) : 0;
 }
-__name(parseTmeMemberCount, "parseTmeMemberCount");
 async function fetchMemberCount(client, chat, fetchFn) {
   const refs = chat.username ? [`@${chat.username}`, chat.id] : [chat.id];
   for (const ref of refs) {
     try {
       const n = await client.getChatMemberCount(ref);
-      if (Number.isFinite(n) && n > 0)
-        return Math.floor(n);
+      if (Number.isFinite(n) && n > 0) return Math.floor(n);
     } catch {
     }
   }
@@ -3314,22 +3031,19 @@ async function fetchMemberCount(client, chat, fetchFn) {
       const res = await fetchFn(`https://t.me/${encodeURIComponent(chat.username)}`, {
         headers: { "user-agent": "Mozilla/5.0 (compatible; TGRankBot/1.0; +https://tgrank.xyz)" }
       });
-      if (res.ok)
-        return parseTmeMemberCount(await res.text());
+      if (res.ok) return parseTmeMemberCount(await res.text());
     } catch {
     }
   }
   return 0;
 }
-__name(fetchMemberCount, "fetchMemberCount");
 async function syncChannel(env, client, chatRef, fallbackChat, now, fetchFn, ping = true, addedByTgId) {
   let chat;
   let memberCount = 0;
   try {
     chat = await client.getChat(chatRef);
   } catch {
-    if (!fallbackChat)
-      throw new Error(`getChat failed for ${chatRef}`);
+    if (!fallbackChat) throw new Error(`getChat failed for ${chatRef}`);
     chat = fallbackChat;
   }
   if (!chat.username) {
@@ -3374,23 +3088,18 @@ async function syncChannel(env, client, chatRef, fallbackChat, now, fetchFn, pin
   }
   return row;
 }
-__name(syncChannel, "syncChannel");
 var REFRESH_THROTTLE_MS = 6 * 60 * 60 * 1e3;
 function adminIds(env) {
   return new Set(
     (env.ADMIN_TELEGRAM_IDS ?? "").split(",").map((s) => Number(s.trim())).filter((n) => Number.isFinite(n) && n !== 0)
   );
 }
-__name(adminIds, "adminIds");
 async function storeChannelPost(env, channel, post, now) {
-  if (channel.is_nsfw === 1 || channel.category === "adult")
-    return false;
+  if (channel.is_nsfw === 1 || channel.category === "adult") return false;
   const raw2 = post.text ?? post.caption ?? "";
-  if (!isPostTextAllowed(raw2))
-    return false;
+  if (!isPostTextAllowed(raw2)) return false;
   const excerpt = sanitizePostExcerpt(raw2);
-  if (!excerpt)
-    return false;
+  if (!excerpt) return false;
   const published = post.date && Number.isFinite(post.date) ? new Date(post.date * 1e3) : now;
   await upsertPost(env.DB, {
     channel_id: channel.id,
@@ -3404,7 +3113,6 @@ async function storeChannelPost(env, channel, post, now) {
   await prunePosts(env.DB, channel.id, POSTS_PER_CHANNEL_KEEP);
   return true;
 }
-__name(storeChannelPost, "storeChannelPost");
 var PICKER_CATEGORY_SLUGS = [
   "crypto-trading",
   "tech-ai",
@@ -3426,12 +3134,10 @@ function categoryPickerKeyboard(channel) {
   });
   const rows = [];
   const main = buttons.slice(0, -1);
-  for (let i = 0; i < main.length; i += 2)
-    rows.push(main.slice(i, i + 2));
+  for (let i = 0; i < main.length; i += 2) rows.push(main.slice(i, i + 2));
   rows.push([buttons[buttons.length - 1]]);
   return { inline_keyboard: rows };
 }
-__name(categoryPickerKeyboard, "categoryPickerKeyboard");
 async function sendCategoryPicker(env, client, channel, adderId) {
   const text = `Channel added to ${env.SITE_NAME ?? "TGRank"}: ${channel.title}${channel.username ? ` (@${channel.username})` : ""}.
 Choose its category:`;
@@ -3448,17 +3154,14 @@ Choose its category:`;
     }
   }
 }
-__name(sendCategoryPicker, "sendCategoryPicker");
 async function handleUpdate(env, client, update, now, fetchFn) {
   const botUsername = (env.BOT_USERNAME ?? "Alisaxsbot").toLowerCase();
   if (update.my_chat_member) {
     const { chat, new_chat_member, from } = update.my_chat_member;
-    if (chat.type !== "channel" && chat.type !== "supergroup")
-      return { action: "ignored-non-channel" };
+    if (chat.type !== "channel" && chat.type !== "supergroup") return { action: "ignored-non-channel" };
     if (new_chat_member.status === "administrator" || new_chat_member.status === "member") {
       const row = await syncChannel(env, client, chat.id, chat, now, fetchFn, true, from?.id);
-      if (!row)
-        return { action: "ignored-private" };
+      if (!row) return { action: "ignored-private" };
       await sendCategoryPicker(env, client, row, from?.id);
       return { action: `indexed:${row.slug}` };
     }
@@ -3473,8 +3176,7 @@ async function handleUpdate(env, client, update, now, fetchFn) {
     const existing = await getChannelByChatId(env.DB, chat.id);
     if (!existing) {
       const row = await syncChannel(env, client, chat.id, chat, now, fetchFn);
-      if (!row)
-        return { action: "ignored-private" };
+      if (!row) return { action: "ignored-private" };
       await storeChannelPost(env, row, update.channel_post, now);
       return { action: `auto-registered:${row.slug}` };
     }
@@ -3482,8 +3184,7 @@ async function handleUpdate(env, client, update, now, fetchFn) {
     const lastRefresh = existing.last_refreshed_at ? Date.parse(existing.last_refreshed_at) : 0;
     if (now.getTime() - lastRefresh >= REFRESH_THROTTLE_MS) {
       const row = await syncChannel(env, client, chat.id, chat, now, fetchFn);
-      if (!row)
-        return { action: "ignored-private" };
+      if (!row) return { action: "ignored-private" };
       await storeChannelPost(env, row, update.channel_post, now);
       return { action: `refreshed:${row.slug}` };
     }
@@ -3493,8 +3194,7 @@ async function handleUpdate(env, client, update, now, fetchFn) {
   if (update.callback_query) {
     const cb = update.callback_query;
     const data = cb.data ?? "";
-    if (!data.startsWith("tgi:cat:"))
-      return { action: "ignored-callback" };
+    if (!data.startsWith("tgi:cat:")) return { action: "ignored-callback" };
     const [, , target, categorySlug] = data.split(":");
     const def = CATEGORIES.find((c) => c.slug === categorySlug);
     if (!def || !target) {
@@ -3536,17 +3236,14 @@ ${link}`
     if (forwardedChat && (forwardedChat.type === "channel" || forwardedChat.type === "supergroup")) {
       const row = await syncChannel(env, client, forwardedChat.id, forwardedChat, now, fetchFn);
       if (!row) {
-        if (isAdmin)
-          await client.sendMessage(msg.chat.id, "\u23ED Skipped: private channel (no public username).").catch(() => void 0);
+        if (isAdmin) await client.sendMessage(msg.chat.id, "\u23ED Skipped: private channel (no public username).").catch(() => void 0);
         return { action: "ignored-private" };
       }
-      if (isAdmin)
-        await client.sendMessage(msg.chat.id, `\u2705 Indexed: ${row.title} \u2192 ${siteOrigin(env)}/channel/${row.slug}`).catch(() => void 0);
+      if (isAdmin) await client.sendMessage(msg.chat.id, `\u2705 Indexed: ${row.title} \u2192 ${siteOrigin(env)}/channel/${row.slug}`).catch(() => void 0);
       return { action: `forward-indexed:${row.slug}` };
     }
     const text = (msg.text ?? "").trim();
-    if (!text.startsWith("/"))
-      return { action: "ignored-message" };
+    if (!text.startsWith("/")) return { action: "ignored-message" };
     const [rawCmd, ...args] = text.split(/\s+/);
     const cmd = rawCmd.toLowerCase().replace(`@${botUsername}`, "");
     if (cmd === "/start" || cmd === "/help") {
@@ -3578,8 +3275,7 @@ ${link}`
       for (const u of usernames) {
         try {
           const row = await syncChannel(env, client, `@${u}`, void 0, now, fetchFn, true, fromId);
-          if (row)
-            added.push(row);
+          if (row) added.push(row);
           done.push(
             row ? `\u2705 @${u} listed (${row.member_count.toLocaleString("en-US")} members) \u2192 ${siteOrigin(env)}/channel/${row.slug}` : `\u23ED @${u} (private, no public username)`
           );
@@ -3589,8 +3285,7 @@ ${link}`
       }
       await client.sendMessage(msg.chat.id, done.join("\n")).catch(() => void 0);
       if (isAdmin) {
-        for (const row of added)
-          await sendCategoryPicker(env, client, row, fromId);
+        for (const row of added) await sendCategoryPicker(env, client, row, fromId);
       }
       return { action: `bulk-add:${usernames.length}` };
     }
@@ -3626,22 +3321,17 @@ Join clicks: ${stats.clicks}`
   }
   return { action: "ignored" };
 }
-__name(handleUpdate, "handleUpdate");
 
 // src/render.ts
 function formatDateEn(iso) {
-  if (!iso)
-    return "";
+  if (!iso) return "";
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime()))
-    return iso.slice(0, 10);
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
-__name(formatDateEn, "formatDateEn");
 function esc(value) {
   return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
-__name(esc, "esc");
 var CSS = `
 :root{
 --page:#0B0E11;--surface:#12161C;--hover:#181E27;--border:rgba(255,255,255,.08);
@@ -3862,7 +3552,6 @@ function ogSvg(siteName) {
   const name = esc(siteName);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="#0B0E11"/><rect x="90" y="150" width="330" height="330" rx="72" fill="#229ED9"/><path fill="#ffffff" d="M430 92 356 402c-5 24-20 30-40 19l-108-80-52 50c-6 6-11 11-22 11l8-113 205-185c9-8 2-12-13-4L83 258 8 234c-29-9-30-29 6-43L411 41c25-9 46 6 19 51Z" transform="translate(118 178) scale(0.58)"/><text x="490" y="300" font-family="system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif" font-size="92" font-weight="700" fill="#E6EDF3">${name}</text><text x="494" y="372" font-family="system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif" font-size="40" fill="#8B949E">Telegram Channels Directory</text><text x="494" y="432" font-family="system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif" font-size="32" fill="#229ED9">Find &amp; join channels by category</text></svg>`;
 }
-__name(ogSvg, "ogSvg");
 function manifestJson(env) {
   const siteName = env.SITE_NAME ?? "TGRank";
   return JSON.stringify({
@@ -3880,13 +3569,12 @@ function manifestJson(env) {
     ]
   });
 }
-__name(manifestJson, "manifestJson");
 function layout(env, meta, body) {
   const origin = siteOrigin(env);
   const siteName = env.SITE_NAME ?? "TGRank";
   const canonical = `${origin}${meta.path}`;
   const image = meta.image ?? `${origin}/og.png?v=2`;
-  const jsonLd = (meta.jsonLd ?? []).map((obj) => `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, "\\u003c")}<\/script>`).join("\n");
+  const jsonLd = (meta.jsonLd ?? []).map((obj) => `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, "\\u003c")}</script>`).join("\n");
   const gsc = `<meta name="yandex-verification" content="60f231ca387a5b53"><meta name="p:domain_verify" content="635fea319921e2dc88076be5c68827ca"/>` + (env.GOOGLE_SITE_VERIFICATION ? `<meta name="google-site-verification" content="${esc(env.GOOGLE_SITE_VERIFICATION)}">` : "");
   const wordmark = `<span class="wm">TG<span>Rank</span></span>`;
   const lang = meta.lang ?? "en";
@@ -3956,23 +3644,19 @@ ${body}
 <nav><a href="/about">About</a><a href="/reports/trending">Trending Report</a><a href="/privacy-policy">Privacy</a><a href="/terms">Terms</a><a href="/dmca">DMCA</a><a href="/contact">Contact</a><a href="/html-sitemap">HTML Sitemap</a><a href="/sitemap-main.xml">Sitemap</a><a href="/rss.xml">RSS</a></nav></div>
 <p class="foot-note">Channels are listed automatically when @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} is added as an administrator. Not affiliated with Telegram Messenger LLP.</p>
 </div></footer>
-<script>try{var t=localStorage.getItem('tg-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}<\/script>
+<script>try{var t=localStorage.getItem('tg-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 </body>
 </html>`;
 }
-__name(layout, "layout");
 function channelInitial(channel) {
   for (const source of [channel?.title, channel?.username]) {
-    if (typeof source !== "string")
-      continue;
+    if (typeof source !== "string") continue;
     for (const ch of source) {
-      if (/[\p{L}\p{N}]/u.test(ch))
-        return ch.toUpperCase();
+      if (/[\p{L}\p{N}]/u.test(ch)) return ch.toUpperCase();
     }
   }
   return "T";
 }
-__name(channelInitial, "channelInitial");
 function avatarUrl(channel) {
   if (channel.photo_file_id)
     return `/media/avatar/${encodeURIComponent(channel.photo_file_id)}?v=3`;
@@ -3980,11 +3664,9 @@ function avatarUrl(channel) {
     return `/media/avatar-user/${encodeURIComponent(channel.username)}.jpg?v=3`;
   return avatarFallback(channel);
 }
-__name(avatarUrl, "avatarUrl");
 function avatarFallback(channel) {
   return `/media/avatar/fallback-${encodeURIComponent(channelInitial(channel))}.svg`;
 }
-__name(avatarFallback, "avatarFallback");
 function channelCard(channel, rank, labels) {
   const cat = categoryBySlug(channel.category);
   const rankLabel = rank ? String(rank).padStart(2, "0") : "\xB7\xB7";
@@ -3998,7 +3680,6 @@ ${channel.description ? `<span class="desc">${esc(channel.description)}</span>` 
 <span class="members">${channel.member_count > 0 ? channel.member_count.toLocaleString("en-US") : "\u2014"}<span>${esc(labels?.members ?? "members")}</span></span>
 <span class="open-link">${esc(labels?.open ?? "Open")}</span></a>`;
 }
-__name(channelCard, "channelCard");
 function channelGrid(channels, opts = {}) {
   if (channels.length === 0)
     return `<div class="rank-list"><p class="empty">No channels listed yet. <a href="/submit">Add the first one</a>.</p></div>`;
@@ -4006,23 +3687,19 @@ function channelGrid(channels, opts = {}) {
   const head = showRank ? `<div class="rank-head"><span class="r">#</span><span>${esc(opts.labels?.channel ?? "Channel")}</span><span class="rank-cat">${esc(opts.labels?.category ?? "Category")}</span><span class="r">${esc(opts.labels?.members ?? "Members")}</span><span></span></div>` : "";
   return `${head}<div class="rank-list">${channels.map((ch, i) => channelCard(ch, showRank ? i + 1 : void 0, opts.labels)).join("\n")}</div>`;
 }
-__name(channelGrid, "channelGrid");
 function categorySidebar(counts) {
   return `<aside class="side"><h2>Categories</h2><nav>${CATEGORIES.map(
     (c) => `<a href="/category/${c.slug}">${esc(c.name)}${counts ? `<small>${(counts.get(c.slug) ?? 0).toLocaleString("en-US")}</small>` : ""}</a>`
   ).join("")}</nav><a class="side-submit" href="/submit">Submit a channel</a></aside>`;
 }
-__name(categorySidebar, "categorySidebar");
 function categoryPills(counts) {
   return `<div class="pills">${CATEGORIES.map(
     (c) => `<a class="pill" href="/category/${c.slug}">${esc(c.name)}${counts ? ` <small>${counts.get(c.slug) ?? 0}</small>` : ""}</a>`
   ).join("")}</div>`;
 }
-__name(categoryPills, "categoryPills");
 function tagPills(tags) {
   return `<div class="tags">${tags.map((t) => `<a class="pill" href="/tag/${esc(t)}">${esc(tagLabel(t))}</a>`).join("")}</div>`;
 }
-__name(tagPills, "tagPills");
 function breadcrumbJsonLd(env, items, lang = "en") {
   const origin = siteOrigin(env);
   return {
@@ -4037,7 +3714,6 @@ function breadcrumbJsonLd(env, items, lang = "en") {
     }))
   };
 }
-__name(breadcrumbJsonLd, "breadcrumbJsonLd");
 function itemListJsonLd(env, channels, lang = "en") {
   const origin = siteOrigin(env);
   return {
@@ -4052,18 +3728,14 @@ function itemListJsonLd(env, channels, lang = "en") {
     }))
   };
 }
-__name(itemListJsonLd, "itemListJsonLd");
 function pager(basePath, page, totalPages) {
-  if (totalPages <= 1)
-    return "";
+  if (totalPages <= 1) return "";
   const prev = page > 1 ? `<a class="pill" href="${basePath}?page=${page - 1}">\u2190 Previous</a>` : "";
   const next = page < totalPages ? `<a class="pill" href="${basePath}?page=${page + 1}">Next \u2192</a>` : "";
   return `<div class="pager">${prev}<span>Page ${page} of ${totalPages}</span>${next}</div>`;
 }
-__name(pager, "pager");
 function postList(posts, channel, opts = {}) {
-  if (posts.length === 0)
-    return "";
+  if (posts.length === 0) return "";
   const rows = posts.map((post) => {
     const withChan = post;
     const username = channel?.username ?? withChan.channel_username ?? null;
@@ -4079,7 +3751,6 @@ function postList(posts, channel, opts = {}) {
   });
   return `<div class="post-list">${rows.join("\n")}</div>`;
 }
-__name(postList, "postList");
 
 // src/auth.ts
 var SESSION_COOKIE = "tg_session";
@@ -4095,8 +3766,7 @@ function ensureAuthTables(db) {
           "SELECT COUNT(*) AS n FROM sqlite_master WHERE type IN ('table','index') AND name IN ('users','sessions','login_tokens','saved_channels','idx_users_telegram_id')"
         ).first();
         const cols = await db.prepare("SELECT COUNT(*) AS n FROM pragma_table_info('users') WHERE name IN ('telegram_id','telegram_username')").first().catch(() => null);
-        if (Number(probe?.n ?? 0) >= 5 && Number(cols?.n ?? 0) >= 2)
-          return;
+        if (Number(probe?.n ?? 0) >= 5 && Number(cols?.n ?? 0) >= 2) return;
       } catch {
       }
       const stmts = [
@@ -4105,8 +3775,7 @@ function ensureAuthTables(db) {
         `CREATE TABLE IF NOT EXISTS login_tokens (token_hash TEXT PRIMARY KEY, email TEXT NOT NULL, expires_at TEXT NOT NULL, used_at TEXT, created_at TEXT NOT NULL)`,
         `CREATE TABLE IF NOT EXISTS saved_channels (user_id INTEGER NOT NULL, channel_id INTEGER NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (user_id, channel_id))`
       ];
-      for (const sql of stmts)
-        await db.prepare(sql).run();
+      for (const sql of stmts) await db.prepare(sql).run();
       for (const sql of [
         `ALTER TABLE users ADD COLUMN telegram_id INTEGER`,
         `ALTER TABLE users ADD COLUMN telegram_username TEXT`,
@@ -4124,43 +3793,34 @@ function ensureAuthTables(db) {
   }
   return tablesReady;
 }
-__name(ensureAuthTables, "ensureAuthTables");
 function randomToken(bytes = 32) {
   const buf = new Uint8Array(bytes);
   crypto.getRandomValues(buf);
   return btoa(String.fromCharCode(...buf)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
-__name(randomToken, "randomToken");
 async function sha256Hex(value) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-__name(sha256Hex, "sha256Hex");
 function cookieValue(header, name) {
-  if (!header)
-    return null;
+  if (!header) return null;
   for (const part of header.split(";")) {
     const [k, ...rest] = part.trim().split("=");
-    if (k === name)
-      return decodeURIComponent(rest.join("="));
+    if (k === name) return decodeURIComponent(rest.join("="));
   }
   return null;
 }
-__name(cookieValue, "cookieValue");
 function sessionCookie(token, secure) {
   return `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${secure ? "; Secure" : ""}`;
 }
-__name(sessionCookie, "sessionCookie");
 function clearCookie(name, secure) {
   return `${name}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure ? "; Secure" : ""}`;
 }
-__name(clearCookie, "clearCookie");
 async function upsertUser(db, input, nowIso) {
   await ensureAuthTables(db);
   const email = input.email.trim().toLowerCase();
   let user = input.googleSub ? await db.prepare("SELECT * FROM users WHERE google_sub = ?").bind(input.googleSub).first() : null;
-  if (!user)
-    user = await db.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
+  if (!user) user = await db.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
   if (user) {
     await db.prepare(
       `UPDATE users SET email = ?, google_sub = COALESCE(?, google_sub),
@@ -4182,11 +3842,9 @@ async function upsertUser(db, input, nowIso) {
   ).bind(email, input.googleSub ?? null, input.name ?? "", input.avatarUrl ?? null, nowIso, nowIso).run();
   const id = Number(res.meta?.last_row_id ?? 0);
   const created = await db.prepare("SELECT * FROM users WHERE id = ?").bind(id).first();
-  if (!created)
-    throw new Error("user insert failed");
+  if (!created) throw new Error("user insert failed");
   return created;
 }
-__name(upsertUser, "upsertUser");
 async function createSession(db, userId, now) {
   await ensureAuthTables(db);
   const token = randomToken();
@@ -4194,10 +3852,8 @@ async function createSession(db, userId, now) {
   await db.prepare("INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)").bind(await sha256Hex(token), userId, expires, now.toISOString()).run();
   return token;
 }
-__name(createSession, "createSession");
 async function userFromSession(db, token, now) {
-  if (!token)
-    return null;
+  if (!token) return null;
   await ensureAuthTables(db);
   const row = await db.prepare(
     `SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id
@@ -4205,14 +3861,11 @@ async function userFromSession(db, token, now) {
   ).bind(await sha256Hex(token), now.toISOString()).first();
   return row ?? null;
 }
-__name(userFromSession, "userFromSession");
 async function destroySession(db, token) {
-  if (!token)
-    return;
+  if (!token) return;
   await ensureAuthTables(db);
   await db.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(await sha256Hex(token)).run();
 }
-__name(destroySession, "destroySession");
 async function createMagicToken(db, email, now) {
   await ensureAuthTables(db);
   const token = randomToken();
@@ -4220,19 +3873,16 @@ async function createMagicToken(db, email, now) {
   await db.prepare("INSERT INTO login_tokens (token_hash, email, expires_at, used_at, created_at) VALUES (?, ?, ?, NULL, ?)").bind(await sha256Hex(token), email.trim().toLowerCase(), expires, now.toISOString()).run();
   return token;
 }
-__name(createMagicToken, "createMagicToken");
 async function consumeMagicToken(db, token, now) {
   await ensureAuthTables(db);
   const hash = await sha256Hex(token);
   const row = await db.prepare(
     "SELECT email FROM login_tokens WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?"
   ).bind(hash, now.toISOString()).first();
-  if (!row)
-    return null;
+  if (!row) return null;
   await db.prepare("UPDATE login_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL").bind(now.toISOString(), hash).run();
   return row.email;
 }
-__name(consumeMagicToken, "consumeMagicToken");
 async function toggleSavedChannel(db, userId, channelId, nowIso) {
   await ensureAuthTables(db);
   const existing = await db.prepare(
@@ -4245,7 +3895,6 @@ async function toggleSavedChannel(db, userId, channelId, nowIso) {
   await db.prepare("INSERT INTO saved_channels (user_id, channel_id, created_at) VALUES (?, ?, ?)").bind(userId, channelId, nowIso).run();
   return true;
 }
-__name(toggleSavedChannel, "toggleSavedChannel");
 async function isChannelSaved(db, userId, channelId) {
   await ensureAuthTables(db);
   const row = await db.prepare(
@@ -4253,7 +3902,6 @@ async function isChannelSaved(db, userId, channelId) {
   ).bind(userId, channelId).first();
   return Boolean(row);
 }
-__name(isChannelSaved, "isChannelSaved");
 async function listSavedChannels(db, userId) {
   await ensureAuthTables(db);
   const { results } = await db.prepare(
@@ -4262,32 +3910,26 @@ async function listSavedChannels(db, userId) {
   ).bind(userId).all();
   return results ?? [];
 }
-__name(listSavedChannels, "listSavedChannels");
 async function verifyTelegramLogin(params, botToken, now) {
   const hash = params.hash ?? "";
   const authDate = Number(params.auth_date ?? 0);
-  if (!/^[0-9a-f]{64}$/i.test(hash) || !params.id || !authDate)
-    return false;
+  if (!/^[0-9a-f]{64}$/i.test(hash) || !params.id || !authDate) return false;
   const age = now.getTime() / 1e3 - authDate;
-  if (age > 86400 || age < -300)
-    return false;
+  if (age > 86400 || age < -300) return false;
   const check = Object.keys(params).filter((k) => k !== "hash" && k !== "next").sort().map((k) => `${k}=${params[k]}`).join("\n");
   const secret = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(botToken));
   const key = await crypto.subtle.importKey("raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(check));
   const hex = [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
   let diff = hex.length ^ hash.length;
-  for (let i = 0; i < Math.min(hex.length, hash.length); i++)
-    diff |= hex.charCodeAt(i) ^ hash.toLowerCase().charCodeAt(i);
+  for (let i = 0; i < Math.min(hex.length, hash.length); i++) diff |= hex.charCodeAt(i) ^ hash.toLowerCase().charCodeAt(i);
   return diff === 0;
 }
-__name(verifyTelegramLogin, "verifyTelegramLogin");
 async function upsertTelegramUser(db, input, nowIso) {
   await ensureAuthTables(db);
   const email = `tg${input.telegramId}@telegram.tgrank.xyz`;
   let user = await db.prepare("SELECT * FROM users WHERE telegram_id = ?").bind(input.telegramId).first();
-  if (!user)
-    user = await db.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
+  if (!user) user = await db.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
   if (user) {
     await db.prepare(
       `UPDATE users SET telegram_id = ?, telegram_username = ?,
@@ -4317,16 +3959,14 @@ async function upsertTelegramUser(db, input, nowIso) {
   ).run();
   const id = Number(res.meta?.last_row_id ?? 0);
   const created = await db.prepare("SELECT * FROM users WHERE id = ?").bind(id).first();
-  if (!created)
-    throw new Error("user insert failed");
+  if (!created) throw new Error("user insert failed");
   return created;
 }
-__name(upsertTelegramUser, "upsertTelegramUser");
-var b64url = /* @__PURE__ */ __name((bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""), "b64url");
-var unb64url = /* @__PURE__ */ __name((s) => {
+var b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+var unb64url = (s) => {
   const b64 = s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "=");
   return Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
-}, "unb64url");
+};
 async function hmacB64(secret, data) {
   const key = await crypto.subtle.importKey(
     "raw",
@@ -4338,7 +3978,6 @@ async function hmacB64(secret, data) {
   const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(data));
   return b64url(new Uint8Array(sig));
 }
-__name(hmacB64, "hmacB64");
 async function signOAuthState(secret, nonce, next, now) {
   const payload = b64url(new TextEncoder().encode(JSON.stringify({
     n: nonce,
@@ -4347,88 +3986,73 @@ async function signOAuthState(secret, nonce, next, now) {
   })));
   return `v1.${payload}.${await hmacB64(secret, `v1.${payload}`)}`;
 }
-__name(signOAuthState, "signOAuthState");
 async function verifyOAuthState(secret, state, now) {
   const [v, payload, sig] = state.split(".");
-  if (v !== "v1" || !payload || !sig)
-    return null;
+  if (v !== "v1" || !payload || !sig) return null;
   const want = await hmacB64(secret, `v1.${payload}`);
   let diff = want.length ^ sig.length;
   for (let i = 0; i < Math.min(want.length, sig.length); i++) {
     diff |= want.charCodeAt(i) ^ sig.charCodeAt(i);
   }
-  if (diff !== 0)
-    return null;
+  if (diff !== 0) return null;
   try {
     const data = JSON.parse(new TextDecoder().decode(unb64url(payload)));
     const nowSec = Math.floor(now.getTime() / 1e3);
-    if (!data.n || !data.exp || data.exp < nowSec || data.exp > nowSec + 900)
-      return null;
+    if (!data.n || !data.exp || data.exp < nowSec || data.exp > nowSec + 900) return null;
     return { nonce: data.n, next: data.next ?? "/dashboard" };
   } catch {
     return null;
   }
 }
-__name(verifyOAuthState, "verifyOAuthState");
 function decodeGoogleIdToken(idToken, clientId, now) {
   const parts = idToken.split(".");
-  if (parts.length !== 3)
-    return null;
+  if (parts.length !== 3) return null;
   try {
     const claims = JSON.parse(new TextDecoder().decode(unb64url(parts[1])));
-    if (claims.aud !== clientId)
-      return null;
-    if (claims.iss !== "https://accounts.google.com" && claims.iss !== "accounts.google.com")
-      return null;
-    if (!claims.exp || claims.exp < Math.floor(now.getTime() / 1e3))
-      return null;
+    if (claims.aud !== clientId) return null;
+    if (claims.iss !== "https://accounts.google.com" && claims.iss !== "accounts.google.com") return null;
+    if (!claims.exp || claims.exp < Math.floor(now.getTime() / 1e3)) return null;
     return claims;
   } catch {
     return null;
   }
 }
-__name(decodeGoogleIdToken, "decodeGoogleIdToken");
 
 // src/turso.ts
 function encodeArg(v) {
-  if (v === null || v === void 0)
-    return { type: "null" };
-  if (typeof v === "boolean")
-    return { type: "integer", value: v ? "1" : "0" };
+  if (v === null || v === void 0) return { type: "null" };
+  if (typeof v === "boolean") return { type: "integer", value: v ? "1" : "0" };
   if (typeof v === "number") {
     return Number.isInteger(v) ? { type: "integer", value: String(v) } : { type: "float", value: v };
   }
   if (v instanceof Uint8Array) {
     let bin = "";
-    for (const b of v)
-      bin += String.fromCharCode(b);
+    for (const b of v) bin += String.fromCharCode(b);
     return { type: "blob", base64: btoa(bin) };
   }
   return { type: "text", value: String(v) };
 }
-__name(encodeArg, "encodeArg");
 function decodeCell(cell) {
-  if (!cell || cell.type === "null")
-    return null;
-  if (cell.type === "integer")
-    return Number(cell.value);
-  if (cell.type === "float")
-    return Number(cell.value);
+  if (!cell || cell.type === "null") return null;
+  if (cell.type === "integer") return Number(cell.value);
+  if (cell.type === "float") return Number(cell.value);
   if (cell.type === "blob") {
     const bin = atob(cell.base64 ?? "");
     return Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
   }
   return cell.value ?? null;
 }
-__name(decodeCell, "decodeCell");
-var TursoStatement = class {
+var TursoStatement = class _TursoStatement {
   constructor(exec, sql, args = []) {
     this.exec = exec;
     this.sql = sql;
     this.args = args;
   }
+  exec;
+  sql;
+  args;
   bind(...values) {
-    return new TursoStatement(this.exec, this.sql, values);
+    return new _TursoStatement(this.exec, this.sql, values);
   }
   async first() {
     const { rows } = await this.exec(this.sql, this.args);
@@ -4447,7 +4071,6 @@ var TursoStatement = class {
     return this.exec(this.sql, this.args);
   }
 };
-__name(TursoStatement, "TursoStatement");
 function createTursoDb(url, authToken, fetchFn = fetch) {
   const base = url.trim().replace(/^libsql:\/\//, "https://").replace(/\/$/, "");
   async function pipeline(stmts) {
@@ -4467,15 +4090,12 @@ function createTursoDb(url, authToken, fetchFn = fetch) {
         ]
       })
     });
-    if (!res.ok)
-      throw new Error(`Turso HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    if (!res.ok) throw new Error(`Turso HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
     const data = await res.json();
     const out = [];
     for (const r of data.results ?? []) {
-      if (r.type === "error")
-        throw new Error(`Turso SQL error: ${r.error?.message ?? "unknown"}`);
-      if (r.response?.type !== "execute")
-        continue;
+      if (r.type === "error") throw new Error(`Turso SQL error: ${r.error?.message ?? "unknown"}`);
+      if (r.response?.type !== "execute") continue;
       const result = r.response.result;
       const cols = (result.cols ?? []).map((c) => c.name);
       const rows = (result.rows ?? []).map((row) => {
@@ -4491,8 +4111,7 @@ function createTursoDb(url, authToken, fetchFn = fetch) {
     }
     return out;
   }
-  __name(pipeline, "pipeline");
-  const execOne = /* @__PURE__ */ __name(async (sql, args) => (await pipeline([{ sql, args }]))[0] ?? { rows: [], changes: 0, lastRowId: 0 }, "execOne");
+  const execOne = async (sql, args) => (await pipeline([{ sql, args }]))[0] ?? { rows: [], changes: 0, lastRowId: 0 };
   const db = {
     prepare(sql) {
       return new TursoStatement(execOne, sql);
@@ -4515,22 +4134,19 @@ function createTursoDb(url, authToken, fetchFn = fetch) {
   };
   return db;
 }
-__name(createTursoDb, "createTursoDb");
 
 // src/env.ts
 var cached = null;
 function resolveEnv(env) {
   const url = env.TURSO_DATABASE_URL?.trim();
   const token = env.TURSO_AUTH_TOKEN?.trim();
-  if (!url || !token)
-    return env;
+  if (!url || !token) return env;
   const key = `${url}|${token.slice(0, 8)}`;
   if (!cached || cached.key !== key) {
     cached = { key, db: createTursoDb(url, token) };
   }
   return { ...env, DB: cached.db };
 }
-__name(resolveEnv, "resolveEnv");
 
 // src/migrate.ts
 var MIGRATE_TABLES = [
@@ -4643,12 +4259,10 @@ async function tableColumns(db, table) {
   const { results } = await db.prepare(`SELECT name FROM pragma_table_info('${table}')`).all();
   return results.map((r) => r.name);
 }
-__name(tableColumns, "tableColumns");
 async function rowCount(db, table) {
   const row = await db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first();
   return Number(row?.n ?? 0);
 }
-__name(rowCount, "rowCount");
 async function migrateD1ToTurso(source, dest, opts = {}) {
   const pageSize = Math.min(Math.max(opts.pageSize ?? 200, 1), 500);
   await dest.batch(MIGRATE_SCHEMA.map((sql) => dest.prepare(sql)));
@@ -4672,8 +4286,7 @@ async function migrateD1ToTurso(source, dest, opts = {}) {
     let copied = 0;
     for (let offset = 0; offset < sourceRows; offset += pageSize) {
       const { results } = await source.prepare(`SELECT ${cols.join(", ")} FROM ${table} ORDER BY rowid LIMIT ? OFFSET ?`).bind(pageSize, offset).all();
-      if (results.length === 0)
-        break;
+      if (results.length === 0) break;
       await dest.batch(
         results.map((row) => dest.prepare(insertSql).bind(...cols.map((c) => row[c] ?? null)))
       );
@@ -4690,7 +4303,6 @@ async function migrateD1ToTurso(source, dest, opts = {}) {
   const ok = tables.every((t) => t.dest_rows >= t.source_rows && t.copied_rows === t.source_rows);
   return { ok, wiped: !!opts.wipe, tables, total_copied: totalCopied };
 }
-__name(migrateD1ToTurso, "migrateD1ToTurso");
 async function tableCounts(db) {
   const out = {};
   for (const table of MIGRATE_TABLES) {
@@ -4702,7 +4314,6 @@ async function tableCounts(db) {
   }
   return out;
 }
-__name(tableCounts, "tableCounts");
 function normalizeTursoUrl(raw2) {
   const trimmed = raw2.trim();
   const https = trimmed.replace(/^libsql:\/\//i, "https://");
@@ -4712,14 +4323,12 @@ function normalizeTursoUrl(raw2) {
   } catch {
     return null;
   }
-  if (url.protocol !== "https:")
-    return null;
+  if (url.protocol !== "https:") return null;
   if (!/^[a-z0-9-]+\.[a-z0-9-]+\.turso\.io$/i.test(url.hostname) && !url.hostname.endsWith(".turso.io")) {
     return null;
   }
   return `https://${url.hostname}`;
 }
-__name(normalizeTursoUrl, "normalizeTursoUrl");
 
 // src/seed-data.ts
 var LOCAL_SEED = [{ "username": "hamster_kombat", "title": "Hamster Kombat Announcement", "description": "Hamster Kombat game announcement channel.", "member_count": 18531133, "category": "gaming" }, { "username": "proxymtproto", "title": "Proxy MTProto", "description": "MTProto proxy servers for Telegram access.", "member_count": 11985332, "category": "tech-ai" }, { "username": "blumcrypto", "title": "Blum: All Crypto - One App", "description": "Blum crypto app announcements and updates.", "member_count": 11667056, "category": "crypto-trading" }, { "username": "telegramtips", "title": "Telegram Tips", "description": "Telegram features, freedom and privacy tips.", "member_count": 104e5, "category": "tech-ai" }, { "username": "durov", "title": "Pavel Durov", "description": "Founder and CEO of Telegram updates.", "member_count": 96e5, "category": "news-updates" }, { "username": "tapswapai", "title": "tapswap community", "description": "TapSwap gaming community channel.", "member_count": 9057409, "category": "gaming" }, { "username": "majors", "title": "Major Community", "description": "Major community channel on Telegram.", "member_count": 8910722, "category": "community" }, { "username": "telegram", "title": "Telegram News", "description": "The official Telegram news channel.", "member_count": 89e5, "category": "news-updates" }, { "username": "x_empire_holders", "title": "X Empire Community", "description": "Official X Empire channel announcements.", "member_count": 77e5, "category": "community" }, { "username": "notcoin", "title": "Notcoin Community", "description": "Notcoin gaming community channel.", "member_count": 7196066, "category": "gaming" }, { "username": "catapult_extreme", "title": "Catapult Extreme", "description": "Catapult Extreme gaming channel.", "member_count": 6951072, "category": "gaming" }, { "username": "seedupdates", "title": "SEED Updates", "description": "SEED community updates.", "member_count": 6545385, "category": "community" }, { "username": "Cats_housewtf", "title": "CATS Community", "description": "CATS Telegram native token community.", "member_count": 6368776, "category": "community" }, { "username": "premium", "title": "Telegram Premium", "description": "Telegram Premium subscription features and updates.", "member_count": 61e5, "category": "news-updates" }, { "username": "dogs_community", "title": "DOGS Community", "description": "Home of DOGS on TON; join the pack.", "member_count": 6e6, "category": "community" }, { "username": "dogs", "title": "DOGS Community", "description": "DOGS gaming community channel.", "member_count": 5981059, "category": "gaming" }, { "username": "gram", "title": "Gram of TON", "description": "Gram of TON crypto community channel.", "member_count": 5886358, "category": "crypto-trading" }, { "username": "tomarket_ai", "title": "Tomarket Announcement", "description": "Tomarket game announcement channel.", "member_count": 5356437, "category": "gaming" }, { "username": "the_signal_24", "title": "The Signal 24", "description": "Daily news and signal updates in English.", "member_count": 4896997, "category": "news-updates" }, { "username": "Getmodpcs", "title": "GETMODPC", "description": "PC software and tech downloads channel.", "member_count": 4188461, "category": "tech-ai" }, { "username": "TimeFarmChannel", "title": "Time Farm News", "description": "Time Farm game news and updates.", "member_count": 4182430, "category": "gaming" }, { "username": "degens_community", "title": "DeGENS Community", "description": "Gaming community channel.", "member_count": 3970721, "category": "gaming" }, { "username": "clayton", "title": "Clayton", "description": "Clayton gaming channel.", "member_count": 3931473, "category": "gaming" }, { "username": "keeper_en", "title": "Keeper News", "description": "Keeper news channel in English.", "member_count": 3928871, "category": "news-updates" }, { "username": "bums_official", "title": "Bum\u2019s Corner \u{1F4E6}", "description": "Gaming channel.", "member_count": 3779569, "category": "gaming" }, { "username": "dotcoincommunity", "title": "Dotcoin Community", "description": "Dotcoin gaming community channel.", "member_count": 3386106, "category": "gaming" }, { "username": "trendingapps", "title": "Trending Apps", "description": "Community-powered hub for Telegram apps.", "member_count": 33e5, "category": "tech-ai" }, { "username": "xempireapps", "title": "X Empire Apps", "description": "X Empire apps and gaming channel.", "member_count": 3286967, "category": "gaming" }, { "username": "Bitget_Wallet_Announcement", "title": "Bitget Wallet Announcements", "description": "Bitget Wallet official announcements.", "member_count": 3249909, "category": "crypto-trading" }, { "username": "walt_news", "title": "Walt News", "description": "Wallet and crypto news channel.", "member_count": 3249524, "category": "crypto-trading" }, { "username": "tiktokmodcloud", "title": "TikTokModCloud 2.0", "description": "TikTok mod community channel with English, Russian and Chinese chats.", "member_count": 3244715, "category": "entertainment" }, { "username": "catsdogs_community", "title": "Cats&Dogs", "description": "Choose your side and get FOOD to get loot.", "member_count": 3087964, "category": "community" }, { "username": "catizenann", "title": "Catizen Announcement", "description": "Catizen game announcements.", "member_count": 3082401, "category": "gaming" }, { "username": "binance_announcements", "title": "Binance Announcements", "description": "Binance listings and product news.", "member_count": 3027106, "category": "crypto-trading" }, { "username": "notpixel_channel", "title": "Not Pixel Channel", "description": "Not Pixel gaming channel.", "member_count": 2960077, "category": "gaming" }, { "username": "duckchainann", "title": "DuckChain Announcement", "description": "DuckChain official announcements.", "member_count": 2839103, "category": "crypto-trading" }, { "username": "pixelverse_xyz", "title": "Pixelverse.xyz News Channel", "description": "Pixelverse gaming news channel.", "member_count": 2732866, "category": "gaming" }, { "username": "tonstationgames", "title": "TON Station", "description": "TON Station games channel.", "member_count": 2667444, "category": "gaming" }, { "username": "hrumfam", "title": "Hrum Family", "description": "Hrum Family lifestyle community channel.", "member_count": 2606033, "category": "lifestyle" }, { "username": "token_1win", "title": "1win Token", "description": "1win Token crypto announcements.", "member_count": 2592703, "category": "crypto-trading" }, { "username": "iamalexfalcon", "title": "Alex Falcon", "description": "Alex Falcon crypto channel.", "member_count": 2580369, "category": "crypto-trading" }, { "username": "okxwalletannouncement", "title": "OKX Web3 Announcement", "description": "OKX Web3 wallet announcements.", "member_count": 2561275, "category": "crypto-trading" }, { "username": "sergeisergienkoen", "title": "Sergei Sergienko", "description": "Sergei Sergienko English channel.", "member_count": 2517286, "category": "community" }, { "username": "onestore_official", "title": "ONEstore Global", "description": "ONEstore product news, service updates and stories.", "member_count": 25e5, "category": "news-updates" }, { "username": "theTapCoins", "title": "TapCoins", "description": "TapCoins gaming channel.", "member_count": 2473173, "category": "gaming" }, { "username": "AI_TRADING_FOREX", "title": "ATF - AI Trading Forex", "description": "AI forex and crypto trading channel.", "member_count": 2468302, "category": "crypto-trading" }, { "username": "Binance_Moonbix_Announcements", "title": "Binance Moonbix Announcements", "description": "Binance Moonbix game announcements channel.", "member_count": 2428617, "category": "gaming" }, { "username": "money", "title": "Money - Crypto & Finance", "description": "Crypto and finance channel.", "member_count": 2420492, "category": "crypto-trading" }, { "username": "fabrika_channel", "title": "Fabrika AI Agents", "description": "AI agents are built here; chat with developers.", "member_count": 24e5, "category": "tech-ai" }, { "username": "TONKombatOfficial", "title": "TOK Kombat Official \u2694\uFE0F", "description": "TOK Kombat gaming channel.", "member_count": 2353986, "category": "gaming" }, { "username": "mathsbygaganpratap", "title": "Maths By Gagan Pratap", "description": "Maths education and exam preparation channel.", "member_count": 2290472, "category": "education" }, { "username": "PiAnnouncements", "title": "Pi Network", "description": "Pi Network official announcements.", "member_count": 2248939, "category": "crypto-trading" }, { "username": "app301", "title": "301 Community", "description": "301 community channel.", "member_count": 2187277, "category": "community" }, { "username": "CEXIO_Announcements", "title": "CEX.IO Official Community", "description": "CEX.IO official community announcements.", "member_count": 2152175, "category": "crypto-trading" }, { "username": "popcorn_today", "title": "Popcorn Today", "description": "Movies and entertainment updates.", "member_count": 2139803, "category": "entertainment" }, { "username": "Airdrop_Fam", "title": "Airdrop Fam", "description": "Crypto airdrop community channel.", "member_count": 2131408, "category": "crypto-trading" }, { "username": "catsgang", "title": "Cats Gang", "description": "Cats community channel.", "member_count": 21e5, "category": "community" }, { "username": "philgodlewskii4", "title": "Phil Godlewski 4.0", "description": "Phil Godlewski community channel.", "member_count": 2094506, "category": "community" }, { "username": "boinkersnews", "title": "Boinkers News", "description": "Boinkers game news and updates.", "member_count": 2041132, "category": "gaming" }, { "username": "mathsbyadityaranjan_vidyagram", "title": "Maths By Aditya Ranjan - (Vidyagram) \u{1F1EE}\u{1F1F3}", "description": "Maths education channel.", "member_count": 2026580, "category": "education" }, { "username": "dogiators", "title": "Dogiators Community", "description": "Dogiators gaming community channel.", "member_count": 2002583, "category": "gaming" }, { "username": "caps", "title": "Caps Community", "description": "Your gifts, your luck, your Caps.", "member_count": 1975615, "category": "community" }, { "username": "NewsPlayToEarn", "title": "Crypto Games and Telegram mini Apps", "description": "Crypto games and Telegram mini apps channel.", "member_count": 1935688, "category": "gaming" }, { "username": "cheatkott", "title": "CHEATKOTT - Your Daily News", "description": "Daily news channel in English.", "member_count": 1912964, "category": "news-updates" }, { "username": "lab_trade", "title": "LAB", "description": "LAB trading channel.", "member_count": 1878027, "category": "crypto-trading" }, { "username": "EAFC_PRIME", "title": "\u{1F3AE} EAFC27 | FC27 \u{1F3AE}", "description": "EA FC football gaming channel.", "member_count": 1862864, "category": "gaming" }, { "username": "xxcombox", "title": "Xcombo", "description": "Xcombo gaming channel.", "member_count": 1856933, "category": "gaming" }, { "username": "the_vertus", "title": "Hedgi News", "description": "Hedgi crypto news channel.", "member_count": 1836800, "category": "crypto-trading" }, { "username": "tech", "title": "Startups & Ventures", "description": "Startups, ventures and technology channel.", "member_count": 1826124, "category": "tech-ai" }, { "username": "CRYPTO_jokker", "title": "CRYPTO JOKER", "description": "Crypto trading and market channel.", "member_count": 1819259, "category": "crypto-trading" }, { "username": "venture", "title": "Venture Capital", "description": "Venture capital and startups channel.", "member_count": 1804953, "category": "tech-ai" }, { "username": "xdaoapp", "title": "XDAO Official Channel", "description": "XDAO official announcements.", "member_count": 1798718, "category": "crypto-trading" }, { "username": "gameechannel", "title": "GAMEE Community", "description": "Gaming community on Telegram, powered by the GMEE token.", "member_count": 17e5, "category": "gaming" }, { "username": "AnuragxCricket", "title": "Anurag Dwivedi \u{1F3CF}", "description": "Cricket sports channel.", "member_count": 1669645, "category": "lifestyle" }, { "username": "foruai_channel", "title": "ForU AI Channel", "description": "Building the trust layer for the AI economy.", "member_count": 16e5, "category": "tech-ai" }, { "username": "Loot_DealsX", "title": "Trending Loot Deals", "description": "Shopping deals, loot offers and discounts channel.", "member_count": 1564858, "category": "deals-offers" }, { "username": "bitget_announcements", "title": "Bitget Announcements", "description": "Bitget listings and campaigns.", "member_count": 1522996, "category": "crypto-trading" }, { "username": "city_holder", "title": "City Holder Official", "description": "City Holder game official channel.", "member_count": 1522121, "category": "gaming" }, { "username": "geminstitute", "title": "Gem Institute", "description": "Crypto research and gem institute channel.", "member_count": 1444353, "category": "crypto-trading" }, { "username": "perplexity", "title": "Discover \u2022 Tech News", "description": "World tech news by Perplexity; AI news driven by the community.", "member_count": 1407758, "category": "tech-ai" }, { "username": "nicegramwallet", "title": "Nicegram", "description": "Professional Telegram client for teams and business.", "member_count": 14e5, "category": "tech-ai" }, { "username": "parmar_ssc", "title": "PARMAR SSC", "description": "SSC exam education channel.", "member_count": 1376940, "category": "education" }, { "username": "insider_usa_news", "title": "INSIDER USA | News", "description": "English breaking-news channel covering American affairs, elections, economy and global events.", "member_count": 1234544, "category": "news-updates", "lang": "en", "country_code": "US" }, { "username": "leecherxxx", "title": "leecherxxx", "description": "Adults-only (18+) public channel.", "member_count": 122e4, "category": "adult" }, { "username": "Sport_HUB_football", "title": "Sports Hub | Football", "description": "Football news and sports channel.", "member_count": 1172146, "category": "lifestyle" }, { "username": "dealspoint", "title": "Deals point", "description": "Deals and shopping offers channel.", "member_count": 1142505, "category": "deals-offers" }, { "username": "meduzalive", "title": "\u041C\u0435\u0434\u0443\u0437\u0430 \u2014 LIVE", "description": "Main Telegram channel of Meduza, an independent newsroom.", "member_count": 1113422, "category": "news-updates" }, { "username": "ShoppersQuest", "title": "Shoppers Quest", "description": "Shopping deals and offers channel.", "member_count": 1099094, "category": "deals-offers" }, { "username": "Deals_Offerzone_Loots", "title": "Offerzone", "description": "Loot deals and shopping offers channel.", "member_count": 1097716, "category": "deals-offers" }, { "username": "INSIDER_UK_NEWS", "title": "INSIDER UK | News", "description": "UK-branded English breaking news, geopolitics and global affairs channel.", "member_count": 1063599, "category": "news-updates", "lang": "en", "country_code": "GB" }, { "username": "Football_Nigeria", "title": "Nigeria Football Hub", "description": "Nigeria football sports channel.", "member_count": 1035527, "category": "lifestyle" }, { "username": "rapiddeals_unlimited", "title": "Rapid Deals Unlimited", "description": "Rapid shopping deals and offers channel.", "member_count": 1003355, "category": "deals-offers" }, { "username": "notboredpuppies_news", "title": "Not Bored Puppies news", "description": "Not Bored Puppies news channel.", "member_count": 999e3, "category": "news-updates" }, { "username": "utkarshclasses", "title": "Utkarsh Classes", "description": "Classes and education channel.", "member_count": 963703, "category": "education" }, { "username": "CareerwillApp", "title": "Careerwill App", "description": "Career and exam education channel.", "member_count": 937013, "category": "education" }, { "username": "wizzwoods_game", "title": "Wizards Island", "description": "Pixel farm game integrating interchain capabilities with a SocialFi twist.", "member_count": 913e3, "category": "gaming" }, { "username": "novahubchannel", "title": "Nova Hub channel", "description": "Apps, tools, games and services in one place.", "member_count": 904e3, "category": "tech-ai" }, { "username": "plusmsgr", "title": "Plus Messenger official", "description": "Official Plus Messenger channel.", "member_count": 904e3, "category": "tech-ai" }, { "username": "amazingworldtravel", "title": "Amazing World and Travel", "description": "Travelling the world and how amazing our world is.", "member_count": 884454, "category": "lifestyle" }, { "username": "LETSLEARNSQUAD", "title": "Let\u2019s LEARN", "description": "Learning and education channel.", "member_count": 856977, "category": "education" }, { "username": "Offerzone_deals", "title": "Offerzone", "description": "Shopping offers and deals channel.", "member_count": 849452, "category": "deals-offers" }, { "username": "pornodrive", "title": "Pr00n", "description": "Adults-only (18+) public channel.", "member_count": 839115, "category": "adult" }, { "username": "raiding_party", "title": "Raiding Party", "description": "Raiding Party gaming community.", "member_count": 829055, "category": "gaming" }, { "username": "TrickXpert", "title": "Trick Xpert (Loots & Deals)", "description": "Loots, deals and shopping offers channel.", "member_count": 821563, "category": "deals-offers" }, { "username": "pandabuyfind", "title": "Pandabuy CnFans USFans Hacco Find\u{1F50E}\u{1F43C}", "description": "Shopping finds and product deals channel.", "member_count": 798112, "category": "deals-offers" }, { "username": "RankersGurukulLive", "title": "Rankers' Gurukul Official \u{1F534}", "description": "Education and exam preparation channel.", "member_count": 797530, "category": "education" }, { "username": "okxannouncements", "title": "OKX Announcements", "description": "Official OKX announcements channel for spot listings, trading campaigns and product updates.", "member_count": 794653, "category": "crypto-trading", "lang": "en" }, { "username": "exphub910", "title": "Exphub 9th & 10th", "description": "Education channel for 9th and 10th grade students.", "member_count": 776877, "category": "education" }, { "username": "brainedge_ai", "title": "Brainedge ($LEARN) - Announcement", "description": "Brainedge AI announcement channel.", "member_count": 772e3, "category": "tech-ai" }, { "username": "bbcpersian", "title": "BBCPersian", "description": "Official BBC Persian service channel on Telegram.", "member_count": 77e4, "category": "news-updates" }, { "username": "english_with_hanan", "title": "\u0627\u0644\u0625\u0646\u062C\u0644\u064A\u0632\u064A\u0629 \u0645\u0639 \u062D\u0646\u0627\u0646", "description": "English learning channel building foundations and developing skills.", "member_count": 755313, "category": "education" }, { "username": "Naija_Sports", "title": "Naija Sports Hub", "description": "Nigerian sports channel.", "member_count": 739806, "category": "lifestyle" }, { "username": "multfilimlar_multiklar_dramalar", "title": "Multfilmlar olami", "description": "New cartoons and animated series in HD in Uzbek.", "member_count": 717e3, "category": "entertainment" }, { "username": "sportscryptoinsider", "title": "Sports Insider", "description": "Sports insider channel.", "member_count": 715723, "category": "lifestyle" }, { "username": "open_academy_en", "title": "Open Academy | Skill a Day", "description": "Open Academy skills and learning channel.", "member_count": 709955, "category": "education" }, { "username": "coingraphnews", "title": "Coingraph News", "description": "General crypto market news.", "member_count": 707338, "category": "crypto-trading" }, { "username": "trust_announcements", "title": "Trust Wallet Announcements", "description": "Trust Wallet official announcements.", "member_count": 701330, "category": "crypto-trading" }, { "username": "loot_alerts", "title": "Loot Alerts", "description": "Loot deals alerts and shopping offers channel.", "member_count": 685297, "category": "deals-offers" }, { "username": "NimishaMam", "title": "English with Nimisha Bansal", "description": "English learning channel.", "member_count": 684858, "category": "education" }, { "username": "WatcherGuru", "title": "Watcher Guru", "description": "Watcher Guru gives you unparalleled, unbiased coverage of crypto & finance in real-time. @WatcherGuruChat", "member_count": 641788, "category": "crypto-trading", "lang": "en", "country_code": "US" }, { "username": "frensai", "title": "FrensAI: Realest Friend in Town!", "description": "AI companion app channel.", "member_count": 636e3, "category": "tech-ai" }, { "username": "aipost", "title": "AI Post - Artificial Intelligence", "description": "AI news source covering breakthroughs and emerging trends.", "member_count": 635e3, "category": "tech-ai" }, { "username": "Magixdeals_Magix", "title": "Magixdeals 2.0", "description": "Shopping deals and offers channel.", "member_count": 624631, "category": "deals-offers" }, { "username": "lucky_draw_master", "title": "Lucky Draw Master", "description": "Telegram viral marketing and channel growth tool channel.", "member_count": 610637, "category": "entertainment" }, { "username": "w2cFinds", "title": "W2CFinds\u{1F50D} Agentmall Hipobuy KaKobuy Find\u{1F30D}", "description": "Shopping finds and product deals channel.", "member_count": 598003, "category": "deals-offers" }, { "username": "dragonz_land_announcement", "title": "Dragonz Land Announcement", "description": "Dragonz Land game announcements.", "member_count": 590881, "category": "gaming" }, { "username": "EpicDiscountDeals_ED", "title": "Epic Discount Deals", "description": "Discount deals and shopping offers channel.", "member_count": 588467, "category": "deals-offers" }, { "username": "hiaimediaen", "title": "Hi, AI - Tech News", "description": "Writing about AI and the people behind it.", "member_count": 577e3, "category": "tech-ai" }, { "username": "deezermusicnews", "title": "Deezer Music Bot News", "description": "Official Deezer Music Bot news channel.", "member_count": 571e3, "category": "news-updates" }, { "username": "random_porn", "title": "Public Nudity", "description": "Adults-only (18+) public channel.", "member_count": 513080, "category": "adult" }, { "username": "contest", "title": "Telegram Contests", "description": "Telegram coding contests in Android Java, iOS Swift, JS and C/C++.", "member_count": 51e4, "category": "tech-ai" }, { "username": "drops_analytics", "title": "Drops Analytics", "description": "Accumulation and top-investor activity alerts.", "member_count": 506031, "category": "crypto-trading" }, { "username": "Sport_Llfe", "title": "Sport Life", "description": "Sport and healthy lifestyle channel.", "member_count": 495977, "category": "lifestyle" }, { "username": "GateOfficialNews", "title": "Gate News", "description": "Official Gate news channel for exchange listings, promotions, trading events and product updates.", "member_count": 491904, "category": "crypto-trading", "lang": "en" }, { "username": "crypto_pulse_report", "title": "Crypto Pulse Report", "description": "Bitcoin, Ethereum and exchange news.", "member_count": 488806, "category": "crypto-trading" }, { "username": "dealsvelocity", "title": "Deals Velocity", "description": "Deals and offers.", "member_count": 476800, "category": "deals-offers" }, { "username": "TradeOS_news", "title": "TradeOS News", "description": "AI decision engine for global markets.", "member_count": 445e3, "category": "tech-ai" }, { "username": "odezhda_stil_moda", "title": "\u041F\u043E \u043C\u043E\u0434\u0435 | \u0422\u0440\u0435\u043D\u0434\u044B 2026", "description": "Wardrobe inspiration and fashion trends.", "member_count": 437438, "category": "lifestyle" }, { "username": "clear_feed_media", "title": "Clear Feed", "description": "Clear Feed media and news channel.", "member_count": 437068, "category": "news-updates" }, { "username": "ssck666", "title": "\u7EC5\u58EB\u4ED3\u5E93\u300ENSFW\u300F", "description": "Adults-only (18+) public channel.", "member_count": 431e3, "category": "adult" }, { "username": "Naked_tiktok2", "title": "NAKED TikTok 18+", "description": "Adults-only (18+) public channel.", "member_count": 421560, "category": "adult" }, { "username": "moonplay_official", "title": "MoonPlay", "description": "MoonPlay gaming channel.", "member_count": 404796, "category": "gaming" }, { "username": "bitcoin_industry", "title": "Bitcoin Industry", "description": "Crypto industry headlines.", "member_count": 400371, "category": "crypto-trading" }, { "username": "counter_strike2", "title": "Counter-Strike 2", "description": "CS2 news, giveaways, highlights and settings tips.", "member_count": 397726, "category": "gaming" }, { "username": "DrAnshina", "title": "Dr.Anshina", "description": "Doctor and health channel.", "member_count": 392615, "category": "lifestyle" }, { "username": "bbcrussian", "title": "BBC News | \u0420\u0443\u0441\u0441\u043A\u0430\u044F \u0441\u043B\u0443\u0436\u0431\u0430", "description": "Official channel of the BBC Russian Service.", "member_count": 389612, "category": "news-updates" }, { "username": "FabrizioRomanoTG", "title": "Official Fabrizio Romano", "description": "Official channel of Italian football journalist Fabrizio Romano: transfer news, Here We Go alerts and confirmed deals in English. Note: username is FabrizioRomanoTG; @fabrizioromano is a separate ~15K channel.", "member_count": 389339, "category": "lifestyle", "lang": "en", "country_code": "IT" }, { "username": "AiWireMoney", "title": "AIWire - AI Tools & Money Opportunities", "description": "AI tools, workflows, automation and trends.", "member_count": 388e3, "category": "tech-ai" }, { "username": "middle_east_spectator", "title": "Middle East Spectator - MES", "description": "News and analysis on the Middle East.", "member_count": 386e3, "category": "news-updates" }, { "username": "mozo_news", "title": "Mozo AI Hub", "description": "Mozo AI Hub community channel.", "member_count": 382e3, "category": "tech-ai" }, { "username": "Dota2", "title": "Dota 2", "description": "Dota 2 news, guides, match schedules and giveaways.", "member_count": 381502, "category": "gaming" }, { "username": "series", "title": "Movies & Series", "description": "Movies, series, trailers and cinema news.", "member_count": 37e4, "category": "videos-media" }, { "username": "Bybit_Announcements", "title": "Bybit Announcements", "description": "Official Bybit announcements channel for listings, product updates, promotions and maintenance notices.", "member_count": 361887, "category": "crypto-trading", "lang": "en" }, { "username": "amazinglootsdealsoffers", "title": "AMAZING LOOTS DEALS OFFERS", "description": "Loot deals and offers.", "member_count": 36e4, "category": "deals-offers" }, { "username": "edge_gift", "title": "EDGE GIFT", "description": "Play and gifts channel.", "member_count": 346092, "category": "entertainment" }, { "username": "ebookroom", "title": "eBook Room", "description": "English ebooks and reading channel.", "member_count": 338e3, "category": "education" }, { "username": "lLiveFootball", "title": "Live Football", "description": "Football news and live updates.", "member_count": 331603, "category": "community" }, { "username": "ackinackinews", "title": "Acki Nacki Announcements", "description": "Acki Nacki official announcements.", "member_count": 329677, "category": "crypto-trading" }, { "username": "zuliasincensuraoriginal", "title": "ZuliaSinCensuraOriginal", "description": "Uncensored information instantly and in real time.", "member_count": 328545, "category": "entertainment" }, { "username": "official_dramabox", "title": "DramaBox - Free Daily Short Dramas", "description": "Daily short dramas and video series.", "member_count": 325272, "category": "videos-media" }, { "username": "cointelegraph", "title": "Cointelegraph", "description": "Official Telegram channel of Cointelegraph, delivering real-time cryptocurrency, blockchain, and Web3 news.", "member_count": 324455, "category": "crypto-trading", "lang": "en" }, { "username": "kulgi_kulgu_tiktok_instagram", "title": "FAQAT_KULGI Rasmiy", "description": "Funny pictures, videos, audios and jokes.", "member_count": 323e3, "category": "entertainment" }, { "username": "binancekillers", "title": "Binance Killers\xAE", "description": "Free crypto trading signals channel.", "member_count": 321e3, "category": "crypto-trading" }, { "username": "im_ksun_official", "title": "Im_ksun", "description": "Ksenia Prokhorova. Travel and lifestyle, Moscow.", "member_count": 317124, "category": "lifestyle" }, { "username": "whale_alert_io", "title": "Whale Alert", "description": "Large blockchain transactions as they happen.", "member_count": 294808, "category": "crypto-trading" }, { "username": "geopolitics_prime", "title": "Geopolitics Prime", "description": "Geopolitics news channel.", "member_count": 287e3, "category": "news-updates" }, { "username": "MinisteroSalute", "title": "Ministero della Salute", "description": "Ministry of Health channel.", "member_count": 279479, "category": "lifestyle" }, { "username": "thestraitstimes", "title": "The Straits Times", "description": "Latest news from Singapore and around the world.", "member_count": 271e3, "category": "news-updates" }, { "username": "English_Grammar_IELTS_TOEFL", "title": "English Grammar IELTS TOEFL", "description": "English grammar, IELTS and TOEFL exam preparation.", "member_count": 269362, "category": "education" }, { "username": "goldengoblinann", "title": "Golden Goblin Official", "description": "Golden Goblin game announcements.", "member_count": 261909, "category": "gaming" }, { "username": "Naughty_America_premiumz", "title": "Naughty America Premium", "description": "Adults-only (18+) public channel.", "member_count": 253430, "category": "adult" }, { "username": "wasulife", "title": "Wasu Mohammed", "description": "Entertainment channel by Wasu Mohammed.", "member_count": 252857, "category": "entertainment" }, { "username": "mothershipsg", "title": "Mothership", "description": "Singapore digital media: news, current affairs and entertainment.", "member_count": 247e3, "category": "news-updates" }, { "username": "thecryptoexpress", "title": "The Crypto Express", "description": "Daily charts and analysis.", "member_count": 238930, "category": "crypto-trading" }, { "username": "cricinformer", "title": "CricInformer", "description": "Best place for cricket info and stats.", "member_count": 232790, "category": "community" }, { "username": "announcements4everland", "title": "4EVERLAND Announcements", "description": "AI cloud platform for Web3 announcements.", "member_count": 23e4, "category": "tech-ai" }, { "username": "CoinMarketCapAnnouncements", "title": "CoinMarketCap Announcements", "description": "Official CoinMarketCap channel with crypto market updates, news and events.", "member_count": 228705, "category": "crypto-trading", "lang": "en" }, { "username": "Podcast_English_listening", "title": "English Podcasts", "description": "English listening podcasts channel.", "member_count": 228395, "category": "education" }, { "username": "books", "title": "Books Library", "description": "English books discovery channel.", "member_count": 228e3, "category": "education" }, { "username": "moneycontrolcom", "title": "Moneycontrol", "description": "Latest news and updates from Moneycontrol.com.", "member_count": 227e3, "category": "news-updates" }, { "username": "fashion_mur", "title": "MUR", "description": "Fashion channel.", "member_count": 202421, "category": "lifestyle" }, { "username": "mtprotoproxies", "title": "MTProto Proxies - Free Telegram Proxy Servers", "description": "Free MTProto proxy servers for Telegram.", "member_count": 201716, "category": "tech-ai" }, { "username": "wublockchainenglish", "title": "Wu Blockchain News", "description": "Crypto news with a focus on Asia by Colin Wu.", "member_count": 199294, "category": "crypto-trading" }, { "username": "tuckercarlsonnetwork", "title": "Tucker Carlson", "description": "Official Tucker Carlson channel.", "member_count": 198e3, "category": "news-updates" }, { "username": "klinkfinance", "title": "Klink Rewards Community", "description": "Klink rewards community channel.", "member_count": 190595, "category": "crypto-trading" }, { "username": "quackaiann", "title": "Quack AI Announcement", "description": "Quack AI announcement channel.", "member_count": 189e3, "category": "tech-ai" }, { "username": "nytimes", "title": "The New York Times", "description": "New York Times coverage from around the world.", "member_count": 188188, "category": "news-updates" }, { "username": "ddgeopolitics", "title": "DD Geopolitics", "description": "Geopolitics news transcending borders in a multipolar world.", "member_count": 188e3, "category": "news-updates" }, { "username": "bloomberg", "title": "Bloomberg", "description": "Verified Bloomberg channel with business and markets news, exclusives, live Q&As with reporters and podcasts, with a strong focus on Asia.", "member_count": 185895, "category": "news-updates", "lang": "en", "country_code": "US" }, { "username": "bitcoin", "title": "Bitcoin", "description": "Bitcoin news and information channel.", "member_count": 184310, "category": "crypto-trading" }, { "username": "web3_0glabs", "title": "0G official", "description": "0G decentralized AI Layer 1 ecosystem updates.", "member_count": 183e3, "category": "tech-ai" }, { "username": "lichi", "title": "LICHI", "description": "LICHI shopping and social channel.", "member_count": 182e3, "category": "entertainment" }, { "username": "usa_cg", "title": "American Crypto News", "description": "American crypto and market news.", "member_count": 179697, "category": "news-updates" }, { "username": "homeasy", "title": "HOMEASY - \u0438\u0434\u0435\u0438 \u0434\u043B\u044F \u0434\u043E\u043C\u0430", "description": "Interior ideas, home staging and decor.", "member_count": 179476, "category": "lifestyle" }, { "username": "BBCs_6MinuteEnglish", "title": "6 Minute English", "description": "BBC topical discussions to enrich vocabulary and improve listening skills.", "member_count": 172e3, "category": "education" }, { "username": "Idiomsland", "title": "Learn English Idioms", "description": "English idioms and phrases channel.", "member_count": 171244, "category": "education" }, { "username": "leitura_br", "title": "LEITURA BR", "description": "Reading tips, literary news, promotions and discount coupons.", "member_count": 17e4, "category": "entertainment" }, { "username": "thehackernews", "title": "The Hacker News", "description": "Breaking cybersecurity and hacking news.", "member_count": 169e3, "category": "tech-ai" }, { "username": "julianassangewiki", "title": "Julian Assange", "description": "WikiLeaks updates channel.", "member_count": 165e3, "category": "news-updates" }, { "username": "mygif", "title": "My Gif", "description": "GIF and media channel.", "member_count": 159944, "category": "videos-media" }, { "username": "Reddit", "title": "Reddit", "description": "Entertainment and positive media channel.", "member_count": 159880, "category": "videos-media" }, { "username": "botnews", "title": "BotNews", "description": "Official news about the Telegram Bot API.", "member_count": 158e3, "category": "tech-ai" }, { "username": "travelstoriesclub", "title": "\u041D\u0435 \u0441\u0438\u0434\u0438\u0442\u0441\u044F \u0434\u043E\u043C\u0430", "description": "Beautiful places, people and animals; travel with us.", "member_count": 156328, "category": "lifestyle" }, { "username": "plumenetwork", "title": "Plume", "description": "Plume Network official channel.", "member_count": 155393, "category": "crypto-trading" }, { "username": "idfofficial", "title": "Israel Defense Forces", "description": "Official IDF channel with real-time security updates.", "member_count": 155e3, "category": "news-updates" }, { "username": "bricsnews", "title": "BRICS News", "description": "Real-time coverage of BRICS news.", "member_count": 153e3, "category": "news-updates" }, { "username": "cinemagic_hd", "title": "Cinemagic HD - English Movies | Series", "description": "Film, TV and video media channel listed in the Telegram Register film & TV category.", "member_count": 149129, "category": "videos-media" }, { "username": "BadVirall", "title": "Bad Viral", "description": "Viral posts and media.", "member_count": 148363, "category": "videos-media" }, { "username": "Kingkong_Movie0", "title": "Action Movies Main Channel", "description": "Film, TV and video media channel listed in the Telegram Register film & TV category.", "member_count": 148343, "category": "videos-media" }, { "username": "pfff_boom", "title": "Pfff", "description": "Adults-only (18+) public channel.", "member_count": 148170, "category": "adult" }, { "username": "favouritemovie2", "title": "Netflix Movie", "description": "Film, TV and video media channel listed in the Telegram Register film & TV category.", "member_count": 147158, "category": "videos-media" }, { "username": "science", "title": "Science in telegram", "description": "Science that matters: AI, space, biotech, physics, future tech.", "member_count": 143720, "category": "education" }, { "username": "veloupdates", "title": "Velo News & Updates", "description": "Velo protocol news and updates.", "member_count": 142645, "category": "crypto-trading" }, { "username": "arsenal_london", "title": "Arsenal", "description": "Arsenal Football Club (London) news, updates and discussion.", "member_count": 141383, "category": "lifestyle", "lang": "en", "country_code": "GB" }, { "username": "whalebotalerts", "title": "WhaleBot Alerts", "description": "Price action, liquidations and social analytics.", "member_count": 140256, "category": "crypto-trading" }, { "username": "hashseerhq", "title": "HashSeer", "description": "HashSeer crypto channel.", "member_count": 139287, "category": "crypto-trading" }, { "username": "PepeMatter", "title": "ULTRA Pepe Lives Matter", "description": "Memes and entertainment channel listed in the Telegram Register memes & entertainment category.", "member_count": 138005, "category": "entertainment" }, { "username": "maincard_official", "title": "Maincard", "description": "Maincard sports and gaming channel.", "member_count": 137736, "category": "gaming" }, { "username": "oanntv", "title": "One America News Network", "description": "One America News Network (OANN) US national TV news channel updates.", "member_count": 136951, "category": "news-updates", "lang": "en", "country_code": "US" }, { "username": "Vocabulix", "title": "English Vocabulary", "description": "Visual English vocabulary lessons.", "member_count": 133919, "category": "education" }, { "username": "depin_app", "title": "DePIN Alliance App", "description": "DePIN Alliance app channel.", "member_count": 133826, "category": "tech-ai" }, { "username": "videos", "title": "Videos", "description": "Videos, trailers and film lists.", "member_count": 133e3, "category": "videos-media" }, { "username": "English_Language_IELTS_TOEFL", "title": "English Language IELTS TOEFL", "description": "English language learning for IELTS and TOEFL.", "member_count": 131764, "category": "education" }, { "username": "Grammar6", "title": "Learn English Grammar", "description": "English grammar lessons channel.", "member_count": 131193, "category": "education" }, { "username": "bingouniverse", "title": "Bingo Universe", "description": "Bingo Universe gaming channel.", "member_count": 125420, "category": "gaming" }, { "username": "ultimora", "title": "Breaking News - Ultimora.net", "description": "Italian breaking-news channel from Ultimora.net with fast national and world headlines.", "member_count": 122848, "category": "news-updates", "lang": "it", "country_code": "IT" }, { "username": "eronude", "title": "Home Porn", "description": "Adults-only (18+) public channel.", "member_count": 119420, "category": "adult" }, { "username": "PhrasalCards", "title": "English Phrasal Verbs", "description": "Phrasal verb cards with pictures and explanations.", "member_count": 117470, "category": "education" }, { "username": "vigilantfox", "title": "The Vigilant Fox \u{1F98A}", "description": "Independent US news and viral political clips channel by a healthcare professional turned journalist.", "member_count": 117081, "category": "news-updates", "lang": "en", "country_code": "US" }, { "username": "unfolded", "title": "unfolded.", "description": "Hand-curated market and DeFi insights.", "member_count": 115797, "category": "crypto-trading" }, { "username": "coinbureau", "title": "Coin Bureau", "description": "Macro, on-chain insights and altcoin research.", "member_count": 114374, "category": "crypto-trading" }, { "username": "cryptocapotg", "title": "CryptoCapo TG", "description": "Market calls from CryptoCapo.", "member_count": 113455, "category": "crypto-trading" }, { "username": "onfomo", "title": "FOMO Announcements", "description": "FOMO app announcements.", "member_count": 112588, "category": "crypto-trading" }, { "username": "kongsjungleroom", "title": "Kong's Jungle Room", "description": "Trader commentary from KongBTC.", "member_count": 109170, "category": "crypto-trading" }, { "username": "cnannouncements", "title": "ChangeNOW Announcements", "description": "ChangeNOW official announcements.", "member_count": 108930, "category": "crypto-trading" }, { "username": "wallpaper_channell1", "title": "Wallpapers Channel", "description": "Wallpapers and media channel.", "member_count": 105092, "category": "videos-media" }, { "username": "cryptoinnercircle", "title": "Crypto Inner Circle\xAE", "description": "Binance Futures trading signals.", "member_count": 101297, "category": "crypto-trading" }, { "username": "washingtonpost", "title": "The Washington Post", "description": "Official Washington Post channel sharing live news coverage.", "member_count": 1e5, "category": "news-updates" }, { "username": "news_crypto", "title": "Crypto News", "description": "Crypto news and market chatter.", "member_count": 99680, "category": "crypto-trading" }, { "username": "gomining", "title": "GoMining News", "description": "GoMining news and updates.", "member_count": 96244, "category": "crypto-trading" }, { "username": "MEXCofficialNews", "title": "MEXC Community Channel", "description": "Official MEXC community channel for new listings, events, campaigns and market updates.", "member_count": 93789, "category": "crypto-trading", "lang": "en" }, { "username": "itsallinenglish", "title": "Everything English - IELTS, Newspapers, Magazines", "description": "English learning, IELTS, newspapers and magazines.", "member_count": 9e4, "category": "education" }, { "username": "MemeHubOriginal", "title": "MemeHub", "description": "Meme hub channel.", "member_count": 88955, "category": "videos-media" }, { "username": "Funny_Memes_Jokes_English_Gifs", "title": "Memes Funny Jokes", "description": "Jokes, memes, funny facts and quotes, GIFs and short videos.", "member_count": 88121, "category": "videos-media" }, { "username": "ttzzdd6", "title": "Cosplay collection (18+)", "description": "Adult (18+) channel listed in the Telegram Register adult category.", "member_count": 87312, "category": "adult" }, { "username": "acgnsfws_s", "title": "ACG NSFW", "description": "Adult (18+) channel listed in the Telegram Register adult category.", "member_count": 87163, "category": "adult" }, { "username": "funny_videos_memes_clips_kaotic", "title": "Funny Videos | Viral Clips | Humor", "description": "Funny videos and memes.", "member_count": 87004, "category": "videos-media" }, { "username": "league_premier", "title": "Premier League", "description": "News on every Premier League game.", "member_count": 86560, "category": "lifestyle", "lang": "en", "country_code": "GB" }, { "username": "futanarihentai_r", "title": "ACG hentai", "description": "Adult (18+) channel listed in the Telegram Register adult category.", "member_count": 86526, "category": "adult" }, { "username": "yct_ss", "title": "Singing Hall ASMR", "description": "Adult (18+) channel listed in the Telegram Register adult category.", "member_count": 85638, "category": "adult" }, { "username": "SlangWords", "title": "English Slang Words", "description": "English slang words and terms.", "member_count": 85438, "category": "education" }, { "username": "onlylatinaaas", "title": "only latinas", "description": "Adult (18+) channel listed in the Telegram Register adult category.", "member_count": 85227, "category": "adult" }, { "username": "GayPornsCh", "title": "Gay Adult Channel", "description": "Adult (18+) channel listed in the Telegram Register adult category.", "member_count": 85216, "category": "adult" }, { "username": "NewThots", "title": "New Thots", "description": "Adult (18+) channel listed in the Telegram Register adult category.", "member_count": 85189, "category": "adult" }, { "username": "xvideoa", "title": "XVIDEOSS 18+", "description": "Adult (18+) channel listed in the Telegram Register adult category.", "member_count": 84801, "category": "adult" }, { "username": "DemonMikaFans", "title": "Demon Mika", "description": "Adult (18+) channel listed in the Telegram Register adult category.", "member_count": 83981, "category": "adult" }, { "username": "memee", "title": "Memee | Memes", "description": "Memes channel.", "member_count": 83938, "category": "videos-media" }, { "username": "aomhentaiheaven", "title": "Free Hentai Channel", "description": "Adult (18+) channel listed in the Telegram Register adult category.", "member_count": 83904, "category": "adult" }, { "username": "kucoin_news", "title": "KuCoin Announcement", "description": "Official KuCoin announcement channel for listings, campaigns, product updates and platform notices.", "member_count": 81510, "category": "crypto-trading", "lang": "en" }, { "username": "Nakamoto_Signals", "title": "Nakamoto Signals", "description": "Structured trade setups and signals.", "member_count": 80935, "category": "crypto-trading" }, { "username": "tcgforyou", "title": "Trading Crypto Guide", "description": "Technical and fundamental analysis.", "member_count": 72578, "category": "crypto-trading" }, { "username": "pilot3ainews", "title": "Pilot3 AI Official Announcements", "description": "Pilot3 AI official announcements.", "member_count": 71167, "category": "tech-ai" }, { "username": "powerloot", "title": "PowerLoot - Loot Deals & Offers", "description": "India price-drop and loot deals on Flipkart, Ajio, Myntra and more.", "member_count": 70400, "category": "deals-offers" }, { "username": "cryptocurrency_media", "title": "CRYPTO NEWS", "description": "Real-time crypto news since 2017.", "member_count": 69252, "category": "crypto-trading" }, { "username": "bnbchain", "title": "BNB Chain", "description": "BNB Chain official channel.", "member_count": 68735, "category": "crypto-trading" }, { "username": "OnlyFinance_Pro", "title": "Only Finance", "description": "Global finance: macro, central banks and liquidity.", "member_count": 66162, "category": "crypto-trading" }, { "username": "ieofficial", "title": "Interesting Engineering", "description": "Community for lovers of engineering, technology and science.", "member_count": 64890, "category": "tech-ai" }, { "username": "utopianleaks", "title": "Utopian Leaks", "description": "Adults-only (18+) public channel.", "member_count": 64550, "category": "adult" }, { "username": "ChartsSignalsTrading", "title": "Charts Signals Trading", "description": "Technical analysis and trade setups.", "member_count": 61812, "category": "crypto-trading" }, { "username": "EnglishDaybyDay", "title": "Advanced English Language", "description": "Advanced English language learning channel.", "member_count": 61670, "category": "education" }, { "username": "cryptonewss_eng", "title": "Crypto News", "description": "Short breaking crypto news posts.", "member_count": 59940, "category": "crypto-trading" }, { "username": "add_up", "title": "AddUp", "description": "AddUp community channel.", "member_count": 58658, "category": "community" }, { "username": "newlistingsfeed", "title": "New Listings Feed", "description": "New exchange listings feed.", "member_count": 58623, "category": "crypto-trading" }, { "username": "BitcoinInsightsDaily", "title": "Bitcoin Insights", "description": "Bitcoin as a macro asset: structure and liquidity.", "member_count": 57690, "category": "crypto-trading" }, { "username": "videoviralhq", "title": "video viral", "description": "Latest viral video collection.", "member_count": 56920, "category": "videos-media" }, { "username": "globaltechfamily", "title": "Global Tech Group", "description": "Global technology community channel.", "member_count": 56562, "category": "tech-ai" }, { "username": "cryptoquant_official", "title": "CryptoQuant", "description": "Exchange flows and on-chain alerts.", "member_count": 55182, "category": "crypto-trading" }, { "username": "inter", "title": "inter", "description": "Official Telegram channel of FC Internazionale Milano (Inter), with match and club updates.", "member_count": 53762, "category": "lifestyle", "lang": "it", "country_code": "IT" }, { "username": "Therealdrprofit", "title": "Dr.Profit", "description": "Bitcoin trading and analysis.", "member_count": 53065, "category": "crypto-trading" }, { "username": "classic_adult_films", "title": "Classic Porn 18+", "description": "Adults-only (18+) public channel.", "member_count": 52520, "category": "adult" }, { "username": "memeupnow", "title": "Meme Up", "description": "Memes and entertainment channel.", "member_count": 50308, "category": "entertainment" }, { "username": "BlackBlockMarkets", "title": "Black Block Markets", "description": "How capital moves across crypto markets.", "member_count": 47858, "category": "crypto-trading" }, { "username": "tether", "title": "Tether", "description": "Official Tether channel with company news, USDt stablecoin updates, investments and product announcements.", "member_count": 47779, "category": "crypto-trading", "lang": "en" }, { "username": "ilpost_official", "title": "il Post", "description": "Official Telegram channel of Italian publication il Post, with its news stories in sequence.", "member_count": 47654, "category": "news-updates", "lang": "it", "country_code": "IT" }, { "username": "cryptoresearch", "title": "Crypto Research", "description": "Crypto news and research on markets, regulation and technology.", "member_count": 46947, "category": "crypto-trading" }, { "username": "guardian", "title": "The Guardian", "description": "Latest coverage of the Russia-Ukraine war from The Guardian (UK).", "member_count": 45277, "category": "news-updates", "lang": "en", "country_code": "GB" }, { "username": "cryptonear", "title": "NEAR Protocol Official", "description": "Official NEAR Protocol community. NEAR is an open source platform for creators, communities and financial markets.", "member_count": 44261, "category": "crypto-trading", "lang": "en" }, { "username": "publicainews", "title": "PublicAI Announcements", "description": "PublicAI official announcements.", "member_count": 43711, "category": "tech-ai" }, { "username": "glassnode", "title": "Glassnode", "description": "On-chain market intelligence.", "member_count": 43706, "category": "crypto-trading" }, { "username": "joinfunporn", "title": "Porn Gallery", "description": "Adult gallery channel for users 18 and over.", "member_count": 43624, "category": "adult" }, { "username": "foreignagentintel", "title": "Foreign Agent Intel", "description": "Foreign affairs and intelligence news.", "member_count": 43515, "category": "news-updates" }, { "username": "Videos_funny_memes_gifs_english", "title": "Funny Videos", "description": "Funny videos, memes and GIFs in English.", "member_count": 43378, "category": "videos-media" }, { "username": "PL_PremierLeague", "title": "Premier League \u{1F3C6}", "description": "Premier League news, stats and transfer updates.", "member_count": 41271, "category": "lifestyle", "lang": "en", "country_code": "GB" }, { "username": "venomfrogsnews", "title": "Venom Frogs News", "description": "Venom Frogs game news.", "member_count": 41177, "category": "gaming" }, { "username": "Bitunix_Trades", "title": "Bitunix Trading Signals", "description": "Long and short signals for BTC, ETH and altcoins.", "member_count": 40899, "category": "crypto-trading" }, { "username": "shirogane_sama_cosplay", "title": "Shirogane-sama Cosplay", "description": "Adult cosplay channel for users 18 and over.", "member_count": 40536, "category": "adult" }, { "username": "YDCCommunity", "title": "YDC Sports Community", "description": "US sports community channel with free picks and betting insights across NFL, NBA, MLB and NHL.", "member_count": 40324, "category": "lifestyle", "lang": "en", "country_code": "US" }, { "username": "fatpigsignals", "title": "Fat Pig Signals", "description": "Trading studies and analysis.", "member_count": 40019, "category": "crypto-trading" }, { "username": "polygonofficial", "title": "Polygon Official Community", "description": "Official Polygon community. Polygon offers secure, fast, affordable and energy-efficient Ethereum scaling solutions for Web3 developers.", "member_count": 39763, "category": "crypto-trading", "lang": "en" }, { "username": "learn2tradenews", "title": "Learn 2 Trade", "description": "Pro trading news, trade alerts and technical analysis.", "member_count": 37289, "category": "crypto-trading" }, { "username": "repubblica", "title": "la Repubblica", "description": "Official channel of Italian national newspaper la Repubblica, sharing headlines and links to its reporting.", "member_count": 37052, "category": "news-updates", "lang": "it", "country_code": "IT" }, { "username": "lookonchain", "title": "Lookonchain", "description": "Official Lookonchain group tracking whale wallets, smart money and on-chain moves.", "member_count": 36632, "category": "crypto-trading", "lang": "en" }, { "username": "apod_telegram", "title": "NASA's Astronomy Picture of the Day", "description": "NASA APOD: a different astronomy image every day.", "member_count": 36413, "category": "education" }, { "username": "treenewsfeed", "title": "Tree News", "description": "Fast news feed from Tree News.", "member_count": 36355, "category": "crypto-trading" }, { "username": "ChatGPT_by_OpenAI", "title": "Chat GPT", "description": "English AI news and discussion channel covering ChatGPT, OpenAI and wider AI developments.", "member_count": 35613, "category": "tech-ai", "lang": "en", "country_code": "US" }, { "username": "relocateme", "title": "Relocate.Me - Jobs & Moving Abroad", "description": "Jobs abroad and relocation guides.", "member_count": 34861, "category": "education" }, { "username": "summertimesagaguide", "title": "Adult Games", "description": "Adult games channel for users 18 and over.", "member_count": 34347, "category": "adult" }, { "username": "AJENews_Official", "title": "Al Jazeera English", "description": "Your Voice. Your Story. Your Platform.", "member_count": 34201, "category": "news-updates", "lang": "en", "country_code": "QA" }, { "username": "physics", "title": "Physics", "description": "Physics works!", "member_count": 33037, "category": "education" }, { "username": "EngSkills", "title": "Advanced English Skills", "description": "Advanced English skills channel.", "member_count": 32494, "category": "education" }, { "username": "machinelearning_deeplearning", "title": "Artificial Intelligence", "description": "Machine learning and AI free resources: data science, deep learning, Python, TensorFlow and Keras.", "member_count": 32e3, "category": "tech-ai" }, { "username": "bayern_munich", "title": "Bayern Munchen", "description": "English-language Bayern Munich fan channel with club news, transfers and quotes. Not official.", "member_count": 31366, "category": "lifestyle", "lang": "en", "country_code": "DE" }, { "username": "fantasy_epl", "title": "Fantasy Premier League", "description": "Fantasy Premier League (FPL) tips, stats and Gameweek updates.", "member_count": 31e3, "category": "lifestyle", "lang": "en", "country_code": "GB" }, { "username": "pumpfun", "title": "Pump.fun", "description": "Official Pump.fun channel. Launch a coin that is instantly tradeable in one click for free.", "member_count": 30878, "category": "crypto-trading", "lang": "en" }, { "username": "fin_watch", "title": "Stock News", "description": "Stock market and finance news.", "member_count": 30872, "category": "news-updates" }, { "username": "changiairport", "title": "Travel & Lifestyle Deals by Changi!", "description": "Official Changi Airport account for travel, shopping and dining deals.", "member_count": 30803, "category": "lifestyle" }, { "username": "bbcLEn", "title": "BBC Learning English", "description": "BBC Learning English lessons.", "member_count": 29651, "category": "education" }, { "username": "coinswitch_updates", "title": "CoinSwitch Updates", "description": "CoinSwitch official updates.", "member_count": 28649, "category": "crypto-trading" }, { "username": "France24_en", "title": "FRANCE 24 English", "description": "The French international news channel live 24/7 from Paris.", "member_count": 28639, "category": "news-updates" }, { "username": "telgatherminigamesann", "title": "Telgather Global", "description": "Telgather mini games channel.", "member_count": 28434, "category": "gaming" }, { "username": "Memes_Jokes_English_Funny_Comedy", "title": "Memes and Jokes English", "description": "Daily English memes and jokes.", "member_count": 28150, "category": "entertainment" }, { "username": "Politische_Nachrichten", "title": "Politische Nachrichten \u{1F5DE}", "description": "German political and international news aggregator. FLAG: propaganda-heavy/alternative - forwards RTDE Nachrichten 24/7 and promotes @satellit_de; included because mainstream German news channels at 10k+ on Telegram are scarce.", "member_count": 28005, "category": "news-updates", "lang": "de", "country_code": "DE" }, { "username": "PancakeAnn", "title": "Pancake Announcements", "description": "Official Pancake Announcement Channel. Join community discussion in https://t.me/Pancake_Fi", "member_count": 27739, "category": "crypto-trading", "lang": "en" }, { "username": "raydiumprotocol", "title": "Raydium Protocol", "description": "Official Raydium community. Raydium is building onchain liquidity primitives powering the evolution of DeFi on Solana.", "member_count": 25758, "category": "crypto-trading", "lang": "en" }, { "username": "gooningparadise", "title": "Gooning Paradise", "description": "Adult channel for users 18 and over.", "member_count": 25455, "category": "adult" }, { "username": "shitpost", "title": "Shitpost", "description": "Memes and comedy channel.", "member_count": 25443, "category": "entertainment" }, { "username": "avalancheavax", "title": "Avalanche (Official)", "description": "Official Avalanche community chat for local events, news, ecosystem updates, memes and everything Avalanche.", "member_count": 25431, "category": "crypto-trading", "lang": "en" }, { "username": "cinemaclub18", "title": "Cinema Tharavadu", "description": "Cinema and movie channel.", "member_count": 25334, "category": "videos-media" }, { "username": "gang_wars_game", "title": "Gang Wars Announcement", "description": "Gang Wars game announcements.", "member_count": 25237, "category": "gaming" }, { "username": "CryptoVTrading", "title": "Crypto Trading", "description": "Crypto trades from BTC to altcoins.", "member_count": 25132, "category": "crypto-trading" }, { "username": "xiaomicircleindia", "title": "Xiaomi Circle India", "description": "Xiaomi news and community channel.", "member_count": 24510, "category": "tech-ai" }, { "username": "tourism", "title": "@tourism", "description": "Real world travel without the brochure: prices, people, places, contrasts.", "member_count": 24200, "category": "lifestyle" }, { "username": "the_block_crypto", "title": "The Block | Crypto News Feed", "description": "The Block's official Telegram feed for news articles.", "member_count": 24047, "category": "crypto-trading", "lang": "en", "country_code": "US" }, { "username": "whale_checker", "title": "Whale Checker", "description": "Large USDT and stablecoin transfer alerts.", "member_count": 23176, "category": "crypto-trading" }, { "username": "mcatfam", "title": "Mztacat Fam", "description": "Mztacat community channel.", "member_count": 22316, "category": "community" }, { "username": "unique_labz", "title": "Unique Labz", "description": "Unique Labz technology channel.", "member_count": 22119, "category": "tech-ai" }, { "username": "nba_nfl_mlb_basketball_bets", "title": "NFL | NBA | MLB | Basketball Picks", "description": "American sports picks channel covering NFL, NBA, MLB and basketball.", "member_count": 21944, "category": "lifestyle", "lang": "en", "country_code": "US" }, { "username": "Altcoin_News_Today", "title": "Altcoin News", "description": "Daily altcoin news, market trends and breaking news.", "member_count": 21379, "category": "crypto-trading" }, { "username": "qozij", "title": "Free Anonymous Dating", "description": "Anonymous dating community channel.", "member_count": 21379, "category": "community" }, { "username": "redotpayannouncement", "title": "RedotPay Official Channel", "description": "RedotPay official announcements.", "member_count": 21289, "category": "crypto-trading" }, { "username": "memekingdom_ke", "title": "Meme Kingdom", "description": "Memes and entertainment channel.", "member_count": 20106, "category": "entertainment" }, { "username": "alexanderquinn1", "title": "Alexander Quinn - Ascension Channel", "description": "Alexander Quinn lifestyle and ascension channel.", "member_count": 19801, "category": "lifestyle" }, { "username": "drgroupofficial", "title": "Dr. Edward Group", "description": "Health and wellness channel.", "member_count": 19461, "category": "lifestyle" }, { "username": "combotnews", "title": "Combot News", "description": "Combot news and updates.", "member_count": 18867, "category": "tech-ai" }, { "username": "coingecko", "title": "Coingecko", "description": "Official CoinGecko Telegram group for crypto prices, trending coins and market discussion.", "member_count": 18840, "category": "crypto-trading", "lang": "en" }, { "username": "dailyrealtimenews", "title": "RealTimeNews", "description": "Real time news updates.", "member_count": 18500, "category": "news-updates" }, { "username": "cisco", "title": "Cisco Channel", "description": "Cisco technology channel.", "member_count": 18276, "category": "tech-ai" }, { "username": "iguverse", "title": "IguVerse", "description": "IguVerse gaming channel.", "member_count": 18121, "category": "gaming" }, { "username": "foundconscious", "title": "Found Conscious", "description": "Consciousness and lifestyle channel.", "member_count": 18115, "category": "lifestyle" }, { "username": "hotlive18official", "title": "18HotLive Official NSFW", "description": "Adult live channel for users 18 and over.", "member_count": 18067, "category": "adult" }, { "username": "PumpFun_Trade_Tokens", "title": "PumpFun Trade Tokens", "description": "Pump.fun and Solana memecoin trades.", "member_count": 17945, "category": "crypto-trading" }, { "username": "godailyin", "title": "Go Crypto", "description": "Daily crypto updates channel.", "member_count": 17781, "category": "crypto-trading" }, { "username": "hackenai", "title": "Hacken Club Official Announcements", "description": "Hacken Club official announcements.", "member_count": 17055, "category": "tech-ai" }, { "username": "GrammarCards", "title": "Learn English Grammar", "description": "Learn English grammar with cards.", "member_count": 16205, "category": "education" }, { "username": "HTXGlobalAnnouncementChannel", "title": "HTX Announcements", "description": "Official HTX announcements channel for listings, earn products, campaigns and daily market updates.", "member_count": 15942, "category": "crypto-trading", "lang": "en" }, { "username": "CoinDeskGlobal", "title": "CoinDesk News", "description": "Real-time feed for the most trusted name in crypto news. Official channel for CoinDesk content.", "member_count": 15339, "category": "crypto-trading", "lang": "en", "country_code": "US" }, { "username": "DecryptNews", "title": "Decrypt", "description": "The Information Exchange: news, data and markets all in one place - decrypt.co", "member_count": 15314, "category": "crypto-trading", "lang": "en", "country_code": "US" }, { "username": "CryptoComOfficialAnnouncements", "title": "Crypto.com Announcements Channel", "description": "Official Crypto.com announcements channel for app campaigns, product updates and platform news.", "member_count": 15242, "category": "crypto-trading", "lang": "en" }, { "username": "airdropsdetectives", "title": "Airdrops Detectives", "description": "Crypto airdrop research channel.", "member_count": 14889, "category": "crypto-trading" }, { "username": "prompt", "title": "prompt \u{1F916} AI News", "description": "English AI news channel with short posts on new models, research, tools, industry deals and regulation.", "member_count": 14e3, "category": "tech-ai", "lang": "en", "country_code": "US" }, { "username": "tagesschau24", "title": "Tagesschau", "description": "German national news from Tagesschau (ARD) in German.", "member_count": 13635, "category": "news-updates", "lang": "de", "country_code": "DE" }, { "username": "neuigkeiten_de", "title": "Neuigkeiten\u2755", "description": "German international news channel. FLAG: pro-Russian/propaganda-leaning alternative news (e.g. Zakharova/USAID posts, InfoDefense-linked charity post); included because mainstream German news channels at 10k+ on Telegram are scarce.", "member_count": 12445, "category": "news-updates", "lang": "de", "country_code": "DE" }, { "username": "news_serie_a", "title": "Serie A Supporters", "description": "Italian Serie A football channel with fixtures, final results and transfer news.", "member_count": 12313, "category": "lifestyle", "lang": "it", "country_code": "IT" }, { "username": "Coinglass", "title": "CoinGlass.com", "description": "Professional cryptocurrency derivative data analysis platform.", "member_count": 11098, "category": "crypto-trading" }, { "username": "ispazio", "title": "iSpazio.net", "description": "Official channel of iSpazio.net, Italian Apple news covering iPhone, iPad, Mac and software. Member count is a rounded floor: source states Telegram reach of 11K+ subscribers.", "member_count": 11e3, "category": "tech-ai", "lang": "it", "country_code": "IT" }, { "username": "borussia_dortmund", "title": "Borussia Dortmund", "description": "English-language Borussia Dortmund FC fan page with club news and transfers. Not official.", "member_count": 10404, "category": "lifestyle", "lang": "en", "country_code": "DE" }, { "username": "cryptoslatenews", "title": "CryptoSlate News", "description": "Daily Bitcoin, Macro & Prediction Market News from CryptoSlate.", "member_count": 10019, "category": "crypto-trading", "lang": "en" }, { "username": "testingcatalog", "title": "AI News | TestingCatalog", "description": "Latest AI news on AI agents, model releases, tools, leaks and rumors.", "member_count": 9178, "category": "tech-ai" }, { "username": "violaclub", "title": "English by Viola", "description": "Educational channel devoted to learning English.", "member_count": 8672, "category": "education" }, { "username": "tuttoandroid", "title": "TuttoAndroid & TuttoTech", "description": "Official TuttoAndroid channel for Android and tech news, reviews and videos in Italian. Below the preferred 10k (8,600 measured 2026-12-08).", "member_count": 8600, "category": "tech-ai", "lang": "it", "country_code": "IT" }, { "username": "associated_press_news", "title": "Associated Press Top News AP", "description": "Associated Press top news.", "member_count": 7197, "category": "news-updates" }, { "username": "FashionandLuxuries", "title": "Fashion & lifestyle", "description": "Fashion blog and lifestyle channel.", "member_count": 5940, "category": "lifestyle" }, { "username": "gsmarenablog", "title": "GSMArena", "description": "Channel autoposting updates from GSMArena.", "member_count": 5400, "category": "tech-ai" }, { "username": "techcrunchcom", "title": "TechCrunch", "description": "Startup and technology news.", "member_count": 5367, "category": "tech-ai" }, { "username": "theraspberrypi", "title": "RaspberryPi", "description": "Raspberry Pi (UK) projects, tutorials, hardware and AI/LLM maker news.", "member_count": 3027, "category": "tech-ai", "lang": "en", "country_code": "GB" }, { "username": "foodwanderers", "title": "SG Wanderers - Let's Explore!", "description": "Food, travel and lifestyle experiences in Singapore and Malaysia.", "member_count": 1944, "category": "lifestyle" }, { "username": "heiseonline", "title": "heise online", "description": "German IT/tech and AI news from heise online. Unofficial channel per its description; below the preferred 10k threshold - included as the legitimate German tech option after WELT/SPIEGEL/BILD/Kicker searches found no active 10k+ German tech channel (larger German 'technology' result GrapheneAgenda is vaccine-conspiracy content, excluded).", "member_count": 1770, "category": "tech-ai", "lang": "de", "country_code": "DE" }, { "username": "thevergecom", "title": "The Verge", "description": "The latest tech news about hardware, apps and more.", "member_count": 0, "category": "tech-ai" }, { "username": "BBCWorldoffl", "title": "BBC News (World)", "description": "Global breaking news and international reporting from the BBC World News feed.", "member_count": 0, "category": "news-updates" }, { "username": "EnglishTipsandTools", "title": "English Tips & Tools", "description": "English learning tips and tools.", "member_count": 0, "category": "education" }, { "username": "Ingliztiliuzz", "title": "Improve Your English", "description": "All you need in English: IELTS, grammar and more.", "member_count": 0, "category": "education" }, { "username": "cnalatest", "title": "CNA", "description": "Latest news from CNA, Singapore and Asia.", "member_count": 0, "category": "news-updates" }];
@@ -4735,8 +4344,7 @@ function ensureSeededFromLocal(env) {
     seedPromise = (async () => {
       try {
         const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM channels").first();
-        if ((row?.n ?? 0) >= LOCAL_SEED.length)
-          return;
+        if ((row?.n ?? 0) >= LOCAL_SEED.length) return;
       } catch {
       }
       for (const stmt of MIGRATE_SCHEMA) {
@@ -4745,8 +4353,7 @@ function ensureSeededFromLocal(env) {
       const seedBySlug = /* @__PURE__ */ new Map();
       for (const row of LOCAL_SEED) {
         const slug = row.username.toLowerCase();
-        if (!seedBySlug.has(slug))
-          seedBySlug.set(slug, row);
+        if (!seedBySlug.has(slug)) seedBySlug.set(slug, row);
       }
       const slugs = [...seedBySlug.keys()];
       const existing = /* @__PURE__ */ new Set();
@@ -4755,12 +4362,10 @@ function ensureSeededFromLocal(env) {
         const { results } = await env.DB.prepare(
           `SELECT slug FROM channels WHERE slug IN (${chunk.map(() => "?").join(",")})`
         ).bind(...chunk).all();
-        for (const r of results)
-          existing.add(r.slug);
+        for (const r of results) existing.add(r.slug);
       }
       const missing = slugs.filter((slug) => !existing.has(slug)).map((slug) => seedBySlug.get(slug));
-      if (missing.length === 0)
-        return;
+      if (missing.length === 0) return;
       const nowIso = (/* @__PURE__ */ new Date()).toISOString();
       const inputs = missing.map((r) => {
         const category = CATEGORIES.some((x) => x.slug === r.category) ? r.category : categorize(r.title, r.username, r.description);
@@ -4786,7 +4391,6 @@ function ensureSeededFromLocal(env) {
   }
   return seedPromise;
 }
-__name(ensureSeededFromLocal, "ensureSeededFromLocal");
 
 // src/adult-subcategories.ts
 var ADULT_SUBCATEGORIES = [
@@ -4818,7 +4422,6 @@ var ADULT_SUBCATEGORIES = [
 function adultSubcategoryBySlug(slug) {
   return ADULT_SUBCATEGORIES.find((s) => s.slug === slug);
 }
-__name(adultSubcategoryBySlug, "adultSubcategoryBySlug");
 function matchAdultSubcategory(sub, channels) {
   const matched = [];
   const related = [];
@@ -4828,7 +4431,6 @@ function matchAdultSubcategory(sub, channels) {
   }
   return { matched, related };
 }
-__name(matchAdultSubcategory, "matchAdultSubcategory");
 
 // src/localized.ts
 var LOCALES = [
@@ -4973,15 +4575,12 @@ var LOCALIZED_CATEGORY_SLUGS = [
 function localeByCode(code) {
   return LOCALES.find((l) => l.code === code);
 }
-__name(localeByCode, "localeByCode");
 function isLocalizedCategory(slug) {
   return LOCALIZED_CATEGORY_SLUGS.includes(slug);
 }
-__name(isLocalizedCategory, "isLocalizedCategory");
 function localizedPath(lang, slug) {
   return `/${lang}/category/${slug}`;
 }
-__name(localizedPath, "localizedPath");
 function categoryAlternates(slug, page = 1) {
   const q = page > 1 ? `?page=${page}` : "";
   return [
@@ -4990,7 +4589,6 @@ function categoryAlternates(slug, page = 1) {
     { hreflang: "x-default", path: `/category/${slug}${q}` }
   ];
 }
-__name(categoryAlternates, "categoryAlternates");
 function hubAlternates() {
   return [
     { hreflang: "en", path: "/" },
@@ -4998,7 +4596,6 @@ function hubAlternates() {
     { hreflang: "x-default", path: "/" }
   ];
 }
-__name(hubAlternates, "hubAlternates");
 var LOCALIZED_COPY = {
   es: {
     adult: {
@@ -5202,7 +4799,6 @@ function languageLinks(slug, current, heading) {
   ];
   return `<section class="block prose"><h2>${esc(heading)}</h2><p>${links.join(" \xB7 ")}</p></section>`;
 }
-__name(languageLinks, "languageLinks");
 var PAGE_SIZE = 24;
 var SITEMAP_PAGE_SIZE = 5e4;
 var SITEMAP_MIN_CHANNELS = 5;
@@ -5224,32 +4820,25 @@ function parseTags(channel) {
     return [];
   }
 }
-__name(parseTags, "parseTags");
 function joinUrl(channel) {
-  if (channel.username)
-    return `https://t.me/${channel.username}`;
+  if (channel.username) return `https://t.me/${channel.username}`;
   return channel.invite_link ?? "https://telegram.org";
 }
-__name(joinUrl, "joinUrl");
 function apexDomain(env) {
   const raw2 = (env.SITE_DOMAIN ?? "").trim().toLowerCase();
-  if (!raw2)
-    return null;
+  if (!raw2) return null;
   const host = raw2.replace(/^https?:\/\//, "").split("/")[0].split(":")[0].replace(/\.$/, "").replace(/^www\./, "");
-  if (!host.includes(".") || host === "localhost" || host.endsWith(".localhost"))
-    return null;
+  if (!host.includes(".") || host === "localhost" || host.endsWith(".localhost")) return null;
   return host;
 }
-__name(apexDomain, "apexDomain");
 function createApp(deps = {}) {
   const app2 = new Hono3();
   const fetchFn = deps.fetchFn ?? fetch;
   const now = deps.now ?? (() => /* @__PURE__ */ new Date());
-  const clientFor = /* @__PURE__ */ __name((env) => deps.telegramClient ?? createTelegramClient(env.BOT_TOKEN ?? "", fetchFn), "clientFor");
-  const healMemberCounts = /* @__PURE__ */ __name(async (env, channels) => {
+  const clientFor = (env) => deps.telegramClient ?? createTelegramClient(env.BOT_TOKEN ?? "", fetchFn);
+  const healMemberCounts = async (env, channels) => {
     const zero = channels.filter((ch) => !(ch.member_count > 0) && ch.username);
-    if (zero.length === 0)
-      return channels;
+    if (zero.length === 0) return channels;
     const client = clientFor(env);
     const healed = /* @__PURE__ */ new Map();
     await Promise.all(zero.map(async (ch) => {
@@ -5263,7 +4852,7 @@ function createApp(deps = {}) {
       }
     }));
     return channels.map((ch) => healed.has(ch.id) ? { ...ch, member_count: healed.get(ch.id) } : ch);
-  }, "healMemberCounts");
+  };
   app2.use("*", async (c, next) => {
     const original = c.env;
     c.env = { ...resolveEnv(original), D1_ORIGINAL: original.DB };
@@ -5290,36 +4879,32 @@ function createApp(deps = {}) {
     await next();
   });
   app2.use("*", async (c, next) => {
-    if (c.req.method !== "GET" || c.req.path.startsWith("/api/") || c.req.path.startsWith("/auth/") || ["/login", "/signup", "/dashboard"].includes(c.req.path) || (c.req.header("cookie") ?? "").includes("tg_session="))
-      return next();
+    if (c.req.method !== "GET" || c.req.path.startsWith("/api/") || c.req.path.startsWith("/auth/") || ["/login", "/signup", "/dashboard"].includes(c.req.path) || (c.req.header("cookie") ?? "").includes("tg_session=")) return next();
     const cache = globalThis.caches?.default;
     const reqUrl = new URL(c.req.url);
     const keep = new URLSearchParams();
     for (const k of ["page", "q"]) {
       const v = reqUrl.searchParams.get(k);
-      if (v)
-        keep.set(k, v);
+      if (v) keep.set(k, v);
     }
-    keep.set("__cv", "2");
+    keep.set("__cv", "3");
     const cacheKey = new Request(`${reqUrl.origin}${reqUrl.pathname}?${keep}`);
-    const usable = /* @__PURE__ */ __name(async (r) => {
-      if (!r || r.status !== 200)
-        return null;
+    const unhealedMembers = (text) => text.includes("Members updating") || /(?:>0<|\b0)\s*(?:<span>)?\s*members\b/i.test(text) || text.includes("\u2014<span>members</span>");
+    const usable = async (r) => {
+      if (!r || r.status !== 200) return null;
       try {
         const text = await r.clone().text();
-        if (text.includes("Back shortly"))
-          return null;
+        if (text.includes("Back shortly") || unhealedMembers(text)) return null;
       } catch {
         return null;
       }
       return r;
-    }, "usable");
+    };
     let stale = null;
     if (cache) {
       try {
         const hit = await usable(await cache.match(cacheKey));
-        if (hit)
-          return hit;
+        if (hit) return hit;
         try {
           await cache.delete(cacheKey);
         } catch {
@@ -5336,8 +4921,7 @@ function createApp(deps = {}) {
         } catch {
         }
       }
-      if (stale)
-        return stale;
+      if (stale) return stale;
       throw err;
     }
     if (c.res.status >= 500 && cache) {
@@ -5345,14 +4929,13 @@ function createApp(deps = {}) {
         stale = await usable(await cache.match(cacheKey, { ignoreMethod: true }));
       } catch {
       }
-      if (stale)
-        return stale;
+      if (stale) return stale;
     }
     const cc = c.res.headers.get("cache-control") ?? "";
-    if (c.res.status === 200 && !cc)
-      c.header("cache-control", "public, max-age=300, s-maxage=86400, stale-while-revalidate=86400, stale-if-error=86400");
+    if (c.res.status === 200 && !cc) c.header("cache-control", "public, max-age=300, s-maxage=86400, stale-while-revalidate=86400, stale-if-error=86400");
     if (cache && c.res.status === 200 && !cc.includes("no-store") && !cc.includes("private")) {
       try {
+        if (unhealedMembers(await c.res.clone().text())) return;
         const clone = new Response(c.res.clone().body, c.res);
         clone.headers.set("cache-control", "public, max-age=300, s-maxage=86400, stale-while-revalidate=86400, stale-if-error=86400");
         c.executionCtx.waitUntil(cache.put(cacheKey, clone));
@@ -5369,7 +4952,7 @@ function createApp(deps = {}) {
   });
   app2.get("/healthz", (c) => c.json({ ok: true, service: c.env.SITE_NAME ?? "TGRank" }));
   const brandCache = { "cache-control": "public, max-age=86400, s-maxage=604800" };
-  const svgResponse = /* @__PURE__ */ __name((svg) => new Response(svg, { headers: { "content-type": "image/svg+xml; charset=utf-8", ...brandCache } }), "svgResponse");
+  const svgResponse = (svg) => new Response(svg, { headers: { "content-type": "image/svg+xml; charset=utf-8", ...brandCache } });
   app2.get("/logo.svg", () => svgResponse(LOGO_SVG));
   app2.get("/favicon.svg", () => svgResponse(FAVICON_SVG));
   app2.get("/favicon.ico", () => svgResponse(FAVICON_SVG));
@@ -5383,10 +4966,10 @@ function createApp(deps = {}) {
       headers: { "content-type": "application/manifest+json; charset=utf-8", "cache-control": "public, max-age=86400" }
     })
   );
-  const secureReq = /* @__PURE__ */ __name((c) => new URL(c.req.url).protocol === "https:", "secureReq");
-  const currentUser = /* @__PURE__ */ __name(async (c) => userFromSession(c.env.DB, cookieValue(c.req.header("cookie"), SESSION_COOKIE), now()), "currentUser");
-  const safeNext = /* @__PURE__ */ __name((v) => v && v.startsWith("/") && !v.startsWith("//") ? v : "/dashboard", "safeNext");
-  const loginPage = /* @__PURE__ */ __name((c, opts = {}) => {
+  const secureReq = (c) => new URL(c.req.url).protocol === "https:";
+  const currentUser = async (c) => userFromSession(c.env.DB, cookieValue(c.req.header("cookie"), SESSION_COOKIE), now());
+  const safeNext = (v) => v && v.startsWith("/") && !v.startsWith("//") ? v : "/dashboard";
+  const loginPage = (c, opts = {}) => {
     const env = c.env;
     const siteName = env.SITE_NAME ?? "TGRank";
     const emailReady = Boolean(env.RESEND_API_KEY);
@@ -5422,7 +5005,7 @@ function createApp(deps = {}) {
 ${opts.error ? `<p class="auth-error" role="alert">${esc(opts.error)}</p>` : ""}
 ${opts.sent ? `<p class="auth-ok" role="status">Check your inbox \u2014 we sent you a sign-in link. It expires in 30 minutes.</p>` : ""}
 <a class="auth-google" href="/auth/google?next=${encodeURIComponent(next)}">${googleIcon}<span>Continue with Google</span></a>
-<div class="auth-tg"><script async src="https://telegram.org/js/telegram-widget.js?22" data-telegram-login="${esc(botUser)}" data-size="large" data-radius="10" data-auth-url="${esc(siteOrigin(env))}/auth/telegram" data-request-access="write"><\/script><noscript><a href="https://t.me/${esc(botUser)}" aria-label="Continue with Telegram">${tgIcon}</a></noscript></div>
+<div class="auth-tg"><script async src="https://telegram.org/js/telegram-widget.js?22" data-telegram-login="${esc(botUser)}" data-size="large" data-radius="10" data-auth-url="${esc(siteOrigin(env))}/auth/telegram" data-request-access="write"></script><noscript><a href="https://t.me/${esc(botUser)}" aria-label="Continue with Telegram">${tgIcon}</a></noscript></div>
 <div class="auth-divider"><span>or</span></div>
 <div class="auth-email" id="email">
 ${emailReady ? `<form method="post" action="/auth/email">
@@ -5440,15 +5023,13 @@ ${emailReady ? `<form method="post" action="/auth/email">
       noindex: true,
       narrow: true
     }, body));
-  }, "loginPage");
+  };
   app2.get("/login", async (c) => {
-    if (await currentUser(c))
-      return c.redirect("/dashboard", 302);
+    if (await currentUser(c)) return c.redirect("/dashboard", 302);
     return loginPage(c, { next: c.req.query("next") });
   });
   app2.get("/signup", async (c) => {
-    if (await currentUser(c))
-      return c.redirect("/dashboard", 302);
+    if (await currentUser(c)) return c.redirect("/dashboard", 302);
     return loginPage(c, { next: c.req.query("next") });
   });
   app2.post("/auth/email", async (c) => {
@@ -5478,29 +5059,27 @@ ${link}
 This link expires in 30 minutes and can be used once. If you did not request it, ignore this email.`
       })
     });
-    if (!res.ok)
-      return loginPage(c, { error: "Could not send the email. Please try again.", next });
+    if (!res.ok) return loginPage(c, { error: "Could not send the email. Please try again.", next });
     return loginPage(c, { sent: true, next });
   });
   app2.get("/auth/email/verify", async (c) => {
     const token = c.req.query("token") ?? "";
     const email = token ? await consumeMagicToken(c.env.DB, token, now()) : null;
-    if (!email)
-      return loginPage(c, { error: "That sign-in link expired or was already used. Request a new one." });
+    if (!email) return loginPage(c, { error: "That sign-in link expired or was already used. Request a new one." });
     const user = await upsertUser(c.env.DB, { email }, now().toISOString());
     const session = await createSession(c.env.DB, user.id, now());
     c.header("set-cookie", sessionCookie(session, secureReq(c)));
     return c.redirect(safeNext(c.req.query("next")), 302);
   });
-  const googleRedirectUri = /* @__PURE__ */ __name((c) => {
+  const googleRedirectUri = (c) => {
     const u = new URL(c.req.url);
     const host = u.hostname.replace(/^www\./, "");
     return `${u.protocol}//${host}${u.port ? `:${u.port}` : ""}/auth/google/callback`;
-  }, "googleRedirectUri");
-  const googleCreds = /* @__PURE__ */ __name((env) => ({
+  };
+  const googleCreds = (env) => ({
     id: (env.GOOGLE_CLIENT_ID ?? "").trim(),
     secret: (env.GOOGLE_CLIENT_SECRET ?? "").trim()
-  }), "googleCreds");
+  });
   app2.get("/auth/google", async (c) => {
     const env = c.env;
     const { id, secret } = googleCreds(env);
@@ -5527,10 +5106,10 @@ This link expires in 30 minutes and can be used once. If you did not request it,
     try {
       const env = c.env;
       const { id, secret } = googleCreds(env);
-      const fail = /* @__PURE__ */ __name((stage, detail = "") => {
+      const fail = (stage, detail = "") => {
         console.error("GOOGLE_CALLBACK_ERR:", stage, detail);
         return loginPage(c, { error: "Google sign-in failed. Please try again, or use Telegram/email below." });
-      }, "fail");
+      };
       if (c.req.query("error")) {
         return loginPage(c, { error: "Google sign-in was cancelled. Please try again." });
       }
@@ -5557,23 +5136,19 @@ This link expires in 30 minutes and can be used once. If you did not request it,
           });
           tokenJson = await tokenRes.json().catch(() => ({}));
           tokenOk = tokenRes.ok && Boolean(tokenJson.access_token || tokenJson.id_token);
-          if (!tokenOk && tokenRes.status < 500)
-            break;
+          if (!tokenOk && tokenRes.status < 500) break;
         } catch (err) {
-          if (attempt === 1)
-            return fail("token-network", err instanceof Error ? err.message : "");
+          if (attempt === 1) return fail("token-network", err instanceof Error ? err.message : "");
         }
       }
-      if (!tokenOk)
-        return fail("token", tokenJson.error ?? "no-token");
+      if (!tokenOk) return fail("token", tokenJson.error ?? "no-token");
       let info = tokenJson.id_token ? decodeGoogleIdToken(tokenJson.id_token, id, now()) : null;
       if ((!info?.sub || !info?.email) && tokenJson.access_token) {
         const infoRes = await fetchFn("https://openidconnect.googleapis.com/v1/userinfo", {
           headers: { authorization: `Bearer ${tokenJson.access_token}` }
         });
         const userinfo = await infoRes.json().catch(() => ({}));
-        if (infoRes.ok && userinfo.sub && userinfo.email)
-          info = userinfo;
+        if (infoRes.ok && userinfo.sub && userinfo.email) info = userinfo;
       }
       if (!info?.sub || !info?.email || info.email_verified === false || info.email_verified === "false") {
         return fail("claims", info?.sub ? "no-email" : "no-sub");
@@ -5595,16 +5170,12 @@ This link expires in 30 minutes and can be used once. If you did not request it,
   });
   app2.get("/auth/telegram", async (c) => {
     const env = c.env;
-    if (!env.BOT_TOKEN)
-      return loginPage(c, { error: "Telegram sign-in is not configured yet." });
+    if (!env.BOT_TOKEN) return loginPage(c, { error: "Telegram sign-in is not configured yet." });
     const params = {};
-    for (const [k, v] of Object.entries(c.req.query()))
-      if (typeof v === "string")
-        params[k] = v;
+    for (const [k, v] of Object.entries(c.req.query())) if (typeof v === "string") params[k] = v;
     const ok = await verifyTelegramLogin(params, env.BOT_TOKEN, now());
     const telegramId = Number(params.id ?? 0);
-    if (!ok || !telegramId)
-      return loginPage(c, { error: "Telegram sign-in failed. Please try again." });
+    if (!ok || !telegramId) return loginPage(c, { error: "Telegram sign-in failed. Please try again." });
     const name = [params.first_name, params.last_name].filter(Boolean).join(" ");
     const user = await upsertTelegramUser(env.DB, {
       telegramId,
@@ -5624,8 +5195,7 @@ This link expires in 30 minutes and can be used once. If you did not request it,
   });
   app2.get("/dashboard", async (c) => {
     const user = await currentUser(c);
-    if (!user)
-      return c.redirect("/login?next=/dashboard", 302);
+    if (!user) return c.redirect("/login?next=/dashboard", 302);
     const env = c.env;
     const siteName = env.SITE_NAME ?? "TGRank";
     const saved = await listSavedChannels(env.DB, user.id);
@@ -5655,11 +5225,9 @@ ${saved.length ? channelGrid(saved) : `<p>No saved channels yet. Browse <a href=
     }
     const slug = c.req.param("slug").toLowerCase();
     const user = await currentUser(c);
-    if (!user)
-      return c.redirect(`/login?next=${encodeURIComponent(`/channel/${slug}`)}`, 302);
+    if (!user) return c.redirect(`/login?next=${encodeURIComponent(`/channel/${slug}`)}`, 302);
     const channel = await getChannelBySlug(c.env.DB, slug);
-    if (!channel)
-      return c.notFound();
+    if (!channel) return c.notFound();
     await toggleSavedChannel(c.env.DB, user.id, channel.id, now().toISOString());
     return c.redirect(`/channel/${channel.slug}`, 302);
   });
@@ -5667,7 +5235,7 @@ ${saved.length ? channelGrid(saved) : `<p>No saved channels yet. Browse <a href=
     const env = c.env;
     const siteName = env.SITE_NAME ?? "TGRank";
     const origin = siteOrigin(env);
-    const safe = /* @__PURE__ */ __name(async (fn, fallback) => {
+    const safe = async (fn, fallback) => {
       try {
         return await fn();
       } catch {
@@ -5678,7 +5246,7 @@ ${saved.length ? channelGrid(saved) : `<p>No saved channels yet. Browse <a href=
           return fallback;
         }
       }
-    }, "safe");
+    };
     const [stats, trending, counts, latestPosts, recentlyAdded] = await Promise.all([
       safe(() => siteStats(env.DB), { channels: 0, subscribers: 0, clicks: 0 }),
       safe(() => listTrending(env.DB, 24), []),
@@ -5778,8 +5346,7 @@ ${postList(latestPosts, void 0, { showChannel: true })}
     const origin = siteOrigin(env);
     const slug = c.req.param("slug");
     let channel = await getChannelBySlug(env.DB, slug.toLowerCase());
-    if (!channel || channel.status !== "active")
-      return c.notFound();
+    if (!channel || channel.status !== "active") return c.notFound();
     [channel] = await healMemberCounts(env, [channel]);
     if (slug !== channel.slug) {
       return c.redirect(`/channel/${encodeURIComponent(channel.slug)}${new URL(c.req.url).search}`, 301);
@@ -5943,8 +5510,7 @@ ${channelGrid(related)}
   app2.get("/go/:slug", async (c) => {
     const slug = c.req.param("slug");
     const channel = await getChannelBySlug(c.env.DB, slug.toLowerCase());
-    if (!channel || channel.status !== "active")
-      return c.notFound();
+    if (!channel || channel.status !== "active") return c.notFound();
     if (slug !== channel.slug) {
       return c.redirect(`/go/${encodeURIComponent(channel.slug)}${new URL(c.req.url).search}`, 301);
     }
@@ -5955,8 +5521,7 @@ ${channelGrid(related)}
     const env = c.env;
     const siteName = env.SITE_NAME ?? "TGRank";
     const cat = CATEGORIES.find((x) => x.slug === c.req.param("slug"));
-    if (!cat)
-      return c.notFound();
+    if (!cat) return c.notFound();
     const page = Math.max(1, Number(c.req.query("page") ?? 1) || 1);
     const [channels, total] = await Promise.all([
       listByCategory(env.DB, cat.slug, PAGE_SIZE, (page - 1) * PAGE_SIZE),
@@ -6045,8 +5610,7 @@ ${pager(`/category/${cat.slug}`, page, totalPages)}${guide}`;
     const env = c.env;
     const siteName = env.SITE_NAME ?? "TGRank";
     const sub = adultSubcategoryBySlug(c.req.param("sub"));
-    if (!sub)
-      return c.notFound();
+    if (!sub) return c.notFound();
     const all = await listByCategory(env.DB, "adult", 100, 0);
     const { matched, related } = matchAdultSubcategory(sub, all);
     const shown = matched.length ? matched : all.slice(0, 12);
@@ -6104,8 +5668,7 @@ ${faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join("")}
     const env = c.env;
     const siteName = env.SITE_NAME ?? "TGRank";
     const locale = localeByCode(c.req.param("lang"));
-    if (!locale)
-      return c.notFound();
+    if (!locale) return c.notFound();
     const counts = await categoryCounts(env.DB);
     const cards = LOCALIZED_CATEGORY_SLUGS.map((slug) => {
       const copy = LOCALIZED_COPY[locale.code][slug];
@@ -6136,10 +5699,9 @@ ${faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join("")}
     const siteName = env.SITE_NAME ?? "TGRank";
     const locale = localeByCode(c.req.param("lang"));
     const slug = c.req.param("slug");
-    if (!locale || !isLocalizedCategory(slug))
-      return c.notFound();
+    if (!locale || !isLocalizedCategory(slug)) return c.notFound();
     const copy = LOCALIZED_COPY[locale.code][slug];
-    const fill = /* @__PURE__ */ __name((t) => t.replaceAll("{site}", siteName), "fill");
+    const fill = (t) => t.replaceAll("{site}", siteName);
     const page = Math.max(1, Number(c.req.query("page") ?? 1) || 1);
     const [channels, total] = await Promise.all([
       listByCategory(env.DB, slug, PAGE_SIZE, (page - 1) * PAGE_SIZE),
@@ -6201,8 +5763,7 @@ ${languageLinks(slug, locale.code, locale.ui.otherLanguages)}` : ""}`;
       listByTag(env.DB, tag, PAGE_SIZE, (page - 1) * PAGE_SIZE),
       countByTag(env.DB, tag)
     ]);
-    if (total === 0)
-      return c.notFound();
+    if (total === 0) return c.notFound();
     const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
     const pillar = channels.length ? categoryBySlug(channels[0].category) : null;
     const body = `
@@ -6266,8 +5827,7 @@ ${posts.length ? postList(posts, void 0, { showChannel: true }) : `<div class="r
     const siteName = env.SITE_NAME ?? "TGRank";
     const code = c.req.param("code").toLowerCase();
     const country = COUNTRIES[code];
-    if (!country)
-      return c.notFound();
+    if (!country) return c.notFound();
     const page = Math.max(1, Number(c.req.query("page") ?? 1) || 1);
     const [channels, total] = await Promise.all([
       listByCountry(env.DB, code, PAGE_SIZE, (page - 1) * PAGE_SIZE),
@@ -6309,7 +5869,7 @@ ${pager(`/country/${code}`, page, totalPages)}`;
       )
     );
   });
-  const listPage = /* @__PURE__ */ __name((kind) => async (c) => {
+  const listPage = (kind) => async (c) => {
     const env = c.env;
     const siteName = env.SITE_NAME ?? "TGRank";
     const listed = kind === "trending" ? await listTrending(env.DB, 48) : await listNewest(env.DB, 48);
@@ -6337,7 +5897,7 @@ ${pager(`/country/${code}`, page, totalPages)}`;
         body
       )
     );
-  }, "listPage");
+  };
   app2.get("/trending", listPage("trending"));
   app2.get("/new", listPage("new"));
   app2.get("/reports/trending", async (c) => {
@@ -6485,7 +6045,7 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
       )
     );
   });
-  const guidePage = /* @__PURE__ */ __name(async (c, slug) => {
+  const guidePage = async (c, slug) => {
     const env = c.env;
     const siteName = env.SITE_NAME ?? "TGRank";
     const origin = siteOrigin(env);
@@ -6495,13 +6055,13 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
       listByCategory(env.DB, "news-updates", 5, 0),
       siteStats(env.DB)
     ]);
-    const pick = /* @__PURE__ */ __name(async (s) => {
+    const pick = async (s) => {
       const ch = await getChannelBySlug(env.DB, s);
       return ch && ch.status === "active" ? ch : null;
-    }, "pick");
+    };
     const wg = await pick("watcherguru");
     const ct = await pick("cointelegraph");
-    const chLink = /* @__PURE__ */ __name((ch, fallback) => ch ? `<a href="/channel/${esc(ch.slug)}">${esc(ch.title)}</a>${ch.username ? ` <span class="handle">@${esc(ch.username)}</span>` : ""} \u2014 ${ch.member_count.toLocaleString("en-US")} members` : fallback, "chLink");
+    const chLink = (ch, fallback) => ch ? `<a href="/channel/${esc(ch.slug)}">${esc(ch.title)}</a>${ch.username ? ` <span class="handle">@${esc(ch.username)}</span>` : ""} \u2014 ${ch.member_count.toLocaleString("en-US")} members` : fallback;
     const topCrypto = crypto2.slice(0, 5).map((ch) => `<li>${chLink(ch, esc(ch.title))}</li>`).join("");
     let title = "", description = "", body = "";
     if (slug === "best-crypto-news-telegram-channels") {
@@ -6548,8 +6108,7 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
 <li>Open your new listing page and copy the <strong>Listed on ${esc(siteName)}</strong> link into your Telegram channel bio and website.</li>
 </ol>
 <p>Counts, title, description and avatar refresh automatically. Remove the bot from admins and the listing deactivates. Start on the <a href="/submit">submit page</a>, then see where you rank on <a href="/trending">trending</a>. Example listings: ${chLink(wg, "Watcher Guru")} and ${chLink(news[0] ?? null, "top news channels")}.</p>`;
-    } else
-      return c.notFound();
+    } else return c.notFound();
     const faqs = [
       ["How do I verify a Telegram channel is official?", "Compare the exact @username character by character, check subscriber count and recent posts on its TGRank listing, and run it through the copycat checker before joining."],
       ["Does TGRank sell ranking positions?", "No. Rankings use recorded member counts only, refreshed from Telegram. There are no paid placements and growth is never estimated."],
@@ -6567,7 +6126,7 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
         breadcrumbJsonLd(env, [{ name: "Home", path: "/" }, { name: "Guides", path: "/guides" }, { name: title.replace(/ \| .*$/, ""), path: "/guides/" + slug }])
       ]
     }, body));
-  }, "guidePage");
+  };
   app2.get("/guides", (c) => {
     const env = c.env;
     const siteName = env.SITE_NAME ?? "TGRank";
@@ -6589,8 +6148,7 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
       const ch = await getChannelBySlug(env.DB, q);
       const similar = await searchChannels(env.DB, q, 6);
       result = ch && ch.status === "active" ? `<p><strong>Verified in ${esc(siteName)}:</strong> <a href="/channel/${esc(ch.slug)}">${esc(ch.title)} @${esc(ch.username ?? ch.slug)}</a> \u2014 ${ch.member_count.toLocaleString("en-US")} members.</p>` : `<p><strong>Not found in ${esc(siteName)}.</strong> Check exact @username before trusting.</p>`;
-      if (similar.length)
-        result += `<h2>Similar handles</h2><ul>${similar.map((x) => `<li><a href="/channel/${esc(x.slug)}">${esc(x.title)} @${esc(x.username ?? x.slug)}</a></li>`).join("")}</ul>`;
+      if (similar.length) result += `<h2>Similar handles</h2><ul>${similar.map((x) => `<li><a href="/channel/${esc(x.slug)}">${esc(x.title)} @${esc(x.username ?? x.slug)}</a></li>`).join("")}</ul>`;
     }
     const body = `<nav class="crumbs"><a href="/">Home</a> / Tools / Copycat Checker</nav><h1>Telegram Copycat & Verified Channel Checker</h1><p>Enter a @username to check if it is verified in ${esc(siteName)}.</p><form method="get"><input name="q" value="${esc(q)}" placeholder="@username" required><button>Check</button></form>${result}<h2>4-point scam checklist</h2><ol><li>Exact @username match</li><li>Subscriber count and age</li><li>Public username, regular posts</li><li>Never share login code or seed phrase</li></ol><p><a href="/guides/verify-official-telegram-channel-vs-copycat">Full copycat guide</a></p>`;
     return c.html(layout(env, { title: "Telegram Copycat Checker | " + siteName, description: "Check if a Telegram @username is verified in TGRank and spot copycat scam channels before joining.", path: "/tools/copycat-checker" }, body));
@@ -6684,69 +6242,62 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
       )
     );
   }
-  const avatarCacheHeaders = /* @__PURE__ */ __name((_nsfw) => ({
+  const avatarCacheHeaders = (_nsfw) => ({
     "cache-control": "public, max-age=604800, s-maxage=604800, immutable"
-  }), "avatarCacheHeaders");
-  const fallbackSvg = /* @__PURE__ */ __name((initial, _nsfw = false) => new Response(
+  });
+  const fallbackSvg = (initial, _nsfw = false) => new Response(
     `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><rect width="160" height="160" rx="80" fill="#229ED9"/><text x="50%" y="54%" font-family="system-ui,sans-serif" font-size="72" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="middle">${esc(initial)}</text></svg>`,
     // Short cache only: a monogram must never stick for 7 days after the
     // real photo becomes reachable (adult blank-avatar bug, 2026-12-30).
     { headers: { "content-type": "image/svg+xml", "cache-control": "public, max-age=300, s-maxage=300" } }
-  ), "fallbackSvg");
-  const cachePut = /* @__PURE__ */ __name(async (c, response) => {
+  );
+  const cachePut = async (c, response) => {
     try {
       const cache = globalThis.caches?.default;
-      if (cache)
-        await cache.put(c.req.raw, response.clone());
+      if (cache) await cache.put(c.req.raw, response.clone());
     } catch {
     }
-  }, "cachePut");
-  const cacheMatch = /* @__PURE__ */ __name(async (c) => {
+  };
+  const cacheMatch = async (c) => {
     try {
       const cache = globalThis.caches?.default;
       return cache ? await cache.match(c.req.raw) ?? null : null;
     } catch {
       return null;
     }
-  }, "cacheMatch");
-  const serveAvatarBytes = /* @__PURE__ */ __name(async (c, upstream, nsfw) => {
+  };
+  const serveAvatarBytes = async (c, upstream, nsfw) => {
     const type = upstream.headers.get("content-type") ?? "";
-    if (!type.startsWith("image/"))
-      throw new Error(`avatar upstream not image: ${type}`);
+    if (!type.startsWith("image/")) throw new Error(`avatar upstream not image: ${type}`);
     const body = await upstream.arrayBuffer();
-    if (body.byteLength === 0)
-      throw new Error("avatar upstream empty");
+    if (body.byteLength === 0) throw new Error("avatar upstream empty");
     const res = new Response(body, {
       headers: { "content-type": upstream.headers.get("content-type") ?? "image/jpeg", ...avatarCacheHeaders(nsfw) }
     });
     await cachePut(c, res);
     return res;
-  }, "serveAvatarBytes");
-  const avatarByFileId = /* @__PURE__ */ __name(async (c, fileId, nsfw) => {
+  };
+  const avatarByFileId = async (c, fileId, nsfw) => {
     if (fileId.startsWith("fallback-")) {
       return fallbackSvg(fileId.replace("fallback-", "").replace(/\.svg$/, "").slice(0, 2).toUpperCase() || "T", nsfw);
     }
     const hit = await cacheMatch(c);
-    if (hit)
-      return hit;
+    if (hit) return hit;
     try {
       const client = clientFor(c.env);
       const { file_path } = await client.getFile(fileId);
       const upstream = await fetchFn(`https://api.telegram.org/file/bot${c.env.BOT_TOKEN ?? ""}/${file_path}`);
-      if (!upstream.ok || !upstream.body)
-        throw new Error("avatar fetch failed");
+      if (!upstream.ok || !upstream.body) throw new Error("avatar fetch failed");
       return await serveAvatarBytes(c, upstream, nsfw);
     } catch {
       return fallbackSvg("T", nsfw);
     }
-  }, "avatarByFileId");
-  const avatarByUsername = /* @__PURE__ */ __name(async (c, raw2, nsfw) => {
+  };
+  const avatarByUsername = async (c, raw2, nsfw) => {
     const username = decodeURIComponent(raw2).replace(/\.jpg$/, "");
-    if (!/^[A-Za-z0-9_]{3,64}$/.test(username))
-      return fallbackSvg("T");
+    if (!/^[A-Za-z0-9_]{3,64}$/.test(username)) return fallbackSvg("T");
     const hit = await cacheMatch(c);
-    if (hit)
-      return hit;
+    if (hit) return hit;
     try {
       const client = clientFor(c.env);
       const chat = await client.getChat(`@${username}`);
@@ -6754,8 +6305,7 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
       if (fileId) {
         const { file_path } = await client.getFile(fileId);
         const upstream = await fetchFn(`https://api.telegram.org/file/bot${c.env.BOT_TOKEN ?? ""}/${file_path}`);
-        if (upstream.ok && upstream.body)
-          return await serveAvatarBytes(c, upstream, nsfw);
+        if (upstream.ok && upstream.body) return await serveAvatarBytes(c, upstream, nsfw);
       }
     } catch {
     }
@@ -6764,31 +6314,29 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
         const page = await fetchFn(pageUrl, {
           headers: { "user-agent": "Mozilla/5.0 (compatible; TGRankBot/1.0; +https://tgrank.xyz)", accept: "text/html" }
         });
-        if (!page.ok)
-          continue;
+        if (!page.ok) continue;
         const html = await page.text();
         const m = html.match(/<meta property="og:image" content="([^"]+)"/) ?? html.match(/<meta content="([^"]+)" property="og:image"/) ?? html.match(/class="tgme_page_photo_image"[^>]*src="([^"]+)"/) ?? html.match(/<img[^>]*class="[^"]*tgme_page_photo_image[^"]*"[^>]*src="([^"]+)"/);
         const imgUrl = m?.[1]?.replace(/&amp;/g, "&");
         if (imgUrl?.startsWith("https://") && !imgUrl.includes("telegram.org/img/")) {
           const upstream = await fetchFn(imgUrl);
-          if (upstream.ok && upstream.body)
-            return await serveAvatarBytes(c, upstream, nsfw);
+          if (upstream.ok && upstream.body) return await serveAvatarBytes(c, upstream, nsfw);
         }
       } catch {
       }
     }
     return fallbackSvg(username.slice(0, 1).toUpperCase(), nsfw);
-  }, "avatarByUsername");
+  };
   app2.get("/media/avatar/:fileId", (c) => avatarByFileId(c, decodeURIComponent(c.req.param("fileId")), false));
   app2.get("/media/avatar-nsfw/:fileId", (c) => avatarByFileId(c, decodeURIComponent(c.req.param("fileId")), true));
   app2.get("/media/avatar-user/:username", (c) => avatarByUsername(c, c.req.param("username"), false));
   app2.get("/media/avatar-nsfw-user/:username", (c) => avatarByUsername(c, c.req.param("username"), true));
-  const xml = /* @__PURE__ */ __name((body, contentType = "application/xml; charset=utf-8") => new Response(body, { headers: { "content-type": contentType, "cache-control": "public, max-age=300, s-maxage=86400, stale-while-revalidate=86400, stale-if-error=86400" } }), "xml");
-  const lastmod = /* @__PURE__ */ __name((iso) => iso ? `<lastmod>${esc(iso)}</lastmod>` : "", "lastmod");
+  const xml = (body, contentType = "application/xml; charset=utf-8") => new Response(body, { headers: { "content-type": contentType, "cache-control": "public, max-age=300, s-maxage=86400, stale-while-revalidate=86400, stale-if-error=86400" } });
+  const lastmod = (iso) => iso ? `<lastmod>${esc(iso)}</lastmod>` : "";
   const XHTML_NS = "http://www.w3.org/1999/xhtml";
-  const urlEntry = /* @__PURE__ */ __name((origin, path, lm, alternates) => `<url><loc>${origin}${path}</loc>${lastmod(lm)}${(alternates ?? []).map((a) => `<xhtml:link rel="alternate" hreflang="${a.hreflang}" href="${origin}${a.path}"/>`).join("")}</url>`, "urlEntry");
-  const localizedSitemapUrls = /* @__PURE__ */ __name((origin, counts, lms) => LOCALIZED_CATEGORY_SLUGS.filter((slug) => (counts.get(slug) ?? 0) >= SITEMAP_MIN_CHANNELS).flatMap((slug) => LOCALES.map((l) => urlEntry(origin, localizedPath(l.code, slug), lms.get(slug), categoryAlternates(slug)))), "localizedSitemapUrls");
-  const flatSitemap = /* @__PURE__ */ __name(async (c) => {
+  const urlEntry = (origin, path, lm, alternates) => `<url><loc>${origin}${path}</loc>${lastmod(lm)}${(alternates ?? []).map((a) => `<xhtml:link rel="alternate" hreflang="${a.hreflang}" href="${origin}${a.path}"/>`).join("")}</url>`;
+  const localizedSitemapUrls = (origin, counts, lms) => LOCALIZED_CATEGORY_SLUGS.filter((slug) => (counts.get(slug) ?? 0) >= SITEMAP_MIN_CHANNELS).flatMap((slug) => LOCALES.map((l) => urlEntry(origin, localizedPath(l.code, slug), lms.get(slug), categoryAlternates(slug))));
+  const flatSitemap = async (c) => {
     const origin = siteOrigin(c.env);
     const [rows, counts, catLm, countryCounts2, countryLm, tagStats, maxUpdated] = await Promise.all([
       sitemapChannels(c.env.DB, 45e3, 0),
@@ -6818,7 +6366,7 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="${XHTML_NS}">
 ${urls.join("\n")}
 </urlset>`);
-  }, "flatSitemap");
+  };
   app2.get("/sitemap.xml", (c) => c.redirect("/sitemap-main.xml", 301));
   app2.get("/sitemap-main.xml", flatSitemap);
   app2.get("/sitemap-static.xml", async (c) => {
@@ -7022,21 +6570,18 @@ ${items}
     }
     return c.notFound();
   });
-  const adminAuth = /* @__PURE__ */ __name((c) => {
+  const adminAuth = (c) => {
     const secret = c.env.TELEGRAM_WEBHOOK_SECRET;
-    if (!secret)
-      return c.json({ ok: false, error: "admin secret not configured" }, 503);
+    if (!secret) return c.json({ ok: false, error: "admin secret not configured" }, 503);
     if (c.req.header("x-admin-secret") !== secret) {
       return c.json({ ok: false, error: "unauthorized" }, 401);
     }
-    if (!c.env.BOT_TOKEN)
-      return c.json({ ok: false, error: "bot token not configured" }, 503);
+    if (!c.env.BOT_TOKEN) return c.json({ ok: false, error: "bot token not configured" }, 503);
     return null;
-  }, "adminAuth");
+  };
   app2.get("/api/admin/webhook-info", async (c) => {
     const denied = adminAuth(c);
-    if (denied)
-      return denied;
+    if (denied) return denied;
     try {
       const webhook = await getWebhookInfoSanitized(c.env.BOT_TOKEN, fetchFn);
       return c.json({ ok: true, webhook });
@@ -7049,8 +6594,7 @@ ${items}
   });
   app2.post("/api/admin/setup-webhook", async (c) => {
     const denied = adminAuth(c);
-    if (denied)
-      return denied;
+    if (denied) return denied;
     try {
       const { before, after, verified } = await setupWebhook(
         c.env.BOT_TOKEN,
@@ -7091,8 +6635,7 @@ ${items}
   app2.post("/api/admin/seed", async (c) => {
     const env = c.env;
     const secret = env.TELEGRAM_WEBHOOK_SECRET;
-    if (!secret)
-      return c.json({ ok: false, error: "admin secret not configured" }, 503);
+    if (!secret) return c.json({ ok: false, error: "admin secret not configured" }, 503);
     if (c.req.header("x-admin-secret") !== secret) {
       return c.json({ ok: false, error: "unauthorized" }, 401);
     }
@@ -7102,10 +6645,8 @@ ${items}
     } catch {
       return c.json({ ok: false, error: "invalid json" }, 400);
     }
-    if (!Array.isArray(body))
-      return c.json({ ok: false, error: "body must be a JSON array" }, 400);
-    if (body.length > 500)
-      return c.json({ ok: false, error: "max 500 channels per request" }, 400);
+    if (!Array.isArray(body)) return c.json({ ok: false, error: "body must be a JSON array" }, 400);
+    if (body.length > 500) return c.json({ ok: false, error: "max 500 channels per request" }, 400);
     const nowIso = now().toISOString();
     let skipped = 0;
     const inputs = [];
@@ -7140,26 +6681,23 @@ ${items}
     const { inserted, updated } = await seedChannelsBatch(env.DB, inputs, nowIso);
     return c.json({ ok: true, inserted, updated, skipped, total: inserted + updated });
   });
-  const adminSecretAuth = /* @__PURE__ */ __name((c) => {
+  const adminSecretAuth = (c) => {
     const secret = c.env.TELEGRAM_WEBHOOK_SECRET;
-    if (!secret)
-      return c.json({ ok: false, error: "admin secret not configured" }, 503);
+    if (!secret) return c.json({ ok: false, error: "admin secret not configured" }, 503);
     if (c.req.header("x-admin-secret") !== secret) {
       return c.json({ ok: false, error: "unauthorized" }, 401);
     }
     return null;
-  }, "adminSecretAuth");
+  };
   app2.get("/api/admin/channels", async (c) => {
     const denied = adminSecretAuth(c);
-    if (denied)
-      return denied;
+    if (denied) return denied;
     const channels = await listAdminChannels(c.env.DB);
     return c.json({ ok: true, count: channels.length, channels });
   });
   app2.post("/api/admin/remove", async (c) => {
     const denied = adminSecretAuth(c);
-    if (denied)
-      return denied;
+    if (denied) return denied;
     let body;
     try {
       body = await c.req.json();
@@ -7170,8 +6708,7 @@ ${items}
     if (!Array.isArray(usernames) || usernames.some((u) => typeof u !== "string")) {
       return c.json({ ok: false, error: "body must be {usernames: string[]}" }, 400);
     }
-    if (usernames.length > 500)
-      return c.json({ ok: false, error: "max 500 usernames per request" }, 400);
+    if (usernames.length > 500) return c.json({ ok: false, error: "max 500 usernames per request" }, 400);
     const cleaned = [...new Set(usernames.map((u) => u.replace(/^@/, "").trim()).filter(Boolean))];
     const { removed, not_found, posts_deleted } = await removeChannelsByUsernames(
       c.env.DB,
@@ -7180,7 +6717,7 @@ ${items}
     );
     return c.json({ ok: true, removed_count: removed.length, removed, not_found, posts_deleted });
   });
-  const tursoDestFrom = /* @__PURE__ */ __name((c, body) => {
+  const tursoDestFrom = (c, body) => {
     const rawUrl = typeof body.turso_url === "string" && body.turso_url.trim() ? body.turso_url : c.env.TURSO_DATABASE_URL ?? "";
     const token = typeof body.turso_token === "string" && body.turso_token.trim() ? body.turso_token.trim() : c.env.TURSO_AUTH_TOKEN?.trim() ?? "";
     if (!rawUrl.trim() || !token) {
@@ -7191,11 +6728,10 @@ ${items}
       return { error: c.json({ ok: false, error: "turso_url must be a https://*.turso.io (or libsql://*.turso.io) URL" }, 400) };
     }
     return { dest: createTursoDb(url, token, fetchFn) };
-  }, "tursoDestFrom");
+  };
   app2.post("/api/admin/migrate-to-turso", async (c) => {
     const denied = adminSecretAuth(c);
-    if (denied)
-      return denied;
+    if (denied) return denied;
     const source = c.env.D1_ORIGINAL;
     if (!source || typeof source.prepare !== "function") {
       return c.json({ ok: false, error: "no D1 source binding (already on Turso-only runtime)" }, 503);
@@ -7210,23 +6746,20 @@ ${items}
       }
     }
     const built = tursoDestFrom(c, body);
-    if ("error" in built)
-      return built.error;
+    if ("error" in built) return built.error;
     try {
       const result = await migrateD1ToTurso(source, built.dest, { wipe: body.wipe === true });
       return c.json(result, result.ok ? 200 : 502);
     } catch (err) {
       const token = typeof body.turso_token === "string" ? body.turso_token : "";
       let message = err instanceof Error ? err.message : "migration failed";
-      if (token)
-        message = message.split(token).join("[redacted]");
+      if (token) message = message.split(token).join("[redacted]");
       return c.json({ ok: false, error: message.slice(0, 300) }, 502);
     }
   });
   app2.get("/api/admin/migrate-to-turso/status", async (c) => {
     const denied = adminSecretAuth(c);
-    if (denied)
-      return denied;
+    if (denied) return denied;
     const source = c.env.D1_ORIGINAL;
     const built = tursoDestFrom(c, {});
     return c.json({
@@ -7306,7 +6839,6 @@ ${categoryPills()}`
   );
   return app2;
 }
-__name(createApp, "createApp");
 
 // src/cron.ts
 var CRON_BATCH_LIMIT = 30;
@@ -7329,7 +6861,6 @@ async function refreshMemberCounts(env, client, now = /* @__PURE__ */ new Date()
   }
   return { checked: queue.length, updated, failed };
 }
-__name(refreshMemberCounts, "refreshMemberCounts");
 async function syncChannelPosts(env, fetchFn, now = /* @__PURE__ */ new Date(), limit = POST_SYNC_BATCH_LIMIT) {
   const queue = await listChannelsForPostSync(env.DB, limit);
   const nowIso = now.toISOString();
@@ -7344,8 +6875,7 @@ async function syncChannelPosts(env, fetchFn, now = /* @__PURE__ */ new Date(), 
           accept: "text/html"
         }
       });
-      if (!res.ok)
-        throw new Error(`t.me/s HTTP ${res.status}`);
+      if (!res.ok) throw new Error(`t.me/s HTTP ${res.status}`);
       const parsed = parseTmePreview(await res.text(), channel.username ?? "");
       for (const post of parsed) {
         await upsertPost(env.DB, {
@@ -7369,7 +6899,6 @@ async function syncChannelPosts(env, fetchFn, now = /* @__PURE__ */ new Date(), 
   }
   return { checked: queue.length, synced, posts, failed };
 }
-__name(syncChannelPosts, "syncChannelPosts");
 function createScheduledHandler(deps = {}) {
   return async (event, env, _ctx) => {
     env = resolveEnv(env);
@@ -7385,8 +6914,7 @@ function createScheduledHandler(deps = {}) {
           fetchFn
         );
         webhook = { changed: r.changed, verified: r.verified, forced: r.forced, reason: r.reason };
-        if (r.changed)
-          console.log(`cron webhook healed back to Worker (reason=${r.reason})`);
+        if (r.changed) console.log(`cron webhook healed back to Worker (reason=${r.reason})`);
       } catch (err) {
         webhook = { skipped: `ensure failed: ${err instanceof Error ? err.message : String(err)}` };
         console.error("cron webhook ensure failed", err);
@@ -7413,12 +6941,11 @@ function createScheduledHandler(deps = {}) {
     return { posts, members, webhook };
   };
 }
-__name(createScheduledHandler, "createScheduledHandler");
 
 // src/index.ts
 var app = createApp();
 var scheduled = createScheduledHandler();
-var src_default = {
+var index_default = {
   fetch(request, env, ctx) {
     return Promise.resolve(app.fetch(request, env, ctx));
   },
@@ -7427,6 +6954,6 @@ var src_default = {
   }
 };
 export {
-  src_default as default
+  index_default as default
 };
 //# sourceMappingURL=index.js.map
