@@ -6428,6 +6428,9 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
       ["/privacy-policy", "Privacy Policy"],
       ["/terms", "Terms of Service"],
       ["/dmca", "DMCA & Content Removal"],
+      ["/guides", "Telegram Channel Guides"],
+      ["/tools", "Free Telegram Channel Tools"],
+      ["/tools/copycat-checker", "Copycat Checker"],
       ["/guides/best-crypto-news-telegram-channels", "Best Crypto News Telegram Channels Guide"],
       ["/guides/verify-official-telegram-channel-vs-copycat", "Verify Official Channel vs Copycat Guide"],
       ["/guides/how-to-list-telegram-channel-free", "How to List Your Telegram Channel Free"],
@@ -6538,14 +6541,21 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
 <p>Counts, title, description and avatar refresh automatically. Remove the bot from admins and the listing deactivates. Start on the <a href="/submit">submit page</a>, then see where you rank on <a href="/trending">trending</a>. Example listings: ${chLink(wg, "Watcher Guru")} and ${chLink(news[0] ?? null, "top news channels")}.</p>`;
     } else
       return c.notFound();
+    const faqs = [
+      ["How do I verify a Telegram channel is official?", "Compare the exact @username character by character, check subscriber count and recent posts on its TGRank listing, and run it through the copycat checker before joining."],
+      ["Does TGRank sell ranking positions?", "No. Rankings use recorded member counts only, refreshed from Telegram. There are no paid placements and growth is never estimated."],
+      ["How do I list my channel free?", "Add @" + bot + " as a channel administrator and pick a category. The listing, sitemap entry and search-engine ping are automatic."]
+    ];
+    body += `<section class="block faq prose"><h2>Frequently asked questions</h2>${faqs.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("")}<p>Next: <a href="/tools/copycat-checker">copycat checker</a> \xB7 <a href="/reports/trending">trending report</a> \xB7 <a href="/guides">all guides</a></p></section>`;
     return c.html(layout(env, {
       title,
       description,
       path: "/guides/" + slug,
       narrow: true,
       jsonLd: [
-        { "@context": "https://schema.org", "@type": "Article", inLanguage: "en", headline: title, description, url: `${origin}/guides/${slug}`, author: { "@type": "Organization", name: siteName, alternateName: "tgrank.xyz", url: `${origin}/` } },
-        breadcrumbJsonLd(env, [{ name: "Home", path: "/" }, { name: "Guides", path: "/guides/" + slug }])
+        { "@context": "https://schema.org", "@type": "Article", inLanguage: "en", headline: title, description, url: `${origin}/guides/${slug}`, author: { "@type": "Organization", name: siteName, alternateName: "tgrank.xyz", url: `${origin}/` }, publisher: { "@type": "Organization", name: siteName, logo: { "@type": "ImageObject", url: `${origin}/logo.svg` } }, mainEntityOfPage: `${origin}/guides/${slug}` },
+        { "@context": "https://schema.org", "@type": "FAQPage", inLanguage: "en", mainEntity: faqs.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
+        breadcrumbJsonLd(env, [{ name: "Home", path: "/" }, { name: "Guides", path: "/guides" }, { name: title.replace(/ \| .*$/, ""), path: "/guides/" + slug }])
       ]
     }, body));
   }, "guidePage");
@@ -6554,6 +6564,12 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
     const siteName = env.SITE_NAME ?? "TGRank";
     const body = `<nav class="crumbs"><a href="/">Home</a> / Guides</nav><h1>Telegram Channel Guides</h1><p>Verified channel guides, copycat safety and free listing help.</p><ul><li><a href="/guides/best-crypto-news-telegram-channels">Best Crypto News Telegram Channels</a></li><li><a href="/guides/verify-official-telegram-channel-vs-copycat">Verify Official vs Copycat</a></li><li><a href="/guides/how-to-list-telegram-channel-free">List Your Channel Free</a></li><li><a href="/tools/copycat-checker">Copycat Checker Tool</a></li></ul>`;
     return c.html(layout(env, { title: "Telegram Channel Guides | " + siteName, description: "Guides to find verified Telegram channels, spot copycats and list your channel free on TGRank.", path: "/guides" }, body));
+  });
+  app2.get("/tools", (c) => {
+    const env = c.env;
+    const siteName = env.SITE_NAME ?? "TGRank";
+    const body = `<nav class="crumbs"><a href="/">Home</a> / Tools</nav><h1>Free Telegram Channel Tools</h1><p>Free tools built on real ${esc(siteName)} directory data \u2014 no signup, no invented stats.</p><section class="block prose"><h2><a href="/tools/copycat-checker">Telegram Copycat &amp; Verified Channel Checker</a></h2><p>Enter a @username to check whether it is listed in ${esc(siteName)}, see similar handles that could be copycats, and run a 4-point scam checklist before joining.</p><h2><a href="/reports/trending">Fastest Growing Channels Report</a></h2><p>Channels ranked by real subscriber growth between recorded snapshots.</p><h2><a href="/guides">Telegram Channel Guides</a></h2><p>Verified-channel guides, copycat safety and free listing help.</p></section>`;
+    return c.html(layout(env, { title: "Free Telegram Channel Tools | " + siteName, description: "Free Telegram tools on TGRank: copycat and verified channel checker, fastest growing channels report and channel guides.", path: "/tools", jsonLd: [breadcrumbJsonLd(env, [{ name: "Home", path: "/" }, { name: "Tools", path: "/tools" }])] }, body));
   });
   app2.get("/tools/copycat-checker", async (c) => {
     const env = c.env;
@@ -6608,7 +6624,7 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
       body: (env) => `<h1>About ${esc(env.SITE_NAME ?? "TGRank")}</h1><section class="prose">
 <p>${esc(env.SITE_NAME ?? "TGRank")} is an automatic directory of Telegram channels. When a channel owner adds @${esc(env.BOT_USERNAME ?? "Alisaxsbot")} as an administrator, the channel is indexed instantly \u2014 title, description, avatar, subscriber count and category \u2014 and published as a search-engine-friendly page with an official join link.</p>
 <p>Our goal is simple: help people discover active, verified Telegram channels, and help channel owners get discovered on Google and other search engines without paying for listings.</p>
-<h2>How ${esc(env.SITE_NAME ?? "TGRank")} ranks channels</h2>
+<h2>Ranking Methodology &amp; Verification Policy</h2>
 <p>Rankings are computed from directory data only \u2014 there are no paid placements. The homepage and <a href="/trending">trending list</a> sort active channels by member count, highest first; join clicks break ties. Each channel page also shows its rank inside its own category, computed the same way against the other active channels in that category.</p>
 <p>Member counts come from Telegram when a channel is indexed and are refreshed automatically over time. When at least two recorded member-count snapshots exist for a channel, its page shows the growth between the two most recent snapshots; with fewer than two snapshots, no growth figure is shown rather than estimated.</p>
 <p>Categories are assigned automatically from the channel title and description, and the admin who adds the bot can correct the category with one tap. <a href="/new">Recently added channels</a> are ordered by the date they were first indexed. Adult (18+) channels are labelled and indexed like every other category, and their posts are never shown on this site.</p>
@@ -6775,7 +6791,7 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
       maxChannelUpdatedAt(c.env.DB)
     ]);
     const urls = [
-      ...["/", "/trending", "/new", "/reports/trending", "/html-sitemap", "/guides", "/tools/copycat-checker", ...GUIDE_PATHS].map((p) => `<url><loc>${origin}${p}</loc>${lastmod(maxUpdated)}</url>`),
+      ...["/", "/trending", "/new", "/reports/trending", "/html-sitemap", "/guides", "/tools", "/tools/copycat-checker", ...GUIDE_PATHS].map((p) => `<url><loc>${origin}${p}</loc>${lastmod(maxUpdated)}</url>`),
       ...CATEGORIES.filter((cat) => (counts.get(cat.slug) ?? 0) >= SITEMAP_MIN_CHANNELS).map((cat) => urlEntry(
         origin,
         `/category/${cat.slug}`,
@@ -6906,7 +6922,8 @@ ${rows.map((r) => `<url><loc>${origin}/channel/${esc(r.slug)}</loc><lastmod>${es
     const origin = siteOrigin(env);
     const siteName = env.SITE_NAME ?? "TGRank";
     const channels = await listNewest(env.DB, 100);
-    const items = channels.map(
+    const guideItems = GUIDE_PATHS.map((g) => `<item><title>${esc(g.split("/").pop().replace(/-/g, " "))} \u2014 ${esc(siteName)} Guide</title><link>${origin}${g}</link><guid isPermaLink="true">${origin}${g}</guid><description>Verified Telegram channel guide on ${esc(siteName)}.</description></item>`).join("\n");
+    const items = guideItems + channels.map(
       (ch) => `<item>
 <title>${esc(ch.title)}${ch.username ? ` (@${esc(ch.username)})` : ""} \u2014 Telegram Channel</title>
 <link>${origin}/channel/${esc(ch.slug)}</link>
@@ -6954,6 +6971,7 @@ ${items}
       `- [About](${origin}/about): How ${siteName} indexes and ranks channels`,
       `- [HTML sitemap](${origin}/html-sitemap): All categories, countries and top channels`,
       `- [Guides](${origin}/guides)`,
+      `- [Tools](${origin}/tools)`,
       `- [Copycat Checker](${origin}/tools/copycat-checker)`,
       ...GUIDE_PATHS.map((g) => `- [Guide](${origin}${g})`),
       "",
