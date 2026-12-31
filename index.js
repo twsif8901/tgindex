@@ -2699,7 +2699,7 @@ async function listChannelsForRefresh(db, limit) {
   const { results } = await db.prepare(
     `SELECT ${COLS} FROM channels
        WHERE status = 'active' AND username IS NOT NULL AND username != ''
-       ORDER BY (last_verified_at IS NOT NULL), last_verified_at ASC, updated_at ASC
+       ORDER BY (member_count > 0), (last_verified_at IS NOT NULL), last_verified_at ASC, updated_at ASC
        LIMIT ?`
   ).bind(limit).all();
   return results;
@@ -3289,6 +3289,39 @@ async function forwardUpdateToParceria(url, rawBody, fetchFn, botToken) {
   }
 }
 __name(forwardUpdateToParceria, "forwardUpdateToParceria");
+function parseTmeMemberCount(html) {
+  const m = html.match(/([0-9][0-9\s.,]*[0-9]|[0-9]+(?:\.[0-9]+)?\s*[KMB]?)\s*(?:subscribers|members)/i);
+  if (!m)
+    return 0;
+  const raw2 = m[1].trim().toUpperCase();
+  const mult = raw2.endsWith("K") ? 1e3 : raw2.endsWith("M") ? 1e6 : raw2.endsWith("B") ? 1e9 : 1;
+  const num = parseFloat(raw2.replace(/[\s,]/g, "").replace(/[KMB]$/, ""));
+  return Number.isFinite(num) ? Math.round(num * mult) : 0;
+}
+__name(parseTmeMemberCount, "parseTmeMemberCount");
+async function fetchMemberCount(client, chat, fetchFn) {
+  const refs = chat.username ? [`@${chat.username}`, chat.id] : [chat.id];
+  for (const ref of refs) {
+    try {
+      const n = await client.getChatMemberCount(ref);
+      if (Number.isFinite(n) && n > 0)
+        return Math.floor(n);
+    } catch {
+    }
+  }
+  if (chat.username) {
+    try {
+      const res = await fetchFn(`https://t.me/${encodeURIComponent(chat.username)}`, {
+        headers: { "user-agent": "Mozilla/5.0 (compatible; TGRankBot/1.0; +https://tgrank.xyz)" }
+      });
+      if (res.ok)
+        return parseTmeMemberCount(await res.text());
+    } catch {
+    }
+  }
+  return 0;
+}
+__name(fetchMemberCount, "fetchMemberCount");
 async function syncChannel(env, client, chatRef, fallbackChat, now, fetchFn, ping = true, addedByTgId) {
   let chat;
   let memberCount = 0;
@@ -3306,9 +3339,8 @@ async function syncChannel(env, client, chatRef, fallbackChat, now, fetchFn, pin
     }
     return null;
   }
-  try {
-    memberCount = await client.getChatMemberCount(chat.id);
-  } catch {
+  memberCount = await fetchMemberCount(client, chat, fetchFn);
+  if (memberCount <= 0) {
     const existing = await getChannelByChatId(env.DB, chat.id);
     memberCount = existing?.member_count ?? 0;
   }
@@ -3549,7 +3581,7 @@ ${link}`
           if (row)
             added.push(row);
           done.push(
-            row ? `\u2705 @${u} listed \u2192 ${siteOrigin(env)}/channel/${row.slug}` : `\u23ED @${u} (private, no public username)`
+            row ? `\u2705 @${u} listed (${row.member_count.toLocaleString("en-US")} members) \u2192 ${siteOrigin(env)}/channel/${row.slug}` : `\u23ED @${u} (private, no public username)`
           );
         } catch {
           done.push(`\u274C @${u} (not found or bot has no access)`);
@@ -3963,7 +3995,7 @@ function channelCard(channel, rank, labels) {
 <span class="handle">${channel.username ? `@${esc(channel.username)}` : esc(labels?.privateChannel ?? "Private channel")}</span>
 ${channel.description ? `<span class="desc">${esc(channel.description)}</span>` : ""}</span></span>
 <span class="rank-cat"><span class="catchip${channel.category === "adult" ? " adult" : ""}">${esc(cat.name)}</span></span>
-<span class="members">${(channel.member_count ?? 0).toLocaleString("en-US")}<span>${esc(labels?.members ?? "members")}</span></span>
+<span class="members">${channel.member_count > 0 ? channel.member_count.toLocaleString("en-US") : "\u2014"}<span>${esc(labels?.members ?? "members")}</span></span>
 <span class="open-link">${esc(labels?.open ?? "Open")}</span></a>`;
 }
 __name(channelCard, "channelCard");
@@ -5727,9 +5759,20 @@ ${postList(latestPosts, void 0, { showChannel: true })}
     const siteName = env.SITE_NAME ?? "TGRank";
     const origin = siteOrigin(env);
     const slug = c.req.param("slug");
-    const channel = await getChannelBySlug(env.DB, slug.toLowerCase());
+    let channel = await getChannelBySlug(env.DB, slug.toLowerCase());
     if (!channel || channel.status !== "active")
       return c.notFound();
+    if (!(channel.member_count > 0) && channel.username) {
+      try {
+        const client = deps.telegramClient ?? createTelegramClient(env.BOT_TOKEN ?? "", fetchFn);
+        const n = await fetchMemberCount(client, { id: channel.chat_id, type: "channel", username: channel.username }, fetchFn);
+        if (n > 0) {
+          await recordMemberCount(env.DB, channel, n, now().toISOString());
+          channel = { ...channel, member_count: n };
+        }
+      } catch {
+      }
+    }
     if (slug !== channel.slug) {
       return c.redirect(`/channel/${encodeURIComponent(channel.slug)}${new URL(c.req.url).search}`, 301);
     }
@@ -5779,9 +5822,9 @@ ${postList(latestPosts, void 0, { showChannel: true })}
 <div class="profile-pills"><span class="badge live">Active</span><span class="badge${channel.category === "adult" ? " adult" : ""}">${esc(cat.name)}${channel.category === "adult" ? " \xB7 18+" : ""}</span></div>
 </div>
 </div>
-<div class="cta-row"><a class="btn" href="/go/${esc(channel.slug)}" rel="nofollow noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.9 4.6 18.8 19.3c-.2 1-.8 1.3-1.7.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-1 .5l.4-5.6L19.8 4.5c.4-.4-.1-.6-.7-.2L6.6 12.2 1.2 10.5c-1.2-.4-1.2-1.2.2-1.7l21-8.1c1-.4 1.8.2 1.5 3.9Z"/></svg>Open in Telegram</a><span class="cta-note">${channel.member_count.toLocaleString("en-US")} members</span><form method="post" action="/saved/${esc(channel.slug)}" style="display:inline"><button class="btn" type="submit">${savedByUser ? "Saved \u2713" : "Save channel"}</button></form></div>
+<div class="cta-row"><a class="btn" href="/go/${esc(channel.slug)}" rel="nofollow noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.9 4.6 18.8 19.3c-.2 1-.8 1.3-1.7.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-1 .5l.4-5.6L19.8 4.5c.4-.4-.1-.6-.7-.2L6.6 12.2 1.2 10.5c-1.2-.4-1.2-1.2.2-1.7l21-8.1c1-.4 1.8.2 1.5 3.9Z"/></svg>Open in Telegram</a><span class="cta-note">${channel.member_count > 0 ? `${channel.member_count.toLocaleString("en-US")} members` : "Members updating\u2026"}</span><form method="post" action="/saved/${esc(channel.slug)}" style="display:inline"><button class="btn" type="submit">${savedByUser ? "Saved \u2713" : "Save channel"}</button></form></div>
 <div class="statbar">
-<div class="stat"><b class="mono">${channel.member_count.toLocaleString("en-US")}</b><span>Members</span></div>
+<div class="stat"><b class="mono">${channel.member_count > 0 ? channel.member_count.toLocaleString("en-US") : "\u2014"}</b><span>Members</span></div>
 <div class="stat"><b class="mono">#${rank.toLocaleString("en-US")} of ${categoryTotal.toLocaleString("en-US")}</b><span>${esc(cat.name)} rank by members</span></div>
 ${growth ? `<div class="stat"><b class="mono">${esc(growthLabel)}</b><span>Member growth since ${esc(formatDateEn(growth.since))}</span></div>` : ""}
 <div class="stat"><b>${esc(cat.name)}</b><span>Category</span></div>
