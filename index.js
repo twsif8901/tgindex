@@ -4887,7 +4887,7 @@ function createApp(deps = {}) {
       const v = reqUrl.searchParams.get(k);
       if (v) keep.set(k, v);
     }
-    keep.set("__cv", "3");
+    keep.set("__cv", "4");
     const cacheKey = new Request(`${reqUrl.origin}${reqUrl.pathname}?${keep}`);
     const unhealedMembers = (text) => text.includes("Members updating") || /(?:>0<|\b0)\s*(?:<span>)?\s*members\b/i.test(text) || text.includes("\u2014<span>members</span>");
     const usable = async (r) => {
@@ -4932,12 +4932,12 @@ function createApp(deps = {}) {
       if (stale) return stale;
     }
     const cc = c.res.headers.get("cache-control") ?? "";
-    if (c.res.status === 200 && !cc) c.header("cache-control", "public, max-age=300, s-maxage=86400, stale-while-revalidate=86400, stale-if-error=86400");
+    if (c.res.status === 200 && !cc) c.header("cache-control", "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=86400");
     if (cache && c.res.status === 200 && !cc.includes("no-store") && !cc.includes("private")) {
       try {
         if (unhealedMembers(await c.res.clone().text())) return;
         const clone = new Response(c.res.clone().body, c.res);
-        clone.headers.set("cache-control", "public, max-age=300, s-maxage=86400, stale-while-revalidate=86400, stale-if-error=86400");
+        clone.headers.set("cache-control", "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=86400");
         c.executionCtx.waitUntil(cache.put(cacheKey, clone));
       } catch {
       }
@@ -6331,7 +6331,7 @@ ${q ? `<p>${channels.length} result${channels.length === 1 ? "" : "s"} for \u201
   app2.get("/media/avatar-nsfw/:fileId", (c) => avatarByFileId(c, decodeURIComponent(c.req.param("fileId")), true));
   app2.get("/media/avatar-user/:username", (c) => avatarByUsername(c, c.req.param("username"), false));
   app2.get("/media/avatar-nsfw-user/:username", (c) => avatarByUsername(c, c.req.param("username"), true));
-  const xml = (body, contentType = "application/xml; charset=utf-8") => new Response(body, { headers: { "content-type": contentType, "cache-control": "public, max-age=300, s-maxage=86400, stale-while-revalidate=86400, stale-if-error=86400" } });
+  const xml = (body, contentType = "application/xml; charset=utf-8") => new Response(body, { headers: { "content-type": contentType, "cache-control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=86400" } });
   const lastmod = (iso) => iso ? `<lastmod>${esc(iso)}</lastmod>` : "";
   const XHTML_NS = "http://www.w3.org/1999/xhtml";
   const urlEntry = (origin, path, lm, alternates) => `<url><loc>${origin}${path}</loc>${lastmod(lm)}${(alternates ?? []).map((a) => `<xhtml:link rel="alternate" hreflang="${a.hreflang}" href="${origin}${a.path}"/>`).join("")}</url>`;
@@ -6471,7 +6471,7 @@ ${rows.map((r) => `<url><loc>${origin}/channel/${esc(r.slug)}</loc><lastmod>${es
         `Sitemap: ${origin}/rss.xml`,
         ""
       ].join("\n"),
-      { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=300, s-maxage=86400, stale-while-revalidate=86400, stale-if-error=86400" } }
+      { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=86400" } }
     );
   });
   app2.get("/rss.xml", async (c) => {
