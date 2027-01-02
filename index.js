@@ -5900,6 +5900,9 @@ ${pager(`/country/${code}`, page, totalPages)}`;
   };
   app2.get("/trending", listPage("trending"));
   app2.get("/new", listPage("new"));
+  // Legacy/queued aliases: no separate thin pages, canonical list is /trending.
+  app2.get("/best", (c) => c.redirect("/trending", 301));
+  app2.get("/hot", (c) => c.redirect("/trending", 301));
   app2.get("/reports/trending", async (c) => {
     const env = c.env;
     const siteName = env.SITE_NAME ?? "TGRank";
